@@ -1,47 +1,34 @@
-// Capturas de pantalla con datos de prueba (rama temporal, no se fusiona).
+// Capturas de la pantalla de venta con datos de prueba (rama temporal, no se fusiona).
 import { chromium } from "playwright";
 const base = "http://localhost:3000";
-const salida = "capturas";
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const navegador = await chromium.launch();
-async function foto(page, nombre) { await espera(1200); await page.screenshot({ path: `${salida}/${nombre}.png` }); console.log("foto", nombre); }
-async function intentar(f) { try { await f(); return true; } catch (e) { console.log("  (no se pudo:", e.message.split("\n")[0], ")"); return false; } }
+async function foto(p, n) { await espera(1500); await p.screenshot({ path: `capturas/${n}.png` }); console.log("foto", n); }
+async function intentar(nombre, f) { try { await f(); console.log("ok:", nombre); return true; } catch (e) { console.log("no:", nombre, e.message.split("\n")[0]); return false; } }
+const codigos = ["7460001000017", "7460002000016", "7460002000016", "7460003000015", "7460003000015", "7460004000014"];
 
 for (const tema of ["claro", "oscuro"]) {
-  // Administración
-  const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: tema === "oscuro" ? "dark" : "light", locale: "es-DO" });
-  const page = await ctx.newPage();
-  await page.goto(`${base}/admin/`, { waitUntil: "networkidle" });
-  await foto(page, `admin-${tema}-1-ingreso`);
-  await intentar(async () => {
-    await page.locator('input[autocomplete="username"]').fill("admin", { timeout: 5000 });
-    await page.locator('input[type="password"]').fill("admin1234");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForLoadState("networkidle"); await espera(2500);
+  const ctx = await navegador.newContext({ viewport: { width: 1366, height: 768 }, locale: "es-DO" });
+  const p = await ctx.newPage();
+  await p.addInitScript((t) => { try { localStorage.setItem("facthome.tema", t); } catch {} }, tema);
+  await p.goto(`${base}/terminal/`, { waitUntil: "networkidle" }); await espera(1500);
+  await intentar("elegir caja", () => p.locator("button.opcion:not([disabled])").nth(tema === "claro" ? 0 : 1).click({ timeout: 3000 }));
+  await espera(1500);
+  await intentar("PIN", async () => {
+    for (const d of "1111") await p.getByRole("button", { name: d, exact: true }).click({ timeout: 3000 });
+    await p.getByRole("button", { name: "OK", exact: true }).click({ timeout: 3000 });
   });
-  await foto(page, `admin-${tema}-2-inicio`);
-  for (const [n, texto] of [["3-productos", /Productos|Inventario/], ["4-ventas", /Ventas|Facturas/]]) {
-    if (await intentar(async () => { await page.getByRole("link", { name: texto }).first().click({ timeout: 4000 }); }) ||
-        await intentar(async () => { await page.getByRole("button", { name: texto }).first().click({ timeout: 4000 }); })) {
-      await page.waitForLoadState("networkidle"); await foto(page, `admin-${tema}-${n}`);
-    }
+  await espera(2000);
+  await intentar("abrir turno", () => p.getByRole("button", { name: "Abrir turno", exact: true }).click({ timeout: 4000 }));
+  await p.waitForLoadState("networkidle"); await espera(2500);
+  await foto(p, `venta-${tema}-1-vacia`);
+  for (const c of codigos) {
+    await p.keyboard.type(c, { delay: 10 }); await p.keyboard.press("Enter"); await espera(700);
+  }
+  await foto(p, `venta-${tema}-2-productos`);
+  if (await intentar("cobrar", () => p.getByRole("button", { name: /Cobrar/ }).first().click({ timeout: 4000 }))) {
+    await foto(p, `venta-${tema}-3-cobro`);
   }
   await ctx.close();
-
-  // Caja (terminal)
-  const ctx2 = await navegador.newContext({ viewport: { width: 1366, height: 768 }, locale: "es-DO" });
-  const t = await ctx2.newPage();
-  if (tema === "oscuro") await t.addInitScript(() => { new MutationObserver(() => { document.documentElement.dataset.tema = "oscuro"; }).observe(document.documentElement, { attributes: true }); document.documentElement.dataset.tema = "oscuro"; });
-  await t.goto(`${base}/terminal/`, { waitUntil: "networkidle" });
-  for (let paso = 1; paso <= 6; paso++) {
-    await foto(t, `caja-${tema}-${paso}`);
-    const hecho =
-      await intentar(async () => { await t.locator("button.opcion:not([disabled])").first().click({ timeout: 2500 }); }) ||
-      await intentar(async () => { const i = t.locator('input[type="password"], input[inputmode="numeric"]').first(); await i.fill("1111", { timeout: 2500 }); await i.press("Enter"); }) ||
-      await intentar(async () => { await t.getByRole("button", { name: /Abrir|Continuar|Empezar|Entrar|Aceptar|Vender/ }).first().click({ timeout: 2500 }); });
-    if (!hecho) break;
-    await t.waitForLoadState("networkidle");
-  }
-  await ctx2.close();
 }
 await navegador.close();
