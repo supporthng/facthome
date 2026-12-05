@@ -97,7 +97,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
 <body>
 <div class="app">
   <aside id="lat">
-    <a class="marca" href="/"><span>Fact<b>POS</b></span></a>
+    <a class="marca" href="/"><span>Fact<b>Home</b></span></a>
     <nav id="nav"></nav>
   </aside>
   <div>

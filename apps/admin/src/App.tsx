@@ -391,7 +391,7 @@ function AppInterna() {
           <aside className={"lateral" + (menu ? " abierto" : "")}>
             {logo
               ? <div className="marca-logo"><img src={logo} alt="Logo" /><small>FactHome · Administración</small></div>
-              : <div className="marca con-icono"><SimboloFactHome tamano={36} fondo /><span className="texto"><span className="nombre">Fact<b>POS</b></span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></span></div>}
+              : <div className="marca con-icono"><SimboloFactHome tamano={36} fondo /><span className="texto"><span className="nombre">Fact<b>Home</b></span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></span></div>}
             <nav>
               <div className="grupo">
                 <button className={vista === "inicio" ? "activo" : ""} title="Inicio" onClick={() => { setSeccion("inicio"); setMenu(false); }}><Icono n="inicio" /><span>Inicio</span></button>
@@ -429,7 +429,7 @@ function AppInterna() {
             )}
             {forma === "cuadricula" && <button className="marca-superior" onClick={() => setSeccion("inicio")} title="Inicio">
               {logo ? <img src={logo} alt="Logo" /> : <SimboloFactHome tamano={34} fondo />}
-              {!logo && <span className="nombre">Fact<b>POS</b></span>}
+              {!logo && <span className="nombre">Fact<b>Home</b></span>}
             </button>}
             <nav className="migas-superior" aria-label="Ubicación">
               <button className={vista === "inicio" ? "actual" : ""} onClick={() => setSeccion("inicio")}><Icono n="inicio" tamano={16} /><span>Inicio</span></button>
@@ -647,7 +647,7 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
   return (
     <div className="entrar entrar-dividida">
       <aside className="entrar-lado" aria-hidden="true">
-        <div className="entrar-lado-marca"><SimboloFactHome tamano={40} fondo /><span>Fact<b>POS</b></span></div>
+        <div className="entrar-lado-marca"><SimboloFactHome tamano={40} fondo /><span>Fact<b>Home</b></span></div>
         <div className="entrar-lado-centro">
           <h2>Ventas, inventario y facturación electrónica en un solo panel.</h2>
           <p>Controla todas tus tiendas y cajas desde cualquier lugar, con respaldo y trabajo sin internet en cada sucursal.</p>
@@ -712,7 +712,7 @@ function PrimerUso({ servidor, pideClave, onListo }: { servidor: string; pideCla
   return (
     <div className="entrar">
       <form className="tarjeta-entrar ancha" onSubmit={crear}>
-        <div className="marca grande">Fact<span>POS</span><small>Configuración inicial</small></div>
+        <div className="marca grande">Fact<span>Home</span><small>Configuración inicial</small></div>
         <p className="suave">Esta instalación está nueva. Registre la empresa y el usuario administrador; después podrá crear sucursales, usuarios y productos.</p>
         {pideClave && <label className="campo"><span>Clave de acceso de la instalación (CLAVE_ACCESO de Vercel)</span><input type="password" value={d.claveAcceso} onChange={(e) => set("claveAcceso", e.target.value)} /></label>}
         <div className="dos-col">

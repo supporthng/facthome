@@ -658,7 +658,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         <div className="pv-marca">
           {config.marca.logo
             ? <img className="logo-barra" src={config.marca.logo} alt={config.empresa} />
-            : <span className="marca pequena con-icono"><SimboloFactHome tamano={28} /><span>Fact<span>POS</span></span></span>}
+            : <span className="marca pequena con-icono"><SimboloFactHome tamano={28} /><span>Fact<span>Home</span></span></span>}
         </div>
         <dl className="pv-datos">
           <div><dt>Sucursal</dt><dd>{config.sucursal}</dd></div>

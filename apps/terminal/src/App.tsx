@@ -270,7 +270,7 @@ function Pantalla({ children }: { children: React.ReactNode }) {
   return (
     <div className="pantalla-centro">
       <div className="tarjeta-centro">
-        <div className="marca con-icono"><SimboloFactHome tamano={36} /><span>Fact<span>POS</span></span></div>
+        <div className="marca con-icono"><SimboloFactHome tamano={36} /><span>Fact<span>Home</span></span></div>
         {children}
       </div>
     </div>

@@ -172,7 +172,7 @@ export function App() {
     <CatalogoCtx.Provider value={catalogo}>
       <div className={"app app-nueva" + (compacto ? " compacta" : "")}>
         <aside className={"lateral" + (menu ? " abierto" : "")}>
-          <div className="marca con-icono nav-marca"><SimboloFactHome tamano={32} /><span className="texto"><span className="nombre">Fact<b>POS</b></span><small>Administración</small></span></div>
+          <div className="marca con-icono nav-marca"><SimboloFactHome tamano={32} /><span className="texto"><span className="nombre">Fact<b>Home</b></span><small>Administración</small></span></div>
           <nav aria-label="Módulos de Administración">
             {favoritos.some(id => visibles.some(s => s.id === id)) && <div className="grupo"><span className="grupo-titulo">Favoritos</span>{visibles.filter(s => favoritos.includes(s.id)).map(s => <button key={"fav-"+s.id} title={s.titulo} className={actualId === s.id ? "activo" : ""} onClick={() => navegar(s.id)}><span className="nav-icono">★</span><span className="nav-etiqueta">{s.titulo}</span></button>)}</div>}
             {grupos.map(g => <div key={g} className="grupo"><span className="grupo-titulo">{g}</span>{visibles.filter(s => s.grupo === g).map(s => <div className="nav-fila" key={s.id}><button title={s.titulo} className={actualId === s.id ? "activo" : ""} onClick={() => navegar(s.id)}><span className="nav-icono">{iconos[s.id] || "•"}</span><span className="nav-etiqueta">{s.titulo}</span></button><button className="nav-fav" title={favoritos.includes(s.id) ? "Quitar favorito" : "Agregar favorito"} aria-label={favoritos.includes(s.id) ? "Quitar favorito" : "Agregar favorito"} onClick={() => alternarFavorito(s.id)}>{favoritos.includes(s.id) ? "★" : "☆"}</button></div>)}</div>)}
@@ -252,7 +252,7 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
     <div className="entrar">
       <form className="tarjeta-entrar" onSubmit={entrar}>
         <span className="icono-entrar"><SimboloFactHome tamano={84} fondo /></span>
-        <div className="marca grande">Fact<span>POS</span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></div>
+        <div className="marca grande">Fact<span>Home</span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></div>
         <label className="campo"><span>Usuario</span><input autoFocus value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" /></label>
         <label className="campo"><span>Contraseña</span><input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="current-password" /></label>
         {pedirRnc && <label className="campo"><span>RNC de la empresa</span><input value={rnc} onChange={(e) => setRnc(e.target.value)} inputMode="numeric" /></label>}
@@ -284,7 +284,7 @@ function PrimerUso({ servidor, pideClave, onListo }: { servidor: string; pideCla
   return (
     <div className="entrar">
       <form className="tarjeta-entrar ancha" onSubmit={crear}>
-        <div className="marca grande">Fact<span>POS</span><small>Configuración inicial</small></div>
+        <div className="marca grande">Fact<span>Home</span><small>Configuración inicial</small></div>
         <p className="suave">Esta instalación está nueva. Registre la empresa y el usuario administrador; después podrá crear sucursales, usuarios y productos.</p>
         {pideClave && <label className="campo"><span>Clave de acceso de la instalación (CLAVE_ACCESO de Vercel)</span><input type="password" value={d.claveAcceso} onChange={(e) => set("claveAcceso", e.target.value)} /></label>}
         <div className="dos-col">

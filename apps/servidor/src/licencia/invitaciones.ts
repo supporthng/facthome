@@ -163,7 +163,7 @@ main{max-width:1040px;margin:0 auto;padding:10px 20px 40px}
 @media(max-width:760px){.cuerpo{grid-template-columns:1fr}.texto{padding:20px}.pantalla{min-height:300px;padding:14px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important}}
 </style></head><body>
-<header><div class="logo">F</div><b>Fact<span>POS</span></b></header>
+<header><div class="logo">F</div><b>Fact<span>Home</span></b></header>
 <section class="hero">
   <h1>Venda más rápido y tenga su inventario bajo control</h1>
   <p>FactHome es el punto de venta e inventario para su negocio. Mire el recorrido de 1 minuto y pruébelo gratis durante 15 días.</p>

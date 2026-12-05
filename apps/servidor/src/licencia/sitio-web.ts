@@ -183,7 +183,7 @@ export function cabecera(activa: string): string {
   const arriba = ENLACES.filter((e) => e[2] !== "inicio").map((e) => `<a href="${e[0]}"${e[2] === activa ? ' class="on"' : ""}>${e[1]}</a>`).join("");
   const movil = ENLACES.map((e) => `<a href="${e[0]}"${e[2] === activa ? ' class="on"' : ""}>${e[1]}</a>`).join("");
   return `<header class="nav"><div class="cont">
-  <a class="logo" href="/"><img src="/iconos/facthome-192.png" alt="" width="32" height="32"><span>Fact<b>POS</b></span></a>
+  <a class="logo" href="/"><img src="/iconos/facthome-192.png" alt="" width="32" height="32"><span>Fact<b>Home</b></span></a>
   <nav aria-label="Principal">${arriba}</nav>
   <a class="btn p" href="/entrar#inicio">Iniciar sesión</a>
   <details class="menu-mov"><summary>Menú</summary><div>${movil}</div></details>
