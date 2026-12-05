@@ -1,0 +1,46 @@
+name: Capturas (temporal)
+on:
+  push:
+    branches: [capturas-ventas]
+permissions:
+  contents: write
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: facthome, POSTGRES_PASSWORD: facthome, POSTGRES_DB: facthome }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U facthome" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://facthome:facthome@localhost:5432/facthome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run db:migrar
+      - run: npm run semilla
+      - name: Servidor
+        run: |
+          nohup npm start > servidor.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/salud && break; sleep 2; done
+      - name: Capturas
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+          mkdir -p capturas
+          node .capturas/capturar.mjs
+      - if: always()
+        run: tail -50 servidor.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas/ }
+      - name: Guardar capturas en la rama
+        run: |
+          git config user.name "capturas"; git config user.email "capturas@users.noreply.github.com"
+          git add -f capturas/*.png
+          git commit -m "Capturas generadas [skip ci]"
+          git push origin HEAD:capturas-ventas
