@@ -50,6 +50,11 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     : modoUnico ? (cajasTodas.datos?.filter((c) => miTurno.datos?.cajas.some((m) => m.cajaId === c.cajaId && m.turno?.esMio)) ?? null) : cajasTodas.datos };
   const [cajaId, setCajaId] = useState("");
   const [aPlazos, setAPlazos] = useState(false);
+  /** Condición de la venta: contado, a crédito (cuenta por cobrar) o financiamiento (plan de cuotas con inicial) */
+  const [condicion, setCondicion] = useState<"CONTADO" | "CREDITO" | "FINANCIAMIENTO">("CONTADO");
+  const [pestana, setPestana] = useState<"descuentos" | "financiamiento" | "notas">("descuentos");
+  const [cobrando, setCobrando] = useState(false);
+  const [abriendoTurno, setAbriendoTurno] = useState(false);
   const [inicial, setInicial] = useState("");
   const [cliente, setCliente] = useState<ClienteB | null>(duplicarDe?.cliente ?? null);
   const [busca, setBusca] = useState("");
@@ -140,7 +145,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const montoCredito = pagos.filter((p) => p.forma === "CREDITO").reduce((a, p) => a + montoDe(p), 0);
   const planElegido = planes.datos?.find((p) => p.id === planId);
   // Venta a plazos (solo en la pantalla del vendedor): plan del catálogo, inicial y garante; la caja cobra solo la inicial
-  const planesVenta = useDatos<{ id: string; nombre: string; cuotas: number; frecuencia: string; interesPct: string; inicialMinPct: string; montoMinimo: string }[]>(soloEnviar || modoUnico ? "/central/por-cobrar/planes" : null);
+  const planesVenta = useDatos<{ id: string; nombre: string; cuotas: number; frecuencia: string; interesPct: string; inicialMinPct: string; montoMinimo: string }[]>("/central/por-cobrar/planes");
   const [planVenta, setPlanVenta] = useState("");
   const [gNombre, setGNombre] = useState(""); const [gDoc, setGDoc] = useState(""); const [gTel, setGTel] = useState("");
   const [motivoCredito, setMotivoCredito] = useState("");
@@ -172,11 +177,15 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     if (cot && !n(inicial)) setInicial((Math.ceil(n(cot.total) * n(unico.inicialMinPct)) / 100 || "").toString());
   }, [aPlazos, planesVenta.datos, planVenta, cot?.total]); // eslint-disable-line react-hooks/exhaustive-deps
   const puedeEnviar = !!cajaSel && cajaSel.tipo !== "FACTURACION" && !modoUnico;
-  const enviando = modo === "enviar" && puedeEnviar;
+  // «Cobrar aquí» exige un turno de caja abierto en esta PC (modo una sola persona) o la caja de facturación sin punto de venta.
+  // Sin turno no se factura: la venta se envía a una caja que tenga su turno abierto.
+  const puedeCobrarAqui = !soloEnviar && !!cajaSel && (modoUnico || cajaSel.tipo === "FACTURACION");
+  const sinTurnoAqui = !soloEnviar && !!miTurno.datos?.modo && !modoUnicoConTurno();
+  function modoUnicoConTurno() { return !!miTurno.datos?.cajas.some((c) => c.turno?.esMio); }
   const cambio = pagos.reduce((a, p) => a + (p.forma === "EFECTIVO" && n(p.recibido) > montoDe(p) ? n(p.recibido) - montoDe(p) : 0), 0);
   const cambiarPago = (id: string, c: Partial<PagoF>) => setPagos((ps) => ps.map((p) => (p.id === id ? { ...p, ...c } : p)));
   const agregarPago = () => setPagos((ps) => [...(ps.length === 1 ? [{ ...ps[0], monto: aCobrar ? aCobrar.toFixed(2) : "" }] : ps), { id: crypto.randomUUID(), forma: "TARJETA", monto: "", recibido: "", referencia: "" }]);
-  const problema = useMemo(() => {
+  const calcularProblema = (enviando: boolean) => {
     if (!cajas.datos?.length) return "";
     if (!validas.length) return "Agregue al menos un producto.";
     if (errCot) return errCot;
@@ -185,37 +194,43 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     if (hayPrecioLibre && motivoPrecio.trim().length < 5) return "Escriba el motivo del cambio de precio.";
     const sinSeries = validas.find((l) => l.usaSeries && seriesDe(l).length !== n(l.cantidad));
     if (sinSeries) return `${sinSeries.nombre}: escriba ${n(sinSeries.cantidad)} número(s) de serie (lleva ${seriesDe(sinSeries).length}).`;
-    if (((enviando && soloEnviar) || plazosUnico) && aPlazos) {
-      if (!cliente) return "La venta a plazos requiere un cliente.";
-      if (!planVenta) return "Elija el plan de financiamiento.";
-      if (n(inicial) <= 0) return "Escriba la inicial que paga el cliente.";
+    if (condicion === "CREDITO" && !cliente) return "La venta a crédito requiere un cliente.";
+    if ((enviando || plazosUnico) && aPlazos) {
+      if (!cliente) return "La venta con financiamiento requiere un cliente.";
+      if (!planVenta) return "Elija el plan de financiamiento (pestaña Financiamiento).";
+      if (n(inicial) <= 0) return "Escriba la inicial que paga el cliente (pestaña Financiamiento).";
       if (errPrev) return errPrev;
       if (!prev) return "Calculando el plan…";
       if (prev.excepciones.length && !prev.puedeAprobar) return `Un supervisor debe decidir: ${prev.excepciones.join("; ")}.`;
       if (prev.excepciones.length && motivoCredito.trim().length < 5) return "Escriba el motivo para aprobar el crédito.";
     }
     if (enviando) return "";
-    if (plazosUnico && pagos.some((p) => p.forma === "CREDITO")) return "En una venta a plazos solo se cobra la inicial: quite el pago a crédito.";
+    if (aPlazos && !plazosUnico) return "El financiamiento se cobra en caja: use «Enviar a caja».";
+    if (plazosUnico && pagos.some((p) => p.forma === "CREDITO")) return "En una venta con financiamiento solo se cobra la inicial: quite el pago a crédito.";
     if (t.pideCliente && !(cliente?.documento)) return "Este comprobante requiere un cliente con RNC o cédula.";
     if (pagos.some((p) => p.forma === "CREDITO") && !cliente) return "La venta a crédito requiere un cliente.";
     if (Math.abs(falta) >= 0.005) return falta > 0 ? `Faltan ${rd(falta)} por cobrar.` : `Los pagos se pasan por ${rd(-falta)}.`;
     if (pagos.some((p) => montoDe(p) <= 0)) return "Cada pago debe tener un monto.";
     if (pagos.some((p) => p.forma === "EFECTIVO" && p.recibido && n(p.recibido) < montoDe(p))) return "El efectivo recibido es menor que el monto en efectivo.";
     return "";
-  }, [aPlazos, planVenta, inicial, prev, errPrev, motivoCredito, enviando, hayPrecioLibre, motivoPrecio, cajas.datos, validas.length, errCot, cot, t.pideCliente, cliente, pagos, falta, hayDescuento, motivo, total]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  const problemaEnviar = calcularProblema(true);
+  const problemaCobrar = calcularProblema(false);
+  // Lo que falta para vender, sin contar el cobro (comprobante y pagos se resuelven en la ventana de cobro)
+  const problemaVenta = calcularProblema(true);
 
   const enviar = async () => {
-    if (problema || !cot) return;
+    if (problemaEnviar || !cot) return;
     setGuardando(true); setMsg(""); setEnviada("");
     try {
       const r = await api<{ numero: string }>("/central/por-cobrar", { cuerpo: {
         cajaId, clienteId: cliente?.id, notas: notas.trim() || undefined, items: items(),
         ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
-        ...(soloEnviar && aPlazos ? { financiamiento: financiamiento() } : {}),
+        ...(aPlazos ? { financiamiento: financiamiento() } : {}),
         ...(receta ? { receta: { paciente: receta.paciente.trim(), medico: receta.medico.trim(), ...(receta.exequatur.trim() ? { exequatur: receta.exequatur.trim() } : {}), ...(receta.fechaReceta ? { fechaReceta: receta.fechaReceta } : {}) } } : {}),
       } });
       setEnviada(`Venta #${r.numero} enviada a ${cajaSel?.caja ?? "la caja"}: el cajero la verá en «Por cobrar»${aPlazos ? ` y cobrará la inicial de ${rd(n(inicial))}` : ""}.`);
-      setAPlazos(false); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
+      setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
       setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCupon(""); setCuponTxt(""); setCot(null);
       ventaId.current = crypto.randomUUID(); setReceta(null);
     } catch (e) {
@@ -228,7 +243,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   };
 
   const crear = async () => {
-    if (problema || !cot) return;
+    if (problemaCobrar || !cot) return;
     if (!confirm(`Se emitirá ${t.nombre} por ${rd(total)}${plazosUnico ? ` a plazos (se cobra ahora la inicial de ${rd(aCobrar)})` : ""}${t.fiscal ? ".\n\nUn comprobante fiscal no se puede modificar: solo se anula." : "."}\n\n¿Continuar?`)) return;
     setGuardando(true); setMsg("");
     try {
@@ -328,8 +343,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   );
   const sinCajas = cajas.datos && !cajas.datos.length;
   const bloquePlazos = (planesVenta.datos?.length ?? 0) > 0 && (
-            <div className={soloEnviar ? "panel tv-datos" : "panel"}>
-              <label className="en-linea"><input type="checkbox" checked={aPlazos} onChange={(e) => setAPlazos(e.target.checked)} /> <b>Vender a plazos (financiamiento)</b></label>
+            <div className="nv-plazos">
               {aPlazos && (
                 <>
                   {!cliente && <p className="suave pequeno">Elija primero el cliente: el crédito se registra a su nombre.</p>}
@@ -368,86 +382,47 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
             </div>
           );
 
-  // Terminal de ventas (vendedor): carrito a la izquierda; cliente, caja, notas y total siempre a la vista a la derecha
-  if (soloEnviar) {
-    return (
-      <div className="tv">
-        <div className="tv-izq">
-          <Aviso texto={cajas.error || msg} />
-      {!soloEnviar && <MiTurno onCambio={() => { void cajasTodas.recargar(); void miTurno.recargar(); }} />}
-          {enviada && <Aviso tipo="info" texto={enviada} />}
-          {sinCajas && <Aviso tipo="info" texto="No hay ninguna caja con el turno abierto para recibir la venta. Pida al cajero que abra su turno." />}
-          {receta && (
-            <div className="panel">
-              <h3>Receta</h3>
-              <div className="dos-col">
-                <label className="campo"><span>Paciente</span><input value={receta.paciente} onChange={(e) => setReceta({ ...receta, paciente: e.target.value })} /></label>
-                <label className="campo"><span>Médico</span><input value={receta.medico} onChange={(e) => setReceta({ ...receta, medico: e.target.value })} /></label>
-                <label className="campo"><span>Exequátur (opcional)</span><input value={receta.exequatur} onChange={(e) => setReceta({ ...receta, exequatur: e.target.value })} /></label>
-                <label className="campo"><span>Fecha de la receta</span><input type="date" value={receta.fechaReceta} onChange={(e) => setReceta({ ...receta, fechaReceta: e.target.value })} /></label>
-              </div>
-            </div>
-          )}
-          <div className="panel tv-buscar"><BuscadorLinea inputRef={buscarRef} onElegir={agregar} /></div>
-          <div className="panel tv-carrito">
-            <div className="tv-titulo"><h3>Venta en curso</h3><span className="suave">{validas.length} {validas.length === 1 ? "línea" : "líneas"}</span></div>
-            {lineas.length ? bloqueLineas : <div className="tv-vacio"><b>Todavía no hay productos</b><span className="suave">Escriba el nombre o el SKU arriba y presione Enter para agregarlo.</span></div>}
-          </div>
-        </div>
-        <aside className="tv-der">
-          <div className="panel tv-cliente">
-            <div className="tv-titulo"><h3>Cliente</h3>{cliente && <button className="boton fantasma chico" onClick={() => setCliente(null)}>Cambiar</button>}</div>
-            {cliente ? (
-              <div className="tv-cliente-ficha">
-                <b>{cliente.nombre}</b>
-                <dl>
-                  <dt>{cliente.tipoDocumento === "RNC" ? "RNC" : cliente.tipoDocumento === "CEDULA" ? "Cédula" : "Documento"}</dt><dd>{cliente.documento ?? "—"}</dd>
-                  <dt>Teléfono</dt><dd>{cliente.telefono || "—"}</dd>
-                  <dt>Correo</dt><dd>{cliente.correo || "—"}</dd>
-                  <dt>Dirección</dt><dd>{cliente.direccion || "—"}</dd>
-                  <dt>Precio</dt><dd>Nivel {cliente.nivel ?? 1}</dd>
-                  <dt>Crédito</dt><dd>{n(cliente.limiteCredito) > 0 ? `límite ${rd(cliente.limiteCredito!)} · ${cliente.diasCredito ?? 30} días` : "sin límite asignado"}</dd>
-                  <dt>Debe</dt><dd className={n(cliente.saldo) > 0 ? "texto-alerta" : ""}>{rd(cliente.saldo ?? 0)}{n(cliente.limiteCredito) > 0 && <span className="suave"> · disponible {rd(Math.max(0, n(cliente.limiteCredito) - n(cliente.saldo)))}</span>}</dd>
-                </dl>
-              </div>
-            ) : (
-              <div className="selector-producto">
-                <input value={busca} placeholder="Buscar por nombre, RNC, cédula o teléfono…" onChange={(e) => setBusca(e.target.value)} />
-                {encontrados.length > 0 && <div className="desplegable">{encontrados.map((c) => (
-                  <button key={c.id} onMouseDown={(e) => { e.preventDefault(); setCliente(c); setBusca(""); setEncontrados([]); }}><b>{c.nombre}</b> <span className="suave">{c.documento ?? ""}</span></button>
-                ))}</div>}
-                <p className="suave pequeno" style={{ margin: "6px 0 0" }}>Sin cliente = venta de mostrador.</p>
-              </div>
-            )}
-          </div>
-          {bloquePlazos}
-          <div className="panel tv-datos">{bloqueCaja}</div>
-          <div className="panel tv-datos">{bloqueNotas}{bloqueCupon}</div>
-          <div className="panel tv-total">
-            {cot ? (
-              <>
-                <div className="tv-fila"><span>Subtotal</span><span>{rd(cot.subtotal)}</span></div>
-                {n(cot.descuento) > 0 && <div className="tv-fila texto-ok"><span>Descuento</span><span>−{rd(cot.descuento)}</span></div>}
-                <div className="tv-fila"><span>ITBIS</span><span>{rd(cot.itbis)}</span></div>
-              </>
-            ) : <div className="tv-fila suave"><span>{lineas.length ? "Calculando…" : "Sin productos"}</span><span /></div>}
-            <div className="tv-gran"><span>Total</span><b>{rd(total)}</b></div>
-            <button className="boton primario tv-enviar" disabled={!!problema || guardando} onClick={enviar}>{guardando ? "Enviando…" : aPlazos && n(inicial) > 0 ? `Enviar a caja · inicial ${rd(n(inicial))}` : "Enviar a caja"}</button>
-            {aPlazos && <p className="suave pequeno" style={{ margin: "8px 0 0" }}>La caja cobra la inicial, emite la factura y crea el plan de cuotas. El interés de cada plan solo lo cambia el administrador.</p>}
-            {problema && lineas.length > 0 && <p className="suave pequeno" style={{ margin: "8px 0 0" }}>{problema}</p>}
-          </div>
-        </aside>
-      </div>
-    );
-  }
+  // F12 = Cobrar aquí (solo si esta PC tiene su turno de caja abierto)
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === "F12" && puedeCobrarAqui && validas.length && !cobrando) { e.preventDefault(); abrirCobro(); } };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const elegirCondicion = (c: "CONTADO" | "CREDITO" | "FINANCIAMIENTO") => {
+    setCondicion(c);
+    setAPlazos(c === "FINANCIAMIENTO");
+    if (c === "FINANCIAMIENTO") setPestana("financiamiento");
+  };
+  const abrirCobro = () => {
+    // A crédito: el cobro queda como cuenta por cobrar del cliente; al contado se vuelve a efectivo
+    if (condicion === "CREDITO") setPagos([{ id: crypto.randomUUID(), forma: "CREDITO", monto: "", recibido: "", referencia: "" }]);
+    else if (pagos.length === 1 && pagos[0].forma === "CREDITO") setPagos([{ id: crypto.randomUUID(), forma: "EFECTIVO", monto: "", recibido: "", referencia: "" }]);
+    setCobrando(true);
+  };
+  const cancelar = () => {
+    if (lineas.length && !confirm("Se borrará la venta en curso. ¿Continuar?")) return;
+    if (!soloEnviar) { onCerrar(); return; }
+    setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCupon(""); setCuponTxt(""); setCot(null);
+    setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setPrev(null);
+  };
+  const hayPlanes = (planesVenta.datos?.length ?? 0) > 0;
+  const docCliente = cliente ? `${cliente.tipoDocumento === "RNC" ? "RNC" : "Cédula"} ${cliente.documento ?? "—"}` : "";
+  const skuDe = (presentacionId: string) => productos.find((x) => x.presentaciones.some((pr) => pr.id === presentacionId))?.sku ?? "";
 
   return (
-    <>
-      {!soloEnviar && <div className="migas"><button className="enlace" onClick={() => (!lineas.length || confirm("La factura no se ha emitido. ¿Salir?")) && onCerrar()}>Facturas</button><span>/</span><span>Nueva factura</span></div>}
-      {soloEnviar
-        ? <Encabezado titulo="Nueva venta" descripcion="Busque los productos, arme la venta y envíela a la caja: el cliente paga allí y la caja emite el comprobante." />
-        : <Encabezado titulo="Nueva factura" descripcion="Se factura como en la caja: precios del cliente, ofertas e ITBIS del sistema, y sale del inventario de esa caja." />}
+    <div className="nv">
+      {!soloEnviar && <div className="migas"><button className="enlace" onClick={() => (!lineas.length || confirm("La venta no se ha facturado. ¿Salir?")) && onCerrar()}>Facturas</button><span>/</span><span>Nueva venta</span></div>}
+      <div className="nv-titulo">
+        <h1>Nueva venta</h1>
+        {!soloEnviar && miTurno.datos?.modo && (modoUnicoConTurno()
+          ? <span className="nv-turno ok">Turno de caja abierto en esta PC</span>
+          : <span className="nv-turno alerta">Sin turno de caja en esta PC</span>)}
+      </div>
+
       <Aviso texto={cajas.error || msg} />
+      {enviada && <Aviso tipo="info" texto={enviada} />}
+      {sinPlan && <div className="panel"><Aviso texto={`La factura se emitió, pero el plan de cuotas no se pudo crear: ${sinPlan.error}. Puede hacerlo desde Cuentas por cobrar › Financiar la deuda en cuotas.`} /><div className="fila-acciones"><button className="boton primario" onClick={() => onCreada(sinPlan.id)}>Ver la factura</button></div></div>}
       {receta && (
         <div className="panel">
           <h3>Receta</h3>
@@ -459,72 +434,164 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           </div>
         </div>
       )}
-      {sinPlan && <div className="panel"><Aviso texto={`La factura se emitió, pero el plan de cuotas no se pudo crear: ${sinPlan.error}. Puede hacerlo desde Cuentas por cobrar › Financiar la deuda en cuotas.`} /><div className="fila-acciones"><button className="boton primario" onClick={() => onCreada(sinPlan.id)}>Ver la factura</button></div></div>}
-      {enviada && <Aviso tipo="info" texto={enviada} />}
-      {sinCajas && <Aviso tipo="info" texto={modoUnico ? "Abra su turno en «Mi turno» (arriba) para poder facturar y cobrar." : soloEnviar ? "No hay ninguna caja con el turno abierto para recibir la venta. Pida al cajero que abra su turno." : "No hay ninguna caja con turno abierto. Si esta tienda factura sin punto de venta, active la caja de facturación en Sistema › Sucursales y terminales («+ Caja de facturación»). Si usa caja, abra el turno en ella e intente de nuevo."} />}
 
-      <div className="panel cab-compra">
-        {bloqueCaja}
-        {puedeEnviar && !soloEnviar && <label className="campo"><span>Qué hacer con la venta</span>
-          <select value={modo} onChange={(e) => setModo(e.target.value as "cobrar" | "enviar")}>
-            <option value="cobrar">Cobrar y facturar aquí</option><option value="enviar">Enviar a la caja para que cobre</option>
-          </select></label>}
-        {!enviando && <label className="campo"><span>Comprobante</span>
-          <select value={tipo} onChange={(e) => setTipo(e.target.value)}>{TIPOS.filter((x) => x.id !== "SIN" || sinComprobante).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-        </label>}
-        {bloqueCliente}
-      </div>
-
-      <div className="panel">
-        <BuscadorLinea inputRef={buscarRef} onElegir={agregar} />
-        {bloqueLineas}
-        {bloqueNotas}
-      </div>
-
-      {modoUnico && bloquePlazos}
-
-      {!enviando && <div className="panel">
-        <h3>{plazosUnico ? "Cobro de la inicial" : "Cobro"}</h3>
-        {pagos.map((p, i) => (
-          <div key={p.id} className="cab-compra" style={{ marginBottom: 8 }}>
-            <label className="campo"><span>{unico ? "Forma de pago" : `Pago ${i + 1}`}</span>
-              <select value={p.forma} onChange={(e) => cambiarPago(p.id, { forma: e.target.value as PagoF["forma"] })}>{FORMAS.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}</select>
-            </label>
-            {!unico && <label className="campo"><span>Monto</span><span className="en-linea"><input className="numero" inputMode="decimal" value={p.monto} onChange={(e) => cambiarPago(p.id, { monto: limpiar(e.target.value) })} />
-              {falta > 0 && <button className="boton fantasma" title="Poner lo que falta" onClick={() => cambiarPago(p.id, { monto: (n(p.monto) + falta).toFixed(2) })}>+ resto</button>}</span></label>}
-            {p.forma === "EFECTIVO" && <label className="campo"><span>Efectivo recibido</span><input className="numero" inputMode="decimal" value={p.recibido} placeholder={montoDe(p) ? rd(montoDe(p)) : ""} onChange={(e) => cambiarPago(p.id, { recibido: limpiar(e.target.value) })} /></label>}
-            {(p.forma === "TARJETA" || p.forma === "TRANSFERENCIA" || p.forma === "OTRO") && <label className="campo"><span>Referencia (opcional)</span><input value={p.referencia} maxLength={60} onChange={(e) => cambiarPago(p.id, { referencia: e.target.value })} /></label>}
-            {!unico && <button className="boton fantasma" aria-label="Quitar pago" onClick={() => setPagos((ps) => ps.filter((x) => x.id !== p.id))}>✕</button>}
+      <section className="nv-cabecera" aria-label="Datos de la venta">
+        <div className="nv-cliente">{bloqueCliente}</div>
+        <div className="campo"><span>Cédula / RNC</span><div className="nv-dato">{docCliente || "—"}</div></div>
+        <div className="campo"><span>Teléfono</span><div className="nv-dato">{cliente?.telefono || "—"}</div></div>
+        <div className="campo"><span>Condición de la venta</span>
+          <div className="nv-seg" role="group" aria-label="Condición de la venta">
+            <button className={condicion === "CONTADO" ? "on" : ""} onClick={() => elegirCondicion("CONTADO")}>Contado</button>
+            <button className={condicion === "CREDITO" ? "on" : ""} onClick={() => elegirCondicion("CREDITO")}>Crédito</button>
+            {hayPlanes && <button className={condicion === "FINANCIAMIENTO" ? "on" : ""} onClick={() => elegirCondicion("FINANCIAMIENTO")}>Financiamiento</button>}
           </div>
-        ))}
-        {!plazosUnico && montoCredito > 0 && cliente && puede("admin.cxc") && (planes.datos ?? []).some((p) => p.activo) && (
-          <div className="en-linea" style={{ flexWrap: "wrap", gap: 12, margin: "6px 0" }}>
-            <label className="campo"><span>Financiar el crédito en cuotas</span>
-              <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
-                <option value="">No: queda como crédito normal ({cliente.nombre})</option>
-                {(planes.datos ?? []).filter((p) => p.activo).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-              </select></label>
-            {planElegido && <span className="suave pequeno">{rd(montoCredito)} + {planElegido.interesPct}% de interés = {rd(montoCredito * (1 + Number(planElegido.interesPct) / 100))} en {planElegido.cuotas} cuotas de ≈ {rd((montoCredito * (1 + Number(planElegido.interesPct) / 100)) / planElegido.cuotas)}</span>}
+        </div>
+        <div className="nv-caja">{bloqueCaja}</div>
+        {sinTurnoAqui ? (
+          <div className="nv-nota alerta">
+            <b>Esta PC no tiene turno de caja abierto: aquí no se puede facturar.</b> {puedeEnviar || cajasTodas.datos?.length ? "Puede enviar la venta a una caja con turno abierto." : "Abra un turno de caja para facturar."}
+            <button className="boton chico" onClick={() => setAbriendoTurno((v) => !v)}>{abriendoTurno ? "Ocultar" : "Abrir turno de caja"}</button>
+          </div>
+        ) : sinCajas ? (
+          <div className="nv-nota alerta">
+            {modoUnico ? "Abra su turno de caja para poder facturar y cobrar." : "No hay ninguna caja con el turno abierto para recibir la venta. Pida al cajero que abra su turno."}
+          </div>
+        ) : (
+          <div className="nv-nota">
+            <b>Factura y NCF:</b> se emiten al cobrar, en la caja que reciba la venta{puedeCobrarAqui ? " o en esta PC con «Cobrar aquí»" : ""}. A crédito o con financiamiento, la factura sale con lo pagado y lo pendiente.
           </div>
         )}
-        <div className="en-linea" style={{ flexWrap: "wrap", gap: 12 }}>
-          <button className="boton" onClick={agregarPago} disabled={!total}>＋ Pago mixto (agregar otra forma de pago)</button>
-          {!unico && <span className={falta === 0 ? "texto-ok" : "texto-alerta"}>{falta === 0 ? "Cobro completo" : falta > 0 ? `Faltan ${rd(falta)}` : `Se pasa por ${rd(-falta)}`}</span>}
-          {cambio > 0 && <span>Devuelta: <b>{rd(cambio)}</b></span>}
+      </section>
+      {abriendoTurno && <div className="panel"><MiTurno onCambio={() => { void cajasTodas.recargar(); void miTurno.recargar(); }} /></div>}
+
+      <section className="nv-lineas" aria-label="Productos de la venta">
+        <div className="nv-buscar"><BuscadorLinea inputRef={buscarRef} onElegir={agregar} /><span className="suave">{validas.length} {validas.length === 1 ? "línea" : "líneas"}</span></div>
+        {!lineas.length ? <div className="nv-vacio"><b>Todavía no hay productos</b><span className="suave">Escriba el nombre, el código o la serie arriba y presione Enter para agregarlo.</span></div> : (
+          <div className="tabla-contenedor"><table className="tabla nv-tabla">
+            <thead><tr><th>#</th><th>Producto</th><th>Código</th><th className="der">Cant.</th><th className="der">Precio{puedeLibre ? " (editable)" : ""}</th>{puedeDescuento && <th className="der">Desc. RD$</th>}<th className="der">ITBIS</th><th className="der">Total</th><th /></tr></thead>
+            <tbody>{lineas.map((l, i) => {
+              const c = cot?.lineas.find((x) => x.presentacionId === l.presentacionId);
+              return (
+                <tr key={l.clave}>
+                  <td className="suave">{i + 1}</td>
+                  <td><b>{l.nombre}</b>{c?.oferta && <span className="pastilla en-oferta">{c.oferta}</span>}
+                    {l.usaSeries && <textarea rows={Math.min(4, Math.max(1, n(l.cantidad)))} value={l.series} placeholder={`Serie (${n(l.cantidad)}): una por renglón o separadas por coma`}
+                      style={{ display: "block", width: "100%", marginTop: 4 }} aria-label="Series"
+                      onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, series: e.target.value.toUpperCase() } : x)))} />}
+                    {l.usaSeries && <span className={seriesDe(l).length === n(l.cantidad) ? "suave pequeno texto-ok" : "suave pequeno"}>{seriesDe(l).length} de {n(l.cantidad)} series</span>}</td>
+                  <td className="suave">{skuDe(l.presentacionId)}</td>
+                  <td className="der" style={{ width: 90 }}><input className="numero" inputMode="decimal" value={l.cantidad} aria-label="Cantidad"
+                    ref={(el) => { if (el) cantRefs.current.set(l.clave, el); else cantRefs.current.delete(l.clave); }}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); buscarRef.current?.focus(); } }}
+                    onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, cantidad: limpiar(e.target.value) } : x)))} /></td>
+                  {puedeLibre
+                    ? <td className="der" style={{ width: 130 }}><input className="numero" inputMode="decimal" value={l.precio} placeholder={c?.precio ? n(c.precio).toFixed(2) : "…"} aria-label="Precio"
+                        onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, precio: limpiar(e.target.value) } : x)))} /></td>
+                    : <td className="der">{c?.precio ? rd(c.precio) : "…"}</td>}
+                  {puedeDescuento && <td className="der" style={{ width: 110 }}><input className="numero" inputMode="decimal" value={l.descuento} placeholder="0" aria-label="Descuento"
+                    onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, descuento: limpiar(e.target.value) } : x)))} /></td>}
+                  <td className="der">{c?.itbis ? rd(c.itbis) : "—"}</td>
+                  <td className="der"><b>{c ? rd(c.total) : "…"}</b></td>
+                  <td><button className="boton fantasma" aria-label="Quitar" onClick={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}>✕</button></td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        )}
+      </section>
+
+      <div className="nv-acciones">
+        {!soloEnviar && (puedeCobrarAqui || miTurno.datos?.modo) && (
+          <button className="boton primario nv-cobrar" disabled={!puedeCobrarAqui || !!problemaVenta || guardando}
+            title={!puedeCobrarAqui ? "Sin turno de caja abierto no se puede facturar en esta PC" : problemaVenta || undefined} onClick={abrirCobro}>
+            Cobrar aquí <kbd>F12</kbd>
+          </button>
+        )}
+        {(puedeEnviar || soloEnviar) && (
+          <button className="boton nv-enviar" disabled={!puedeEnviar || !!problemaEnviar || guardando} title={problemaEnviar || undefined} onClick={enviar}>
+            {guardando ? "Enviando…" : aPlazos && n(inicial) > 0 ? `Enviar a caja · inicial ${rd(n(inicial))}` : "Enviar a caja"}
+          </button>
+        )}
+        <button className="boton nv-cancelar" onClick={cancelar}>Cancelar</button>
+        {problemaVenta && lineas.length > 0 && <span className="suave pequeno">{problemaVenta}</span>}
+      </div>
+
+      <section className="nv-pie" aria-label="Descuentos, financiamiento, notas y totales">
+        <div className="nv-pestanas">
+          <div className="nv-tabs" role="tablist">
+            <button role="tab" aria-selected={pestana === "descuentos"} className={pestana === "descuentos" ? "on" : ""} onClick={() => setPestana("descuentos")}>Descuentos y cupón</button>
+            {hayPlanes && <button role="tab" aria-selected={pestana === "financiamiento"} className={pestana === "financiamiento" ? "on" : ""} onClick={() => setPestana("financiamiento")}>Financiamiento</button>}
+            <button role="tab" aria-selected={pestana === "notas"} className={pestana === "notas" ? "on" : ""} onClick={() => setPestana("notas")}>Notas</button>
+          </div>
+          <div className="nv-tab">
+            {pestana === "descuentos" && bloqueCupon}
+            {pestana === "financiamiento" && (aPlazos ? bloquePlazos : <p className="suave">Elija «Financiamiento» en la condición de la venta para armar el plan de cuotas.</p>)}
+            {pestana === "notas" && bloqueNotas}
+          </div>
         </div>
-      </div>}
+        <div className="nv-totales">
+          {cot ? (
+            <>
+              <div className="nv-fila"><span>Subtotal</span><span>{rd(cot.subtotal)}</span></div>
+              {n(cot.descuento) > 0 && <div className="nv-fila"><span>Descuentos</span><span className="nv-desc">−{rd(cot.descuento)}</span></div>}
+              <div className="nv-fila"><span>ITBIS</span><span>{rd(cot.itbis)}</span></div>
+            </>
+          ) : <div className="nv-fila"><span>{lineas.length ? "Calculando…" : "Sin productos"}</span><span /></div>}
+          <div className="nv-total"><span>Total</span><b>{rd(total)}</b></div>
+          {aPlazos && prev && <div className="nv-financ">Inicial <b>{rd(prev.inicial)}</b> · se financia {rd(prev.financiado)} en {prev.plan.cuotas} cuotas de <b>{rd(prev.cuotaMonto)}</b>.</div>}
+          {condicion === "CREDITO" && <div className="nv-financ">A crédito: el total queda como cuenta por cobrar de {cliente?.nombre ?? "el cliente"}.</div>}
+        </div>
+      </section>
 
-      <div className="panel cab-compra">
-        {bloqueCupon}
-      </div>
-
-      <div className="barra-compra">
-        <span className="suave">{validas.length} línea(s)</span>
-        {cot && <><span>Subtotal {rd(cot.subtotal)}</span>{n(cot.descuento) > 0 && <span className="texto-ok">Descuento {rd(cot.descuento)}</span>}<span>ITBIS {rd(cot.itbis)}</span></>}
-        <b className="total-compra">Total {rd(total)}</b>
-        <button className="boton primario" disabled={!!problema || guardando} onClick={enviando ? enviar : crear}>{enviando ? (guardando ? "Enviando…" : "Enviar a caja") : guardando ? "Emitiendo…" : "Emitir factura"}</button>
-      </div>
-      {problema && lineas.length > 0 && <p className="suave pequeno">{problema}</p>}
-    </>
+      {cobrando && (
+        <div className="nv-fondo" role="dialog" aria-modal="true" aria-label="Facturar y cobrar">
+          <div className="nv-dialogo">
+            <div className="nv-dialogo-cab">
+              <div><p className="nv-antetitulo">{cajaSel?.caja ?? "Caja"} · Facturar y cobrar</p><h2>{cliente?.nombre ?? "Venta de mostrador"}</h2></div>
+              <button className="boton fantasma" aria-label="Cerrar" onClick={() => setCobrando(false)}>✕</button>
+            </div>
+            <label className="campo"><span>Comprobante fiscal</span>
+              <select value={tipo} onChange={(e) => setTipo(e.target.value)}>{TIPOS.filter((x) => x.id !== "SIN" || sinComprobante).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+            </label>
+            <p className="suave pequeno" style={{ margin: "-4px 0 12px" }}>El e-NCF se toma al emitir la factura. Si cancela aquí, no se gasta ninguno.</p>
+            <div className="nv-resumen">
+              <div><span>Total de la factura</span><b>{rd(total)}</b></div>
+              {plazosUnico && <div><span>Queda pendiente</span><b>{rd(Math.max(0, total - aCobrar))}</b></div>}
+              <div><span>{plazosUnico ? "Se paga ahora (inicial)" : condicion === "CREDITO" ? "Queda a crédito" : "A cobrar"}</span><b className="nv-acobrar">{rd(aCobrar)}</b></div>
+            </div>
+            <h3 style={{ margin: "14px 0 8px" }}>Forma de pago</h3>
+            {pagos.map((p, i) => (
+              <div key={p.id} className="cab-compra" style={{ marginBottom: 8 }}>
+                <label className="campo"><span>{unico ? "Forma de pago" : `Pago ${i + 1}`}</span>
+                  <select value={p.forma} onChange={(e) => cambiarPago(p.id, { forma: e.target.value as PagoF["forma"] })}>{FORMAS.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}</select>
+                </label>
+                {!unico && <label className="campo"><span>Monto</span><span className="en-linea"><input className="numero" inputMode="decimal" value={p.monto} onChange={(e) => cambiarPago(p.id, { monto: limpiar(e.target.value) })} />
+                  {falta > 0 && <button className="boton fantasma" title="Poner lo que falta" onClick={() => cambiarPago(p.id, { monto: (n(p.monto) + falta).toFixed(2) })}>+ resto</button>}</span></label>}
+                {p.forma === "EFECTIVO" && <label className="campo"><span>Efectivo recibido</span><input className="numero" inputMode="decimal" value={p.recibido} placeholder={montoDe(p) ? rd(montoDe(p)) : ""} onChange={(e) => cambiarPago(p.id, { recibido: limpiar(e.target.value) })} /></label>}
+                {(p.forma === "TARJETA" || p.forma === "TRANSFERENCIA" || p.forma === "OTRO") && <label className="campo"><span>Referencia (opcional)</span><input value={p.referencia} maxLength={60} onChange={(e) => cambiarPago(p.id, { referencia: e.target.value })} /></label>}
+                {!unico && <button className="boton fantasma" aria-label="Quitar pago" onClick={() => setPagos((ps) => ps.filter((x) => x.id !== p.id))}>✕</button>}
+              </div>
+            ))}
+            {!plazosUnico && montoCredito > 0 && cliente && puede("admin.cxc") && (planes.datos ?? []).some((p) => p.activo) && (
+              <label className="campo"><span>Financiar el crédito en cuotas</span>
+                <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                  <option value="">No: queda como crédito normal ({cliente.nombre})</option>
+                  {(planes.datos ?? []).filter((p) => p.activo).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                </select></label>
+            )}
+            <div className="en-linea" style={{ flexWrap: "wrap", gap: 12 }}>
+              <button className="boton" onClick={agregarPago} disabled={!total}>＋ Pago mixto</button>
+              {!unico && <span className={falta === 0 ? "texto-ok" : "texto-alerta"}>{falta === 0 ? "Cobro completo" : falta > 0 ? `Faltan ${rd(falta)}` : `Se pasa por ${rd(-falta)}`}</span>}
+              {cambio > 0 && <span>Devuelta: <b>{rd(cambio)}</b></span>}
+            </div>
+            {problemaCobrar && <p className="texto-alerta pequeno" style={{ margin: "10px 0 0" }}>{problemaCobrar}</p>}
+            <div className="nv-dialogo-pie">
+              <button className="boton primario nv-cobrar" disabled={!!problemaCobrar || guardando} onClick={crear}>{guardando ? "Emitiendo…" : "Emitir factura y cobrar"}</button>
+              <button className="boton" onClick={() => setCobrando(false)}>Volver</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
