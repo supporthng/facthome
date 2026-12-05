@@ -1754,7 +1754,7 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .nv-dato { min-height: 38px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: var(--fondo); font-weight: 600; }
 .nv-seg { display: flex; border: 1px solid var(--borde-fuerte); border-radius: 8px; overflow: hidden; background: var(--panel); }
 .nv-seg button { flex: 1; min-height: 38px; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--suave); cursor: pointer; padding: 0 10px; }
-.nv-seg button.on { background: var(--marca); color: #f7f0e6; }
+.nv-seg button.on { background: var(--texto); color: var(--panel); }
 .nv-nota { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: var(--fondo); }
 .nv-nota.alerta { background: var(--alerta-suave); color: var(--texto); border: 1px solid color-mix(in srgb, var(--alerta) 35%, transparent); }
 .nv-nota .boton { margin-left: auto; }
@@ -1768,7 +1768,7 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .nv-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .nv-acciones .boton { min-height: 44px; padding: 0 18px; font-weight: 700; }
 .nv-cobrar kbd { margin-left: 8px; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, .2); color: inherit; border: 0; }
-.nv-enviar { background: var(--marca); color: #f7f0e6; border-color: var(--marca); }
+.nv-enviar { background: var(--texto); color: var(--panel); border-color: var(--texto); }
 .nv-cancelar { color: var(--error); }
 .nv-pie { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 14px; align-items: start; }
 .nv-pestanas { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 0 16px 16px; }

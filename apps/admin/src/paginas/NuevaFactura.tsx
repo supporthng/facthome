@@ -414,7 +414,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     <div className="nv">
       {!soloEnviar && <div className="migas"><button className="enlace" onClick={() => (!lineas.length || confirm("La venta no se ha facturado. ¿Salir?")) && onCerrar()}>Facturas</button><span>/</span><span>Nueva venta</span></div>}
       <div className="nv-titulo">
-        <h1>Nueva venta</h1>
+        {!soloEnviar && <h1>Nueva venta</h1>}
         {!soloEnviar && miTurno.datos?.modo && (modoUnicoConTurno()
           ? <span className="nv-turno ok">Turno de caja abierto en esta PC</span>
           : <span className="nv-turno alerta">Sin turno de caja en esta PC</span>)}
