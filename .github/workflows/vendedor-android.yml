@@ -1,13 +1,11 @@
 name: Vendedor Android
-# Compila FactPOS-Vendedor.apk (terminal de ventas) y lo publica en Releases › «vendedor-android».
+# Compila FactHome-Vendedor.apk (terminal de ventas) y lo publica en Releases › «vendedor-android».
 # Firma: secretos ANDROID_KEYSTORE_B64 y ANDROID_KEYSTORE_PASSWORD (Settings › Secrets and variables › Actions).
 # Con ellos, cada APK nuevo se instala ENCIMA del anterior. Sin ellos se firma con una llave de prueba:
 # el APK se instala igual, pero para actualizar hay que desinstalar el anterior.
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/vendedor-android/**", ".github/workflows/vendedor-android.yml"]
   pull_request:
     paths: ["apps/vendedor-android/**", ".github/workflows/vendedor-android.yml"]
 permissions:
@@ -41,19 +39,19 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_PATH" ]; then
             gradle --no-daemon assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk ../../FactPOS-Vendedor.apk
+            cp app/build/outputs/apk/release/app-release.apk ../../FactHome-Vendedor.apk
           else
             gradle --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk ../../FactPOS-Vendedor.apk
+            cp app/build/outputs/apk/debug/app-debug.apk ../../FactHome-Vendedor.apk
           fi
       - uses: actions/upload-artifact@v4
-        with: { name: FactPOS-Vendedor-Android, path: FactPOS-Vendedor.apk }
+        with: { name: FactHome-Vendedor-Android, path: FactHome-Vendedor.apk }
       - name: Publicar en Releases
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view vendedor-android >/dev/null 2>&1 || gh release create vendedor-android --title "FactPOS Vendedor para Android" --notes "Descargue FactPOS-Vendedor.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez)." --latest=false
-          gh release upload vendedor-android FactPOS-Vendedor.apk --clobber
+          gh release view vendedor-android >/dev/null 2>&1 || gh release create vendedor-android --title "FactHome Vendedor para Android" --notes "Descargue FactHome-Vendedor.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez)." --latest=false
+          gh release upload vendedor-android FactHome-Vendedor.apk --clobber
           # Número de compilación vigente: lo leen las apps para actualizarse solas
-          gh release edit vendedor-android --notes "Descargue FactPOS-Vendedor.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez). build=${{ github.run_number }}"
+          gh release edit vendedor-android --notes "Descargue FactHome-Vendedor.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez). build=${{ github.run_number }}"

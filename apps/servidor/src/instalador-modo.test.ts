@@ -6,7 +6,7 @@ const leer = (ruta: string) => readFileSync(new URL(ruta, import.meta.url), "utf
 
 // Instalador de Mueblería: una sola PC o varias, a elegir al instalar. Los demás instaladores no cambian.
 describe("instalador: una sola PC o varias", () => {
-  const nsi = leer("../../../instalador/setup/FactPOS.nsi");
+  const nsi = leer("../../../instalador/setup/FactHome.nsi");
   const emp = leer("../../../scripts/empaquetar.mjs");
   it("solo el instalador de Mueblería pide la pantalla nueva", () => {
     const usos = emp.match(/-DMODO_ELEGIR=1/g) ?? [];

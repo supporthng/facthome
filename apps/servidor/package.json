@@ -1,5 +1,5 @@
 {
-  "name": "@factpos/servidor",
+  "name": "@facthome/servidor",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,12 +11,12 @@
     "start": "node dist/index.js",
     "migrar": "tsx src/migrar.ts",
     "semilla": "tsx src/semilla.ts",
-    "vercel-build": "cd ../.. && npm install -w @factpos/admin --include=dev --no-audit --no-fund && npm run build -w @factpos/compartido && npm run build -w @factpos/servidor && npm run build -w @factpos/admin && node scripts/embeber-admin.mjs --src && node scripts/vercel-compartido.mjs && node scripts/migrar-en-vercel.mjs",
+    "vercel-build": "cd ../.. && npm install -w @facthome/admin --include=dev --no-audit --no-fund && npm run build -w @facthome/compartido && npm run build -w @facthome/servidor && npm run build -w @facthome/admin && node scripts/embeber-admin.mjs --src && node scripts/vercel-compartido.mjs && node scripts/migrar-en-vercel.mjs",
     "padron": "tsx src/padron-cli.ts",
     "test": "vitest run"
   },
   "dependencies": {
-    "@factpos/compartido": "0.1.0",
+    "@facthome/compartido": "0.1.0",
     "@fastify/cors": "^10.0.0",
     "@fastify/static": "^8.3.0",
     "@xmldom/xmldom": "^0.9.12",
@@ -32,7 +32,7 @@
     "zod": "^3.23.0"
   },
   "devDependencies": {
-    "@factpos/admin": "0.1.0",
+    "@facthome/admin": "0.1.0",
     "@types/multicast-dns": "^7.2.4",
     "@types/node": "^22.0.0",
     "@types/node-forge": "^1.3.14",

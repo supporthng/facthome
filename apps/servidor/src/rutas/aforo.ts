@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { contextoCaja } from "../contexto.js";
 import { verificarAutorizacion } from "../autorizacion.js";

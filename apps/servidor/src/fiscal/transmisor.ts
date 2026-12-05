@@ -162,7 +162,7 @@ export function dgii(ambiente: "TESTECF" | "CERTECF" | "ECF"): Transmisor {
  *
  * Cada proveedor tiene su propia API. Para no tocar la cola de envío ni el resto del sistema, lo único que
  * cambia entre proveedores es este contrato: cómo se arma la petición y cómo se leen sus respuestas.
- * `generico` es el formato propio de FactPOS (JSON); para un proveedor real se escribe otro `FormatoPse`.
+ * `generico` es el formato propio de FactHome (JSON); para un proveedor real se escribe otro `FormatoPse`.
  */
 export interface FormatoPse {
   nombre: string;
@@ -188,9 +188,9 @@ export function pse(url: string, formatoBase: FormatoPse = formatoGenerico, toke
   const base = url.replace(/\/$/, "");
   // Con llave propia de la empresa se usa esa; sin ella, la del servidor (PSE_TOKEN)
   const formato: FormatoPse = token ? { ...formatoBase, cabeceras: () => ({ "content-type": "application/json", authorization: `Bearer ${token}` }) } : formatoBase;
-  /** 401/403: son las credenciales de FactPOS ante el proveedor, no un problema del documento: se reintenta, no se rechaza. */
+  /** 401/403: son las credenciales de FactHome ante el proveedor, no un problema del documento: se reintenta, no se rechaza. */
   const revisar = (r: { status: number; cuerpo: any }) => {
-    if (r.status === 401 || r.status === 403) throw new SinConexion(`El proveedor no aceptó las credenciales de FactPOS (${r.status}); se reintenta`);
+    if (r.status === 401 || r.status === 403) throw new SinConexion(`El proveedor no aceptó las credenciales de FactHome (${r.status}); se reintenta`);
     return r;
   };
   return {
@@ -255,7 +255,7 @@ export function mseller(cred: CredencialesMseller | null, ambiente: string, base
   // Las API Keys de MSeller empiezan con su ambiente («TesteCF-…»): si no coincide, se avisa claro
   const delaKey = cred.apiKey.trim().split("-")[0];
   if (["TesteCF", "CerteCF", "eCF"].includes(delaKey!) && delaKey !== entorno) {
-    throw new Error(`La API Key es del ambiente ${delaKey}, pero FactPOS está en ${entorno}. Cambie el ambiente o cree en MSeller una API Key de ${entorno}.`);
+    throw new Error(`La API Key es del ambiente ${delaKey}, pero FactHome está en ${entorno}. Cambie el ambiente o cree en MSeller una API Key de ${entorno}.`);
   }
   let idToken = "", refresco = "", vence = 0;
 

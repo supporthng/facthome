@@ -1,4 +1,4 @@
-/* FactPOS Terminal — alto contraste, pensado para pantallas de caja y uso con teclado */
+/* FactHome Terminal — alto contraste, pensado para pantallas de caja y uso con teclado */
 :root {
   /* Tema claro (predeterminado): gris frío de fondo, paneles blancos, tinta azul oscura */
   --fondo: #e7ecf1;
@@ -8,7 +8,7 @@
   --texto: #122130;
   --suave: #5a6b7c;
   --tinta: #0f1d29;          /* bloque del total: como el visor de una caja registradora */
-  /* Los colores de FactPOS, cada uno con un significado */
+  /* Los colores de FactHome, cada uno con un significado */
   --primario: #0f766e;       /* acción y marca (se adapta al cliente) */
   --info: #2563eb;           /* selección */
   --ok: #15803d;             /* existencia suficiente */

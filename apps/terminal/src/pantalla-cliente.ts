@@ -10,8 +10,8 @@ export interface LineaPantalla { nombre: string; cantidad: string; precio: strin
 export interface Carrito { fase: "venta" | "cobro"; /** Solo con comprobante fiscal (a nombre del cliente); si no, nunca se muestra */ cliente?: { nombre: string; documento: string | null } | null; lineas: LineaPantalla[]; subtotal: string; descuento: string; itbis: string; total: string }
 export interface Gracias { total: string; cambio: string; en: number }
 
-const CANAL = "factpos-pantalla-cliente";
-const K_MARCA = "factpos.pc.marca", K_CARRITO = "factpos.pc.carrito", K_GRACIAS = "factpos.pc.gracias";
+const CANAL = "facthome-pantalla-cliente";
+const K_MARCA = "facthome.pc.marca", K_CARRITO = "facthome.pc.carrito", K_GRACIAS = "facthome.pc.gracias";
 export type Mensaje = { tipo: "marca"; d: DatosMarca } | { tipo: "carrito"; d: Carrito } | { tipo: "gracias"; d: Gracias };
 
 let canal: BroadcastChannel | null = null;
@@ -46,5 +46,5 @@ export function escuchar(fn: (m: Mensaje) => void) {
 
 /** Abre la segunda ventana (en la aplicación de escritorio la abre en la otra pantalla). */
 export function abrirPantallaCliente() {
-  window.open(location.pathname + location.search + "#/cliente", "factpos-pantalla-cliente", "popup,width=1100,height=700");
+  window.open(location.pathname + location.search + "#/cliente", "facthome-pantalla-cliente", "popup,width=1100,height=700");
 }

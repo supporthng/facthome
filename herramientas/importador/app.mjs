@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Importador FactPOS (app): una sola pantalla. Se elige el respaldo, se procesa y se carga a FactPOS.
+// Importador FactHome (app): una sola pantalla. Se elige el respaldo, se procesa y se carga a FactHome.
 // Sirve la pantalla solo en esta computadora (127.0.0.1) y la abre como ventana de aplicación.
 import http from "node:http";
 import { spawn } from "node:child_process";
@@ -10,13 +10,13 @@ import { randomBytes } from "node:crypto";
 import { importar } from "./nucleo.mjs";
 import PAGINA from "./app.html";
 
-const datosApp = join(process.env.APPDATA || join(homedir(), ".config"), "ImportadorFactPOS");
+const datosApp = join(process.env.APPDATA || join(homedir(), ".config"), "ImportadorFactHome");
 mkdirSync(datosApp, { recursive: true });
 const rutaConexion = join(datosApp, "conexion.json");
-const trabajo = join(tmpdir(), "importador-factpos-" + randomBytes(4).toString("hex"));
+const trabajo = join(tmpdir(), "importador-facthome-" + randomBytes(4).toString("hex"));
 mkdirSync(trabajo, { recursive: true });
 const archivo = join(trabajo, "respaldo.sql");
-const salida = join(homedir(), "Importacion-FactPOS");
+const salida = join(homedir(), "Importacion-FactHome");
 let hayArchivo = false, corriendo = false, fuente = "wilpos";
 
 const json = (r, c, o) => { r.writeHead(c, { "content-type": "application/json; charset=utf-8" }); r.end(JSON.stringify(o)); };
@@ -26,9 +26,9 @@ const srv = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   if (q.method === "GET" && u.pathname === "/") { r.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return r.end(PAGINA); }
   if (q.method === "GET" && u.pathname === "/detectar") {
-    // Busca un servidor FactPOS en esta misma PC o con el nombre factpos.local
-    Promise.all(["http://127.0.0.1:3000", "http://localhost:3000", "http://factpos.local:3000"].map((url) =>
-      fetch(url + "/descubrir", { signal: AbortSignal.timeout(1500) }).then((x) => x.json()).then((d) => (d?.producto === "FactPOS" ? { servidor: url, empresa: d.empresa ?? null } : null)).catch(() => null)))
+    // Busca un servidor FactHome en esta misma PC o con el nombre facthome.local
+    Promise.all(["http://127.0.0.1:3000", "http://localhost:3000", "http://facthome.local:3000"].map((url) =>
+      fetch(url + "/descubrir", { signal: AbortSignal.timeout(1500) }).then((x) => x.json()).then((d) => (d?.producto === "FactHome" ? { servidor: url, empresa: d.empresa ?? null } : null)).catch(() => null)))
       .then((hallado) => json(r, 200, hallado.find(Boolean) ?? {}));
     return;
   }
@@ -83,7 +83,7 @@ const srv = http.createServer((q, r) => {
 
 srv.listen(Number(process.env.IMPORTADOR_PUERTO) || 0, "127.0.0.1", () => {
   const url = `http://127.0.0.1:${srv.address().port}/`;
-  console.log(`Importador FactPOS abierto en ${url}\nCierre esta ventana para terminar.`);
+  console.log(`Importador FactHome abierto en ${url}\nCierre esta ventana para terminar.`);
   const intentos = process.platform === "win32"
     ? [["cmd", ["/c", "start", "", "msedge", `--app=${url}`]], ["cmd", ["/c", "start", "", url]]]
     : process.platform === "darwin" ? [["open", [url]]] : [["xdg-open", [url]]];

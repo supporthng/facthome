@@ -1,4 +1,4 @@
-/* FactPOS Administración — claro, sobrio, para trabajar muchas horas con tablas */
+/* FactHome Administración — claro, sobrio, para trabajar muchas horas con tablas */
 /* Base de visualización explícita: aunque el motor del equipo no aplique la hoja de estilos por omisión del navegador,
    los bloques siguen siendo bloques (evita títulos pegados a su descripción y tarjetas encimadas). */
 head, script, style, title, meta, link { display: none; }
@@ -252,7 +252,7 @@ input.alerta { border-color: var(--alerta); color: var(--alerta); }
 .prev-ticket img { max-width: 140px; max-height: 60px; filter: grayscale(1) contrast(1.4); }
 @media (max-width: 900px) { .marca-grid { grid-template-columns: 1fr; } }
 
-/* Identidad FactPOS (ícono) */
+/* Identidad FactHome (ícono) */
 .marca.con-icono { display: flex; align-items: center; gap: 10px; }
 .marca.con-icono svg { flex: none; }
 .marca.con-icono .texto { display: flex; flex-direction: column; line-height: 1.1; }
@@ -1561,7 +1561,7 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .55; cu
 .barra-puesta-riel span { display: block; height: 100%; border-radius: 999px; background: var(--primario); }
 .barra-puesta-ir { font-weight: 700; color: var(--primario); }
 
-/* Tarjeta «Agrega FactPOS a tu inicio» (celular) */
+/* Tarjeta «Agrega FactHome a tu inicio» (celular) */
 .tarjeta-agregar { margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--borde); border-radius: 18px; background: var(--panel); box-shadow: var(--sombra); }
 .tarjeta-agregar-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
 .tarjeta-agregar img { border-radius: 12px; flex: none; }

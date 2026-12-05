@@ -1,4 +1,4 @@
-package com.factpos.vendedor;
+package com.facthome.vendedor;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -48,8 +48,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
- * FactPOS Vendedor: la terminal de ventas (pantalla «Vender») del servidor de la tienda, en una app.
- * Busca sola el servidor en la red Wi-Fi (aviso por UDP, «factpos.local» y un barrido de la red) y abre
+ * FactHome Vendedor: la terminal de ventas (pantalla «Vender») del servidor de la tienda, en una app.
+ * Busca sola el servidor en la red Wi-Fi (aviso por UDP, «facthome.local» y un barrido de la red) y abre
  * http://&lt;servidor&gt;:3000/admin/#vender. La dirección se recuerda; si cambia, se vuelve a buscar.
  */
 public class MainActivity extends Activity {
@@ -145,18 +145,18 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
-    private static boolean esFactpos(String base, int espera) {
+    private static boolean esFacthome(String base, int espera) {
         String r = leer(base + "/descubrir", espera);
-        try { return r != null && "FactPOS".equals(new JSONObject(r).optString("producto")); } catch (Exception e) { return false; }
+        try { return r != null && "FactHome".equals(new JSONObject(r).optString("producto")); } catch (Exception e) { return false; }
     }
 
-    /** Pregunta por UDP («FACTPOS?») a toda la red; el servidor contesta con sus direcciones. */
+    /** Pregunta por UDP («FACTHOME?») a toda la red; el servidor contesta con sus direcciones. */
     private List<String> porAviso() {
         List<String> res = new ArrayList<>();
         try (DatagramSocket s = new DatagramSocket()) {
             s.setBroadcast(true);
             s.setSoTimeout(400);
-            byte[] msg = "FACTPOS?".getBytes("UTF-8");
+            byte[] msg = "FACTHOME?".getBytes("UTF-8");
             List<InetAddress> destinos = new ArrayList<>();
             destinos.add(InetAddress.getByName("255.255.255.255"));
             try {
@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
                 try { s.receive(p); } catch (SocketTimeoutException t) { continue; }
                 try {
                     JSONObject j = new JSONObject(new String(p.getData(), 0, p.getLength(), "UTF-8"));
-                    if (!"FactPOS".equals(j.optString("producto"))) continue;
+                    if (!"FactHome".equals(j.optString("producto"))) continue;
                     JSONArray ds = j.optJSONArray("direcciones");
                     if (ds != null) for (int i = 0; i < ds.length(); i++) res.add(ds.getString(i));
                     else res.add("http://" + p.getAddress().getHostAddress() + ":" + j.optInt("puerto", PUERTO));
@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
             List<Future<String>> fs = new ArrayList<>();
             for (int n = 1; n < 255; n++) {
                 final String base = "http://" + prefijo + "." + n + ":" + PUERTO;
-                fs.add(ex.submit((Callable<String>) () -> esFactpos(base, 800) ? base : null));
+                fs.add(ex.submit((Callable<String>) () -> esFacthome(base, 800) ? base : null));
             }
             String hallado = null;
             for (Future<String> f : fs) { String r = f.get(); if (r != null && hallado == null) hallado = r; }
@@ -205,16 +205,16 @@ public class MainActivity extends Activity {
 
     private String encontrarServidor() {
         String guardada = prefs.getString("servidor", null);
-        if (guardada != null && esFactpos(guardada, 1500)) return guardada;
-        for (String d : porAviso()) { String b = normalizar(d); if (b != null && esFactpos(b, 1500)) return b; }
-        String local = "http://factpos.local:" + PUERTO;
-        if (esFactpos(local, 2500)) return local;
+        if (guardada != null && esFacthome(guardada, 1500)) return guardada;
+        for (String d : porAviso()) { String b = normalizar(d); if (b != null && esFacthome(b, 1500)) return b; }
+        String local = "http://facthome.local:" + PUERTO;
+        if (esFacthome(local, 2500)) return local;
         return barrido();
     }
 
     private void conectar() {
         buscando = true;
-        web.loadData("<body style='margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0E1B26;color:#fff;font:600 22px sans-serif'>FactPOS Vendedor<div style='font:400 14px sans-serif;opacity:.75;margin-top:8px'>Buscando el servidor de la tienda…</div></body>", "text/html; charset=utf-8", "UTF-8");
+        web.loadData("<body style='margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0E1B26;color:#fff;font:600 22px sans-serif'>FactHome Vendedor<div style='font:400 14px sans-serif;opacity:.75;margin-top:8px'>Buscando el servidor de la tienda…</div></body>", "text/html; charset=utf-8", "UTF-8");
         new Thread(() -> {
             String base = encontrarServidor();
             runOnUiThread(() -> {
@@ -240,11 +240,11 @@ public class MainActivity extends Activity {
                 if (b == null) { pedirDireccion("Escribe la dirección del servidor."); return; }
                 buscando = true;
                 new Thread(() -> {
-                    boolean ok = esFactpos(b, 3000);
+                    boolean ok = esFacthome(b, 3000);
                     runOnUiThread(() -> {
                         buscando = false;
                         if (ok) { prefs.edit().putString("servidor", b).apply(); web.loadUrl(b + "/admin/#vender"); }
-                        else pedirDireccion("No hay un servidor FactPOS en esa dirección.");
+                        else pedirDireccion("No hay un servidor FactHome en esa dirección.");
                     });
                 }).start();
             })

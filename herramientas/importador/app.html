@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Importador FactPOS</title>
+<title>Importador FactHome</title>
 <style>
 :root{--p:#0f766e;--t:#122130;--s:#5a6b7c;--b:#d2dae3;--f:#eef2f6}
 *{box-sizing:border-box}body{margin:0;background:var(--f);color:var(--t);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
@@ -16,21 +16,21 @@ a{color:var(--p)}details{margin-top:10px}summary{cursor:pointer;color:var(--s)}
 .zona{border:2px dashed var(--b);border-radius:12px;padding:22px;text-align:center;cursor:pointer}.zona.si{border-color:var(--p);background:#f0fbf9}
 .res{margin-top:10px;font-weight:600}
 </style></head><body><main>
-<h1>Importador <b>FactPOS</b></h1>
+<h1>Importador <b>FactHome</b></h1>
 <div class="tarjeta">
  <div class="zona" id="zona"><b>Cargar el respaldo</b> (.sql de WilPOS o .bak de Mónica)<br><span class="s" id="nombre">Haga clic o arrástrelo aquí</span></div>
  <input type="file" id="arch" accept=".sql,.txt,.bak" hidden>
  <div class="res" id="res"></div>
  <div id="datos" hidden>
-  <label>Servidor de FactPOS</label><input type="text" id="servidor" placeholder="Dirección de la PC del servidor (se busca sola)"><small id="hallado" class="s"></small>
+  <label>Servidor de FactHome</label><input type="text" id="servidor" placeholder="Dirección de la PC del servidor (se busca sola)"><small id="hallado" class="s"></small>
   <div class="fila"><div><label>Usuario administrador</label><input type="text" id="usuario"></div><div><label>Contraseña</label><input type="password" id="clave"></div></div>
   <details><summary>Más opciones</summary>
    <div class="fila"><div><label>RNC de la empresa (si el usuario está en varias)</label><input type="text" id="rnc"></div><div><label>Código de verificación (dos pasos)</label><input type="text" id="codigo"></div></div>
    <label>Sucursal que recibe la existencia (vacío = la primera)</label><input type="text" id="sucursal">
    <label style="display:flex;gap:8px;align-items:center;color:var(--t)"><input type="checkbox" id="sinfotos"> No importar las fotos</label>
-   <label style="display:flex;gap:8px;align-items:center;color:var(--t)"><input type="checkbox" id="reemplazar" checked> Reemplazar lo importado antes (deja FactPOS igual a este backup)</label>
+   <label style="display:flex;gap:8px;align-items:center;color:var(--t)"><input type="checkbox" id="reemplazar" checked> Reemplazar lo importado antes (deja FactHome igual a este backup)</label>
   </details>
-  <button id="procesar">Procesar y cargar a FactPOS</button>
+  <button id="procesar">Procesar y cargar a FactHome</button>
  </div>
  <pre id="log" hidden></pre><p id="enlaces" class="s"></p>
 </div></main>
@@ -51,9 +51,9 @@ async function subir(f){if(!f)return;$("nombre").textContent="Leyendo "+f.name+"
  try{await fetch("/subir?nombre="+encodeURIComponent(f.name),{method:"POST",body:f});$("zona").classList.add("si");$("nombre").textContent=f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";
   $("res").textContent="Revisando el respaldo…";const t=await correr(false);
   const m=t.match(/Se importar[^\n]*/);$("res").textContent=m?m[0]:"";$("log").hidden=true;$("datos").hidden=false;
-  const s=await(await fetch("/estado")).json();$("servidor").value=s.conexion.servidor||"";if(!$("servidor").value)fetch("/detectar").then(r=>r.json()).then(d=>{if(d.servidor&&!$("servidor").value){$("servidor").value=d.servidor;$("hallado").textContent="Servidor FactPOS encontrado"+(d.empresa?" ("+d.empresa+")":"")+". Si no es el correcto, cámbielo."}else if(!d.servidor&&!$("servidor").value){$("hallado").textContent="No encontré un servidor en esta PC. Escriba la dirección de la PC donde está FactPOS Servidor (en ella: ipconfig › Dirección IPv4), con :3000 al final."}}).catch(()=>{});$("usuario").value=s.conexion.usuario||"";
+  const s=await(await fetch("/estado")).json();$("servidor").value=s.conexion.servidor||"";if(!$("servidor").value)fetch("/detectar").then(r=>r.json()).then(d=>{if(d.servidor&&!$("servidor").value){$("servidor").value=d.servidor;$("hallado").textContent="Servidor FactHome encontrado"+(d.empresa?" ("+d.empresa+")":"")+". Si no es el correcto, cámbielo."}else if(!d.servidor&&!$("servidor").value){$("hallado").textContent="No encontré un servidor en esta PC. Escriba la dirección de la PC donde está FactHome Servidor (en ella: ipconfig › Dirección IPv4), con :3000 al final."}}).catch(()=>{});$("usuario").value=s.conexion.usuario||"";
  }catch{$("nombre").textContent="No se pudo leer el archivo"}}
 $("zona").onclick=()=>$("arch").click();$("arch").onchange=e=>subir(e.target.files[0]);
 $("zona").ondragover=e=>e.preventDefault();$("zona").ondrop=e=>{e.preventDefault();subir(e.dataTransfer.files[0])};
-$("procesar").onclick=()=>{if(confirm("¿Cargar los datos a FactPOS ahora? Pruebe primero en una empresa de ensayo."))correr(true)};
+$("procesar").onclick=()=>{if(confirm("¿Cargar los datos a FactHome ahora? Pruebe primero en una empresa de ensayo."))correr(true)};
 </script></body></html>

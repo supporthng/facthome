@@ -54,7 +54,7 @@ export function RecuperarClave({ servidor, usuarioInicial, onVolver }: { servido
       )}
       {error && <p className="error">{error}</p>}
       <button type="button" className="enlace pequeno" onClick={() => onVolver()}>← Volver a iniciar sesión</button>
-      <p className="suave" style={{ fontSize: 12.5 }}>Si no recibe el correo, pida a quien administra FactPOS que le restablezca la contraseña desde Usuarios.</p>
+      <p className="suave" style={{ fontSize: 12.5 }}>Si no recibe el correo, pida a quien administra FactHome que le restablezca la contraseña desde Usuarios.</p>
     </form>
   );
 }

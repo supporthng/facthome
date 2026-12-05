@@ -1,21 +1,21 @@
 ﻿<#
-  FactPOS · Instalador del SERVIDOR de la sucursal (Windows 10/11)
+  FactHome · Instalador del SERVIDOR de la sucursal (Windows 10/11)
 
   Qué hace:
     1. Instala Node.js 22 y PostgreSQL 16 si faltan (con winget).
-    2. Copia FactPOS a C:\FactPOS (o la carpeta que indique).
+    2. Copia FactHome a C:\FactHome (o la carpeta que indique).
     3. Crea la base de datos con una clave aleatoria y escribe el archivo .env.
     4. Aplica las migraciones (y, si lo pide, los datos de demostración).
     5. Deja el servidor arrancando solo con Windows, reiniciándose si falla.
     6. Abre en el firewall solo para la red local: puerto del sistema, búsqueda
-       de cajas (UDP 41234) y el nombre factpos.local (mDNS, UDP 5353).
+       de cajas (UDP 41234) y el nombre facthome.local (mDNS, UDP 5353).
     7. Le dice la dirección que deben abrir las cajas.
 
   Uso (PowerShell como Administrador, dentro de la carpeta descomprimida):
     powershell -ExecutionPolicy Bypass -File .\instalador\instalar-servidor.ps1
     ... -Demo                         # carga los datos de demostración
     ... -PinSecreto "su-secreto"      # el MISMO de la central y las demás sucursales
-    ... -NombreRed factpos-norte      # si hay dos servidores en la misma red
+    ... -NombreRed facthome-norte      # si hay dos servidores en la misma red
     ... -CentralUrl https://<api-de-su-nube> -CodigoInstalacion K7PD-4QX9
                                       # queda dado de alta solo (el código lo genera la Administración
                                       # al crear la sucursal o en Sucursales > "Código de instalación")
@@ -25,20 +25,20 @@
     ... -CentralUrl ... -SucursalId <id> -CentralClave <clave> -PinSecreto <...>
                                       # o a mano, con los datos de "Conectar a mano"
     ... -Reenlazar                    # este servidor ya estaba enlazado: darlo de alta de nuevo
-    ... -Master -Empresa royalliquorstore [-Licencia FPS-XXXX-XXXX-XXXX-XXXX]
+    ... -Master -Empresa mitienda [-Licencia FHS-XXXX-XXXX-XXXX-XXXX]
                                       # SERVIDOR PRINCIPAL del negocio: administra todo, abre un túnel
                                       # de Cloudflare para la web y las sucursales y vende también
-    ... -Empresa royalliquorstore     # sucursal: encuentra sola a su servidor principal (por el portal)
+    ... -Empresa mitienda     # sucursal: encuentra sola a su servidor principal (por el portal)
     ... -TipoNegocio MUEBLERIA        # tipo de negocio inicial de la empresa (el cliente no lo cambia después)
-    ... -Instancia Muebleria          # instancia PROPIA: su carpeta (C:\FactPOS-Muebleria), su puerto, su PostgreSQL, sus tareas y accesos;
-                                      # convive con otro FactPOS en la misma PC. Vacío = la instalación normal, igual que siempre.
-    ... -NoInteractivo                # sin preguntas (lo usa el instalador FactPOS-Setup.exe)
+    ... -Instancia Muebleria          # instancia PROPIA: su carpeta (C:\FactHome-Muebleria), su puerto, su PostgreSQL, sus tareas y accesos;
+                                      # convive con otro FactHome en la misma PC. Vacío = la instalación normal, igual que siempre.
+    ... -NoInteractivo                # sin preguntas (lo usa el instalador FactHome-Setup.exe)
 #>
 #Requires -RunAsAdministrator
 param(
-  [string]$Carpeta = "C:\FactPOS",
+  [string]$Carpeta = "C:\FactHome",
   [int]$Puerto = 3000,
-  [string]$NombreRed = "factpos",
+  [string]$NombreRed = "facthome",
   [string]$PinSecreto = "",
   [string]$ClavePostgres = "",
   [int]$PuertoPostgres = 0,           # 0 = automático (5432 o el primero libre)
@@ -54,22 +54,22 @@ param(
   [string]$Licencia = "",
   [string]$TipoNegocio = "",          # TIENDA | MUEBLERIA | RESTAURANTE | BAR | DISCOTECA | COMIDA_RAPIDA | FARMACIA (lo elige el instalador)
   [string]$Modulos = "",              # funciones adicionales separadas por coma: LAVADO,GOMERA,SALON,BOUTIQUE (se encienden al crear la empresa)
-  [string]$Portal = "https://factpos.app",
-  [string]$Instancia = "",            # vacío = instalación normal; otro nombre = instancia propia que convive con otro FactPOS
+  [string]$Portal = "https://facthome.app",
+  [string]$Instancia = "",            # vacío = instalación normal; otro nombre = instancia propia que convive con otro FactHome
   [switch]$NoInteractivo
 )
 $ErrorActionPreference = "Stop"
 $origen = Split-Path -Parent $PSScriptRoot
-# Instancia propia: nombres distintos para que dos FactPOS (p. ej. Comercio y Mueblería) convivan en una PC.
+# Instancia propia: nombres distintos para que dos FactHome (p. ej. Comercio y Mueblería) convivan en una PC.
 # Sin -Instancia todo queda con los nombres de siempre.
 $Instancia = ($Instancia -replace '[^A-Za-z0-9]', '')
-$sfxEsp = if ($Instancia) { " $Instancia" } else { "" }          # tareas y accesos: "FactPOS Servidor Muebleria"
-$svcPg = if ($Instancia) { "FactPOS-PostgreSQL-$Instancia" } else { "FactPOS-PostgreSQL" }
-$tareaServidor = "FactPOS Servidor$sfxEsp"
-$tareaRespaldo = "FactPOS Respaldo$sfxEsp"
+$sfxEsp = if ($Instancia) { " $Instancia" } else { "" }          # tareas y accesos: "FactHome Servidor Muebleria"
+$svcPg = if ($Instancia) { "FactHome-PostgreSQL-$Instancia" } else { "FactHome-PostgreSQL" }
+$tareaServidor = "FactHome Servidor$sfxEsp"
+$tareaRespaldo = "FactHome Respaldo$sfxEsp"
 if ($Instancia) {
-  if ($Carpeta -eq "C:\FactPOS") { $Carpeta = "C:\FactPOS-$Instancia" }
-  if ($NombreRed -eq "factpos") { $NombreRed = "factpos-$($Instancia.ToLower())" }
+  if ($Carpeta -eq "C:\FactHome") { $Carpeta = "C:\FactHome-$Instancia" }
+  if ($NombreRed -eq "facthome") { $NombreRed = "facthome-$($Instancia.ToLower())" }
   # Reinstalación de la misma instancia: se conserva el puerto que ya tenía
   if ($Puerto -eq 3000 -and (Test-Path -LiteralPath "$Carpeta\.env")) {
     $mp = Select-String -LiteralPath "$Carpeta\.env" -Pattern '^PUERTO=(\d+)' | Select-Object -First 1
@@ -81,8 +81,8 @@ function Listo($t) { Write-Host "   $t" -ForegroundColor Green }
 function Clave([int]$n = 24) { -join ((48..57) + (65..90) + (97..122) | Get-Random -Count $n | ForEach-Object { [char]$_ }) }
 function RefrescarPath { $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") }
 
-# Código de enlace (FPS1-...): trae el código de instalación y la dirección de la central juntos
-if ($CodigoInstalacion -match '^FPS1-(.+)$') {
+# Código de enlace (FHS1-...): trae el código de instalación y la dirección de la central juntos
+if ($CodigoInstalacion -match '^FHS1-(.+)$') {
   try {
     $b64 = $Matches[1].Trim().Replace('-', '+').Replace('_', '/')
     while ($b64.Length % 4) { $b64 += '=' }
@@ -91,7 +91,7 @@ if ($CodigoInstalacion -match '^FPS1-(.+)$') {
     if (-not $CentralUrl) { $CentralUrl = [string]$d.u }
   } catch { throw "El código de enlace no es válido: cópielo completo desde la Administración (Sucursales y terminales › Código de instalación)." }
 }
-# El nombre corto no lleva espacios: «Royal Liquor Store» se entiende como royalliquorstore
+# El nombre corto no lleva espacios: «Mi Tienda» se entiende como mitienda
 $Empresa = ($Empresa.Trim().ToLower() -replace '\s', '')
 $TipoNegocio = $TipoNegocio.Trim().ToUpper()
 $Modulos = (($Modulos -split "[,; ]+" | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ }) -join ",")
@@ -121,7 +121,7 @@ if ($CentralUrl) {
   catch { Write-Host "   OJO: ahora no responde $CentralUrl. Se instala igual; sincroniza cuando haya conexión." -ForegroundColor Yellow }
 }
 if (-not (Test-Path "$origen\apps\servidor\dist\index.js")) {
-  throw "No encuentro FactPOS en $origen. Ejecute el instalador desde la carpeta descomprimida del paquete."
+  throw "No encuentro FactHome en $origen. Ejecute el instalador desde la carpeta descomprimida del paquete."
 }
 
 # Una reparacion reutiliza siempre la configuracion y la base existentes.
@@ -217,11 +217,11 @@ function PuertoRegistrado {
   }
   return 5432
 }
-# PostgreSQL propio de FactPOS: el incluido en el instalador (servicio FactPOS-PostgreSQL) o,
+# PostgreSQL propio de FactHome: el incluido en el instalador (servicio FactHome-PostgreSQL) o,
 # en instalaciones anteriores, el que se instaló con winget (servicio postgresql-16).
 # Nunca se usa el PostgreSQL de otro programa (HikCentral, WilPOS...).
-function PostgresFactPOS {
-  foreach ($nombre in $(if ($Instancia) { @($svcPg) } else { @('FactPOS-PostgreSQL', 'postgresql-16') })) {
+function PostgresFactHome {
+  foreach ($nombre in $(if ($Instancia) { @($svcPg) } else { @('FactHome-PostgreSQL', 'postgresql-16') })) {
     $svc = Get-CimInstance Win32_Service -Filter "Name='$nombre'" -ErrorAction SilentlyContinue
     if (-not $svc) { continue }
     $ruta = [string]$svc.PathName
@@ -236,7 +236,7 @@ function PostgresFactPOS {
   }
   return $null
 }
-# Herramientas de base de datos (instalador\bd.cjs con la librería pg de FactPOS; reemplaza a psql y pg_dump).
+# Herramientas de base de datos (instalador\bd.cjs con la librería pg de FactHome; reemplaza a psql y pg_dump).
 # Devuelve lo que imprimió; el código de salida queda en $script:CodigoBd.
 function Bd {
   $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
@@ -256,13 +256,13 @@ function EsperarPuerto([int]$p, [int]$segundos = 60) {
   return [bool](ProgramaEnPuerto $p)
 }
 # La clave guardada de "postgres" puede no coincidir con la real (p. ej. winget alteró la clave al instalar).
-# Solo para el PostgreSQL PROPIO de FactPOS: acceso local sin clave por un momento, se fija la clave
+# Solo para el PostgreSQL PROPIO de FactHome: acceso local sin clave por un momento, se fija la clave
 # guardada y pg_hba.conf vuelve a quedar exactamente como estaba (también si algo falla).
 function RestablecerClavePostgres($pg, [string]$clave) {
   $hba = Join-Path (Split-Path -Parent $pg.Conf) 'pg_hba.conf'
   if (-not (Test-Path -LiteralPath $hba -PathType Leaf)) { throw "No se encontró $hba" }
   $original = [IO.File]::ReadAllBytes($hba)
-  [IO.File]::WriteAllBytes("$hba.factpos-respaldo", $original)
+  [IO.File]::WriteAllBytes("$hba.facthome-respaldo", $original)
   try {
     $texto = [Text.Encoding]::UTF8.GetString($original).TrimStart([char]0xFEFF)
     $temporal = "host all postgres 127.0.0.1/32 trust`r`nhost all postgres ::1/128 trust`r`n" + $texto
@@ -276,7 +276,7 @@ function RestablecerClavePostgres($pg, [string]$clave) {
     [IO.File]::WriteAllBytes($hba, $original)
     Restart-Service -Name $pg.Servicio -Force -ErrorAction SilentlyContinue
     EsperarPuerto $pg.Puerto | Out-Null
-    Remove-Item "$hba.factpos-respaldo" -ErrorAction SilentlyContinue
+    Remove-Item "$hba.facthome-respaldo" -ErrorAction SilentlyContinue
   }
 }
 # Ruta del programa que escucha en un puerto (o $null si está libre)
@@ -287,8 +287,8 @@ function ProgramaEnPuerto([int]$p) {
   if ($proc -and $proc.ExecutablePath) { return [string]$proc.ExecutablePath }
   return "proceso $($c.OwningProcess)"
 }
-# Si otro PostgreSQL (HikCentral, WilPOS...) ocupa el puerto del PostgreSQL de FactPOS, FactPOS
-# terminaría hablando con la base de OTRO programa: se mueve el de FactPOS a un puerto libre.
+# Si otro PostgreSQL (HikCentral, WilPOS...) ocupa el puerto del PostgreSQL de FactHome, FactHome
+# terminaría hablando con la base de OTRO programa: se mueve el de FactHome a un puerto libre.
 # Deja el servicio en marcha y devuelve el objeto con el puerto final.
 function AsegurarPuertoPropio($pg) {
   $ocupante = ProgramaEnPuerto $pg.Puerto
@@ -297,7 +297,7 @@ function AsegurarPuertoPropio($pg) {
     $nuevo = 5433
     while ((PuertoOcupado $nuevo) -and $nuevo -lt 5460) { $nuevo++ }
     Write-Host "   El puerto $($pg.Puerto) lo usa otro programa: $ocupante" -ForegroundColor Yellow
-    Write-Host "   PostgreSQL de FactPOS ($($pg.Servicio)) pasa al puerto $nuevo" -ForegroundColor Yellow
+    Write-Host "   PostgreSQL de FactHome ($($pg.Servicio)) pasa al puerto $nuevo" -ForegroundColor Yellow
     $lineasConf = @(Get-Content -LiteralPath $pg.Conf | Where-Object { $_ -notmatch '^\s*port\s*=' })
     $lineasConf += "port = $nuevo"
     [IO.File]::WriteAllLines($pg.Conf, [string[]]$lineasConf)   # UTF-8 sin BOM (PostgreSQL no acepta BOM)
@@ -307,7 +307,7 @@ function AsegurarPuertoPropio($pg) {
   } elseif (-not $ocupante) {
     if ((Get-Service -Name $pg.Servicio).Status -ne 'Running') { Start-Service -Name $pg.Servicio } else { Restart-Service -Name $pg.Servicio -Force }
   }
-  if (-not (EsperarPuerto $pg.Puerto)) { throw "PostgreSQL de FactPOS ($($pg.Servicio)) no quedó escuchando en el puerto $($pg.Puerto). Revise el visor de eventos de Windows (Aplicación) o $(Split-Path -Parent $pg.Conf)\log" }
+  if (-not (EsperarPuerto $pg.Puerto)) { throw "PostgreSQL de FactHome ($($pg.Servicio)) no quedó escuchando en el puerto $($pg.Puerto). Revise el visor de eventos de Windows (Aplicación) o $(Split-Path -Parent $pg.Conf)\log" }
   return $pg
 }
 # PostgreSQL necesita Microsoft Visual C++ 2015-2022 (x64)
@@ -329,7 +329,7 @@ function AsegurarVcRedist {
   Listo 'Microsoft Visual C++ instalado'
 }
 # Instala el PostgreSQL 16 que viene DENTRO del instalador (no se descarga nada):
-# C:\FactPOS\postgresql, datos en C:\FactPOS\postgresql\data, servicio FactPOS-PostgreSQL.
+# C:\FactHome\postgresql, datos en C:\FactHome\postgresql\data, servicio FactHome-PostgreSQL.
 function InstalarPostgresIncluido {
   $fuente = Join-Path $origen 'postgresql'
   if (-not (Test-Path -LiteralPath (Join-Path $fuente 'bin\postgres.exe'))) { throw "Este paquete no trae PostgreSQL (falta postgresql\bin\postgres.exe). Vuelva a generar el instalador con npm run empaquetar." }
@@ -343,7 +343,7 @@ function InstalarPostgresIncluido {
   if ($script:PuertoPostgres -eq 0) {
     $p = 5432
     while ((PuertoOcupado $p) -and $p -lt 5460) { $p++ }
-    if ($p -ne 5432) { Write-Host "   El puerto 5432 está ocupado por otro programa: PostgreSQL de FactPOS usará el $p" -ForegroundColor Yellow }
+    if ($p -ne 5432) { Write-Host "   El puerto 5432 está ocupado por otro programa: PostgreSQL de FactHome usará el $p" -ForegroundColor Yellow }
     $script:PuertoPostgres = $p
   }
   if (-not $script:ClavePostgres) { $script:ClavePostgres = Clave 20 }
@@ -358,7 +358,7 @@ function InstalarPostgresIncluido {
   robocopy $fuente $dir /E /NFL /NDL /NJH /NJS /NP /XD data | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "No se pudo copiar PostgreSQL a $dir (robocopy $LASTEXITCODE)" }
   if (-not (Test-Path -LiteralPath (Join-Path $datos 'PG_VERSION'))) {
-    Write-Host "   Creando la base de datos de FactPOS..."
+    Write-Host "   Creando la base de datos de FactHome..."
     $pw = Join-Path $env:TEMP ("fpg-" + [guid]::NewGuid().ToString('N') + ".txt")
     [IO.File]::WriteAllText($pw, $script:ClavePostgres)
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
@@ -367,7 +367,7 @@ function InstalarPostgresIncluido {
       $codigo = $LASTEXITCODE
     } finally { $ErrorActionPreference = $eap; Remove-Item -LiteralPath $pw -Force -ErrorAction SilentlyContinue }
     if ($codigo -ne 0) { throw "No se pudo crear la base de datos (initdb terminó con código $codigo)" }
-    Add-Content -LiteralPath (Join-Path $datos 'postgresql.conf') -Encoding ascii -Value "`r`n# FactPOS`r`nport = $($script:PuertoPostgres)`r`nlisten_addresses = 'localhost'`r`n"
+    Add-Content -LiteralPath (Join-Path $datos 'postgresql.conf') -Encoding ascii -Value "`r`n# FactHome`r`nport = $($script:PuertoPostgres)`r`nlisten_addresses = 'localhost'`r`n"
   }
   # El servicio corre como "Servicio de red": necesita control de la carpeta de datos
   icacls $datos /grant "*S-1-5-20:(OI)(CI)F" /T /Q 2>$null | Out-Null
@@ -379,10 +379,10 @@ function InstalarPostgresIncluido {
     } finally { $ErrorActionPreference = $eap }
     if ($codigo -ne 0) { throw "No se pudo registrar el servicio $svcPg (pg_ctl terminó con código $codigo)" }
   }
-  $pg = PostgresFactPOS
+  $pg = PostgresFactHome
   if (-not $pg -or $pg.Servicio -ne $svcPg) { throw "El servicio $svcPg no quedó registrado" }
   $pg = AsegurarPuertoPropio $pg
-  Listo "PostgreSQL 16 de FactPOS listo (servicio $svcPg, puerto $($pg.Puerto)). Clave del superusuario en $archivoClave"
+  Listo "PostgreSQL 16 de FactHome listo (servicio $svcPg, puerto $($pg.Puerto)). Clave del superusuario en $archivoClave"
   return $pg
 }
 # Reinstalación: la clave de postgres y el puerto ya quedaron guardados la primera vez
@@ -398,9 +398,9 @@ if ($PuertoPostgres -eq 0 -and (Test-Path "$Carpeta\.env")) {
 if ($esReparacion) {
   Listo 'Reparacion: no se instalara ni modificara PostgreSQL.'
 } else {
-# Siempre el PostgreSQL PROPIO de FactPOS: si ya existe (instalado antes por FactPOS) se reutiliza;
+# Siempre el PostgreSQL PROPIO de FactHome: si ya existe (instalado antes por FactHome) se reutiliza;
 # si no, se instala el que viene dentro del instalador. Nunca se usa el de otro programa.
-$pgPropio = PostgresFactPOS
+$pgPropio = PostgresFactHome
 if ($pgPropio) {
   if (-not $ClavePostgres) {
     # Se perdió postgres-superusuario.txt (p. ej. al desinstalar borrando los datos) pero la base sigue en su servicio:
@@ -408,13 +408,13 @@ if ($pgPropio) {
     $ClavePostgres = Clave 20
     Set-Content -Path $archivoClave -Value "Usuario: postgres`r`nClave: $ClavePostgres"
     icacls $archivoClave /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F" 2>$null | Out-Null
-    Write-Host "   Falta ${archivoClave}: la base de datos de FactPOS sigue ahí; se le fija una clave nueva y se conservan los datos." -ForegroundColor Yellow
+    Write-Host "   Falta ${archivoClave}: la base de datos de FactHome sigue ahí; se le fija una clave nueva y se conservan los datos." -ForegroundColor Yellow
   }
   $pgPropio = AsegurarPuertoPropio $pgPropio
-  Listo "Se usa el PostgreSQL de FactPOS ya instalado ($($pgPropio.Servicio), puerto $($pgPropio.Puerto))"
+  Listo "Se usa el PostgreSQL de FactHome ya instalado ($($pgPropio.Servicio), puerto $($pgPropio.Puerto))"
 } else {
   $otros = @(ServiciosPostgres | ForEach-Object { $_.Name })
-  if ($otros.Count) { Write-Host "   Este equipo ya tiene otro PostgreSQL ($($otros -join ', ')): no se toca; FactPOS instala el suyo aparte." -ForegroundColor Yellow }
+  if ($otros.Count) { Write-Host "   Este equipo ya tiene otro PostgreSQL ($($otros -join ', ')): no se toca; FactHome instala el suyo aparte." -ForegroundColor Yellow }
   $pgPropio = InstalarPostgresIncluido
 }
 $PuertoPostgres = $pgPropio.Puerto
@@ -427,8 +427,8 @@ if (Test-Path (Join-Path $Carpeta 'apps\servidor\dist\index.js')) {
   Stop-ScheduledTask -TaskName $tareaServidor -ErrorAction SilentlyContinue
   $limite = (Get-Date).AddSeconds(15)
   do {
-    # Es el servidor de FactPOS si ejecuta apps\servidor\dist\index.js y (está en esta carpeta
-    # o es quien escucha en el puerto de FactPOS, que es justo el que impide actualizar).
+    # Es el servidor de FactHome si ejecuta apps\servidor\dist\index.js y (está en esta carpeta
+    # o es quien escucha en el puerto de FactHome, que es justo el que impide actualizar).
     $escuchan = @(Get-NetTCPConnection -LocalPort $Puerto -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.OwningProcess })
     $procesos = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object {
       $_.CommandLine -match 'apps[\\/]servidor[\\/]dist[\\/]index\.js' -and
@@ -446,21 +446,21 @@ if (Test-Path (Join-Path $Carpeta 'apps\servidor\dist\index.js')) {
     throw "El puerto $Puerto sigue ocupado por $quien. Ciérrelo (Administrador de tareas > Detalles) o reinicie el equipo y vuelva a ejecutar el instalador."
   }
 }
-# Las ventanas de FactPOS (Caja / Administración) y el túnel de esta carpeta bloquean sus archivos:
+# Las ventanas de FactHome (Caja / Administración) y el túnel de esta carpeta bloquean sus archivos:
 # si siguen abiertos, la copia se queda esperando para siempre. Se cierran antes de copiar.
 if (Test-Path $Carpeta) {
   $prefijo = ($Carpeta.TrimEnd('\') + '\').ToLower()
-  $abiertos = @(Get-CimInstance Win32_Process -Filter "Name='FactPOS-Escritorio.exe' OR Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
+  $abiertos = @(Get-CimInstance Win32_Process -Filter "Name='FactHome-Escritorio.exe' OR Name='cloudflared.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($prefijo) })
   if ($abiertos.Count) {
-    Write-Host "   Cerrando FactPOS Caja/Administración abiertas para poder actualizar sus archivos..."
+    Write-Host "   Cerrando FactHome Caja/Administración abiertas para poder actualizar sus archivos..."
     foreach ($proc in $abiertos) { Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 2
   }
 }
 
 # ------------------------------------------------------------- Archivos
-Paso "Copiando FactPOS a $Carpeta"
+Paso "Copiando FactHome a $Carpeta"
 New-Item -ItemType Directory -Force -Path $Carpeta, "$Carpeta\logs" | Out-Null
 # /R:2 /W:2: un archivo bloqueado falla en segundos con un mensaje claro (por defecto robocopy
 # reintenta un millón de veces cada 30 s y la instalación parece colgada). /MT acelera la copia.
@@ -468,7 +468,7 @@ $salidaCopia = robocopy $origen $Carpeta /E /MT:16 /R:2 /W:2 /NFL /NDL /NJH /NJS
 $codigoCopia = $LASTEXITCODE
 if ($codigoCopia -ge 8) {
   $errores = @($salidaCopia | Where-Object { "$_" -match 'ERROR|Acceso denegado|Access is denied|being used|usa otro proceso' } | Select-Object -First 5 | ForEach-Object { "$_".Trim() })
-  throw ("No se pudieron copiar los archivos (robocopy $codigoCopia). Cierre FactPOS (Caja/Administración) y los antivirus que bloqueen " + $Carpeta + " y vuelva a ejecutar el instalador. " + ($errores -join ' | '))
+  throw ("No se pudieron copiar los archivos (robocopy $codigoCopia). Cierre FactHome (Caja/Administración) y los antivirus que bloqueen " + $Carpeta + " y vuelva a ejecutar el instalador. " + ($errores -join ' | '))
 }
 Listo "Archivos copiados"
 
@@ -479,19 +479,19 @@ if ($esReparacion) {
   Listo 'Se conserva .env y la base de datos existente.'
 } else {
 $urlAdmin = UrlPg 'postgres' $ClavePostgres $PuertoPostgres 'postgres'
-$existe = Bd sql $urlAdmin "SELECT 1 FROM pg_roles WHERE rolname='factpos'"
+$existe = Bd sql $urlAdmin "SELECT 1 FROM pg_roles WHERE rolname='facthome'"
 if ($script:CodigoBd -ne 0) {
   # La clave guardada no entra: en el PostgreSQL propio se restablece de forma segura
   Write-Host "   El superusuario postgres no entra con la clave guardada ($existe); se restablece..." -ForegroundColor Yellow
   RestablecerClavePostgres $pgPropio $ClavePostgres
-  $existe = Bd sql $urlAdmin "SELECT 1 FROM pg_roles WHERE rolname='factpos'"
+  $existe = Bd sql $urlAdmin "SELECT 1 FROM pg_roles WHERE rolname='facthome'"
   if ($script:CodigoBd -ne 0) { throw "El superusuario postgres no entra a localhost:$($PuertoPostgres): $existe" }
 }
 $envArchivo = "$Carpeta\.env"
 if ($existe -eq "1" -and (Test-Path $envArchivo)) {
-  Listo "La base factpos ya existe; se conserva (actualización)"
+  Listo "La base facthome ya existe; se conserva (actualización)"
   if ($Master -or $Empresa) {
-    $vars = [ordered]@{ FACTPOS_EMPRESA = $Empresa; FACTPOS_PORTAL_URL = $Portal }
+    $vars = [ordered]@{ FACTHOME_EMPRESA = $Empresa; FACTHOME_PORTAL_URL = $Portal }
     if ($Master) { $vars.MODO = "central"; $vars.TUNEL = "cloudflare"; if ($Licencia) { $vars.LICENCIA_CLAVE = $Licencia } }
     if ($TipoNegocio) { $vars.TIPO_NEGOCIO = $TipoNegocio }
     if ($Modulos) { $vars.MODULOS_EXTRA = $Modulos }
@@ -518,9 +518,9 @@ if ($existe -eq "1" -and (Test-Path $envArchivo)) {
   }
 } else {
   $claveBD = Clave 24
-  # Usuario factpos + base factpos + comprobación de que entra con la clave que se va a guardar
+  # Usuario facthome + base facthome + comprobación de que entra con la clave que se va a guardar
   $r = Bd preparar $urlAdmin $claveBD
-  if ($script:CodigoBd -ne 0) { throw "No se pudo preparar el usuario y la base factpos en localhost:$($PuertoPostgres): $r. No se escribió el .env." }
+  if ($script:CodigoBd -ne 0) { throw "No se pudo preparar el usuario y la base facthome en localhost:$($PuertoPostgres): $r. No se escribió el .env." }
   # El PIN_SECRETO firma los PIN de los usuarios: si se pierde el .env (reinstalación), se recupera el guardado en respaldos\
   $copiaPin = Join-Path $Carpeta 'respaldos\pin-secreto.txt'
   if (-not $PinSecreto -and (Test-Path $copiaPin)) {
@@ -530,8 +530,8 @@ if ($existe -eq "1" -and (Test-Path $envArchivo)) {
   if (-not $PinSecreto -and ($Alta -or $Master)) { $PinSecreto = Clave 32 }   # sucursal: lo reemplaza el del principal al darse de alta
   if (-not $PinSecreto) { $PinSecreto = Clave 32; Write-Host "   OJO: se generó un PIN_SECRETO nuevo. Si ya tiene central u otras sucursales, cópielo de allá al archivo .env" -ForegroundColor Yellow }
   @"
-# FactPOS · servidor de sucursal (generado por el instalador)
-DATABASE_URL=postgres://factpos:$claveBD@localhost:$PuertoPostgres/factpos
+# FactHome · servidor de sucursal (generado por el instalador)
+DATABASE_URL=postgres://facthome:$claveBD@localhost:$PuertoPostgres/facthome
 MODO=$(if ($Master) { "central" } else { "sucursal" })
 PUERTO=$Puerto
 HOST=0.0.0.0
@@ -546,9 +546,9 @@ CENTRAL_CLAVE=$CentralClave
 # Alta (se borran solas al quedar dado de alta)
 ALTA_CODIGO=$CodigoInstalacion
 ALTA_RNC=$Rnc
-# Empresa en el portal de FactPOS (licencia, túnel, actualizaciones)
-FACTPOS_EMPRESA=$Empresa
-FACTPOS_PORTAL_URL=$Portal
+# Empresa en el portal de FactHome (licencia, túnel, actualizaciones)
+FACTHOME_EMPRESA=$Empresa
+FACTHOME_PORTAL_URL=$Portal
 TUNEL=$(if ($Master) { "cloudflare" } else { "" })
 LICENCIA_CLAVE=$Licencia
 # Tipo de negocio inicial: se aplica al crear la empresa (la licencia puede fijarlo después)
@@ -559,7 +559,7 @@ CERT_P12_RUTA=
 CERT_P12_CLAVE=
 "@ | Set-Content -Path $envArchivo -Encoding UTF8
   icacls $envArchivo /inheritance:r /grant:r "*S-1-5-32-544:F" "*S-1-5-18:F" 2>$null | Out-Null
-  Listo "Base factpos creada y .env escrito"
+  Listo "Base facthome creada y .env escrito"
 }
 Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
 
@@ -577,11 +577,11 @@ try {
 } catch { }
 # Antes de una reparacion, guardar una copia consistente de la base de datos.
 if ($esReparacion) {
-  # Si otro PostgreSQL (HikCentral, WilPOS...) ocupa el puerto del PostgreSQL de FactPOS, se mueve
-  # el de FactPOS a un puerto libre y se corrige el .env.
-  $pgPropio = PostgresFactPOS
+  # Si otro PostgreSQL (HikCentral, WilPOS...) ocupa el puerto del PostgreSQL de FactHome, se mueve
+  # el de FactHome a un puerto libre y se corrige el .env.
+  $pgPropio = PostgresFactHome
   if ($pgPropio) {
-    Paso 'PostgreSQL de FactPOS'
+    Paso 'PostgreSQL de FactHome'
     $pgPropio = AsegurarPuertoPropio $pgPropio
     $puertoEnv = if ($dbLine -match '@[^:/]+:(\d+)/') { [int]$Matches[1] } else { 5432 }
     if ($puertoEnv -ne $pgPropio.Puerto) {
@@ -590,16 +590,16 @@ if ($esReparacion) {
       $lineasEnv | Set-Content -LiteralPath $envExistente -Encoding UTF8
       Listo ".env corregido: la base de datos ahora es localhost:$($pgPropio.Puerto) (antes $puertoEnv, otro programa)"
     } else {
-      Listo "PostgreSQL de FactPOS ($($pgPropio.Servicio)) en el puerto $($pgPropio.Puerto)"
+      Listo "PostgreSQL de FactHome ($($pgPropio.Servicio)) en el puerto $($pgPropio.Puerto)"
     }
   }
   Paso 'Respaldo de seguridad'
   $urlBD = ($dbLine -replace '^DATABASE_URL=', '').Trim().Trim('"')
-  # Comprobar que el usuario factpos del .env puede entrar. Si no (instalaciones anteriores
+  # Comprobar que el usuario facthome del .env puede entrar. Si no (instalaciones anteriores
   # que ignoraron errores de psql), se le pone la clave del .env usando el superusuario guardado.
   $salida = Bd probar $urlBD
   if ($script:CodigoBd -ne 0) {
-    Write-Host "   El usuario factpos no entra con la clave del .env: $salida" -ForegroundColor Yellow
+    Write-Host "   El usuario facthome no entra con la clave del .env: $salida" -ForegroundColor Yellow
     if (-not $ClavePostgres) {
       $ClavePostgres = Clave 20
       Set-Content -Path $archivoClave -Value "Usuario: postgres`r`nClave: $ClavePostgres"
@@ -611,27 +611,27 @@ if ($esReparacion) {
     $urlAdmin = UrlPg 'postgres' $ClavePostgres $puertoBD 'postgres'
     $r = Bd probar $urlAdmin
     if ($script:CodigoBd -ne 0 -and $pgPropio -and $puertoBD -eq $pgPropio.Puerto) {
-      Write-Host "   La clave guardada de postgres no coincide con el PostgreSQL de FactPOS; se restablece..." -ForegroundColor Yellow
+      Write-Host "   La clave guardada de postgres no coincide con el PostgreSQL de FactHome; se restablece..." -ForegroundColor Yellow
       RestablecerClavePostgres $pgPropio $ClavePostgres
       $r = Bd probar $urlAdmin
       if ($script:CodigoBd -eq 0) { Listo "Clave del superusuario postgres restablecida (guardada en $archivoClave)" }
     }
     if ($script:CodigoBd -ne 0) { throw "El superusuario postgres no entra a localhost:$($puertoBD): $r" }
     $r = Bd preparar $urlAdmin $claveEnv
-    if ($script:CodigoBd -ne 0) { throw "No se pudo corregir el usuario factpos: $r" }
-    Listo 'Clave del usuario factpos corregida (coincide con el .env)'
+    if ($script:CodigoBd -ne 0) { throw "No se pudo corregir el usuario facthome: $r" }
+    Listo 'Clave del usuario facthome corregida (coincide con el .env)'
   }
   $carpetaBackup = Join-Path $Carpeta 'respaldos'
   New-Item -ItemType Directory -Force -Path $carpetaBackup | Out-Null
   $sello = Get-Date -Format 'yyyyMMdd-HHmmss'
-  # Con pg_dump si el PostgreSQL de FactPOS lo trae (instalaciones con winget); si no, la copia de FactPOS (bd.cjs)
+  # Con pg_dump si el PostgreSQL de FactHome lo trae (instalaciones con winget); si no, la copia de FactHome (bd.cjs)
   $dump = if ($pgPropio -and $pgPropio.Bin) { Join-Path $pgPropio.Bin 'pg_dump.exe' } else { $null }
   if ($dump -and (Test-Path -LiteralPath $dump -PathType Leaf)) {
-    $backup = Join-Path $carpetaBackup "factpos-antes-reparacion-$sello.dump"
+    $backup = Join-Path $carpetaBackup "facthome-antes-reparacion-$sello.dump"
     $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { & $dump --dbname=$urlBD --format=custom --file=$backup 2>&1 | ForEach-Object { Write-Host "   $_" }; $codigo = $LASTEXITCODE } finally { $ErrorActionPreference = $eap }
   } else {
-    $backup = Join-Path $carpetaBackup "factpos-antes-reparacion-$sello.fpbak"
+    $backup = Join-Path $carpetaBackup "facthome-antes-reparacion-$sello.fpbak"
     Write-Host "   $(Bd respaldar $urlBD $backup)"
     $codigo = $script:CodigoBd
   }
@@ -699,9 +699,9 @@ Listo "Copia diaria a las 11:30 p. m. en $Carpeta\respaldos (se guardan 14 días
 # ---------------------------------------------------------- Firewall
 Paso "Firewall (solo red local)"
 $reglas = @(
-  @{ n = "FactPOS servidor (TCP $Puerto)"; p = "TCP"; l = "$Puerto" },
-  @{ n = "FactPOS búsqueda de cajas (UDP 41234)"; p = "UDP"; l = "41234" },
-  @{ n = "FactPOS nombre en la red (mDNS UDP 5353)"; p = "UDP"; l = "5353" }
+  @{ n = "FactHome servidor (TCP $Puerto)"; p = "TCP"; l = "$Puerto" },
+  @{ n = "FactHome búsqueda de cajas (UDP 41234)"; p = "UDP"; l = "41234" },
+  @{ n = "FactHome nombre en la red (mDNS UDP 5353)"; p = "UDP"; l = "5353" }
 )
 foreach ($r in $reglas) {
   Remove-NetFirewallRule -DisplayName $r.n -ErrorAction SilentlyContinue
@@ -713,14 +713,14 @@ Listo "Reglas creadas"
 Paso "Comprobando"
 # Accesos directos (antes de esperar, para que queden aunque el arranque tarde)
 $escritorio = [Environment]::GetFolderPath("CommonDesktopDirectory")
-$icono = "$Carpeta\instalador\factpos.ico"
+$icono = "$Carpeta\instalador\facthome.ico"
 function AccesoWeb($nombre, $url) {
   Set-Content "$escritorio\$nombre.url" "[InternetShortcut]`r`nURL=$url`r`nIconFile=$icono`r`nIconIndex=0"
 }
-Remove-Item "$escritorio\FactPOS - Servidor.url" -ErrorAction SilentlyContinue
-AccesoWeb "FactPOS Administración$sfxEsp" "http://localhost:$Puerto/admin/"
-AccesoWeb "FactPOS Caja (navegador)$sfxEsp" "http://localhost:$Puerto/terminal/"
-Listo "Accesos en el escritorio: «FactPOS Administración» y «FactPOS Caja (navegador)»"
+Remove-Item "$escritorio\FactHome - Servidor.url" -ErrorAction SilentlyContinue
+AccesoWeb "FactHome Administración$sfxEsp" "http://localhost:$Puerto/admin/"
+AccesoWeb "FactHome Caja (navegador)$sfxEsp" "http://localhost:$Puerto/terminal/"
+Listo "Accesos en el escritorio: «FactHome Administración» y «FactHome Caja (navegador)»"
 
 # La primera vez el servidor prepara la base de datos: puede tardar unos minutos en responder
 $ok = $false
@@ -732,7 +732,7 @@ while (((Get-Date) - $desde).TotalSeconds -lt 300) {
 if (-not $ok) { throw "El servidor todavía no responde. Espere unos minutos y abra http://localhost:$Puerto/admin/ ; si no abre, revise $Carpeta\logs\servidor.log" }
 
 Write-Host "`n========================================================" -ForegroundColor Green
-Write-Host " FactPOS está funcionando en este equipo." -ForegroundColor Green
+Write-Host " FactHome está funcionando en este equipo." -ForegroundColor Green
 Write-Host " En cada caja ejecute instalar-caja.ps1 (encuentra este servidor solo)"
 Write-Host " o abra en el navegador:"
 foreach ($d in $s.direcciones) { Write-Host "     $d/terminal/" -ForegroundColor White }

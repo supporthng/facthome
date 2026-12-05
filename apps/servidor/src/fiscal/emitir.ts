@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { Decimal } from "decimal.js";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { ErrorNegocio } from "../db.js";
 import { construirEcf, construirRfce, LIMITE_RFCE, type DatosEcf } from "./xml.js";
 import { firmarXml, codigoSeguridad, certificado } from "./firma.js";

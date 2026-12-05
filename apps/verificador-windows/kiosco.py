@@ -1,11 +1,11 @@
-"""Verificador FactPOS para Windows: verificador de precios tipo quiosco.
+"""Verificador FactHome para Windows: verificador de precios tipo quiosco.
 
 - Abre el verificador del servidor de la sucursal (http://IP:3000/verificador) a pantalla completa,
   siempre encima, sin bordes. La primera vez busca (o pide) la dirección del servidor.
 - Usa WebView2 (el motor de Microsoft Edge, ya incluido en Windows 10/11).
 - Bloquea Alt+Tab, Alt+Esc, Ctrl+Esc, Ctrl+Shift+Esc, Alt+F4, Alt+Espacio y la tecla Windows.
 - Oculta la barra de tareas mientras está abierta; vuelve a aparecer al cerrar la app.
-- No se puede cerrar ni minimizar: se sale SOLO desde los botones de abajo (✕ / ⓘ) con el PIN de un supervisor o administrador de FactPOS.
+- No se puede cerrar ni minimizar: se sale SOLO desde los botones de abajo (✕ / ⓘ) con el PIN de un supervisor o administrador de FactHome.
 - Una sola copia abierta a la vez.
 
 Ctrl+Alt+Supr no se puede bloquear desde un programa (es una protección de Windows). Para un
@@ -34,7 +34,7 @@ import webview
 
 # La compilación (GitHub Actions) reemplaza este valor.
 VERSION = "1.0.0"
-DATOS = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "FactPOS Verificador")
+DATOS = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "FactHome Verificador")
 CONFIG_JSON = os.path.join(DATOS, "config.json")
 WEBVIEW = os.path.join(DATOS, "WebView")
 
@@ -52,7 +52,7 @@ kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 # --------------------------------------------------------------------------- una sola copia
 def ya_abierta():
     kernel32.CreateMutexW.restype = wintypes.HANDLE
-    kernel32.CreateMutexW(None, False, "Local\\FactPOSVerificador")
+    kernel32.CreateMutexW(None, False, "Local\\FactHomeVerificador")
     return ctypes.get_last_error() == 183   # ERROR_ALREADY_EXISTS
 
 
@@ -205,7 +205,7 @@ user32.BringWindowToTop.argtypes = [wintypes.HWND]
 user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
 user32.IsIconic.argtypes = [wintypes.HWND]
 kernel32.GetCurrentThreadId.restype = wintypes.DWORD
-TITULO_VENTANA = "Verificador FactPOS"
+TITULO_VENTANA = "Verificador FactHome"
 
 
 # Soporte remoto: mientras AnyDesk tenga una ventana a la vista (la solicitud de conexión o la sesión abierta) el escudo no le
@@ -372,7 +372,7 @@ def url_config():
                 if not pagina:
                     self.send_error(404)
                     return
-                cuerpo = pagina.replace("<head>", "<head><script>window.__factposSinConexion=true;</script>", 1).encode("utf-8")
+                cuerpo = pagina.replace("<head>", "<head><script>window.__facthomeSinConexion=true;</script>", 1).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
@@ -430,7 +430,7 @@ def escribir_copia(nombre, texto):
 
 
 def _anotar(texto):
-    """Registro de diagnóstico en %LOCALAPPDATA%\\FactPOS Verificador\\verificador.log (solo texto, sin datos del negocio)."""
+    """Registro de diagnóstico en %LOCALAPPDATA%\\FactHome Verificador\\verificador.log (solo texto, sin datos del negocio)."""
     try:
         os.makedirs(DATOS, exist_ok=True)
         with open(os.path.join(DATOS, "verificador.log"), "a", encoding="utf-8") as f:
@@ -452,11 +452,11 @@ def _servidor_responde(servidor):
 
 
 def _identidad(base):
-    """Quién es el servidor de la tienda (empresa + sucursales, de /descubrir), o None si no responde o no es FactPOS."""
+    """Quién es el servidor de la tienda (empresa + sucursales, de /descubrir), o None si no responde o no es FactHome."""
     try:
         with urllib.request.urlopen(base + "/descubrir", timeout=1.5) as r:
             d = json.loads(r.read(20000).decode("utf-8"))
-        if d.get("producto") != "FactPOS":
+        if d.get("producto") != "FactHome":
             return None
         return json.dumps([d.get("empresa"), sorted(d.get("sucursales") or [])], ensure_ascii=False)
     except Exception:
@@ -465,16 +465,16 @@ def _identidad(base):
 
 def _buscar_servidor(api, sv, identidad):
     """El servidor de la dirección guardada no responde (cambió de IP, o la guardada era de otro equipo, p. ej. uno de
-    prueba): lo busca como las cajas: primero por su nombre en la red (factpos.local) y luego recorriendo las redes de
+    prueba): lo busca como las cajas: primero por su nombre en la red (facthome.local) y luego recorriendo las redes de
     este equipo en el mismo puerto. Prefiere el de la huella de empresa ya conocida; si no está, acepta
-    el único FactPOS que encuentre (si hay varios distintos no adivina). Devuelve la dirección nueva o None."""
+    el único FactHome que encuentre (si hay varios distintos no adivina). Devuelve la dirección nueva o None."""
     from concurrent.futures import ThreadPoolExecutor
     u = urllib.parse.urlparse(sv)
     puerto = u.port or (443 if u.scheme == "https" else 80)
     redes = set(json.loads(api.redes()))
     if u.hostname and u.hostname.count(".") == 3:
         redes.add(u.hostname.rsplit(".", 1)[0])
-    bases = [f"{u.scheme}://factpos.local:{puerto}"] + [f"{u.scheme}://{red}.{k}:{puerto}" for red in redes for k in range(1, 255)]
+    bases = [f"{u.scheme}://facthome.local:{puerto}"] + [f"{u.scheme}://{red}.{k}:{puerto}" for red in redes for k in range(1, 255)]
     propia = f"{u.scheme}://{u.netloc}"
     hallados = []
     with ThreadPoolExecutor(max_workers=64) as ex:
@@ -483,12 +483,12 @@ def _buscar_servidor(api, sv, identidad):
                 hallados.append((base, ident))
     if identidad and any(h[1] == identidad for h in hallados):
         hallados = [h for h in hallados if h[1] == identidad]      # el mismo de antes, con otra IP
-    # factpos.local y la IP del mismo servidor cuentan una sola vez
+    # facthome.local y la IP del mismo servidor cuentan una sola vez
     distintos = {h[1] for h in hallados}
     if len(distintos) != 1:
         return None
-    for base, _ in hallados:                  # se prefiere la IP: no depende de que el equipo resuelva factpos.local
-        if "factpos.local" not in base:
+    for base, _ in hallados:                  # se prefiere la IP: no depende de que el equipo resuelva facthome.local
+        if "facthome.local" not in base:
             return base
     return hallados[0][0]
 
@@ -561,14 +561,14 @@ def _id_equipo():
 
 
 def _apuntar(api, base, origen):
-    """Orden de Administración: usar este servidor. Solo desde la red local y solo hacia una dirección donde responde un FactPOS."""
+    """Orden de Administración: usar este servidor. Solo desde la red local y solo hacia una dirección donde responde un FactHome."""
     u = urllib.parse.urlparse(base)
     if u.scheme not in ("http", "https") or not u.hostname or not _ip_privada(origen):
         return {"ok": False, "error": "Orden no permitida"}
     nuevo = f"{u.scheme}://{u.netloc}"
     ident = _identidad(nuevo)
     if not ident:
-        return {"ok": False, "error": "En esa dirección no responde un servidor FactPOS"}
+        return {"ok": False, "error": "En esa dirección no responde un servidor FactHome"}
     c = leer_config()
     viejo = c.get("servidor") or ""
     if viejo.startswith(nuevo + "/") or viejo == nuevo:
@@ -591,7 +591,7 @@ def _abrir_firewall_equipos():
     """Regla de Windows para que Administración pueda preguntarle a este equipo (UDP 41235, solo red local).
     Solo se puede crear con permisos de administrador (el instalador interactivo ya la crea); sin ellos no hace nada."""
     try:
-        nombre = "FactPOS equipo en la red (verificador)"
+        nombre = "FactHome equipo en la red (verificador)"
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         if subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={nombre}"], capture_output=True, creationflags=flags, timeout=20).returncode == 0:
             return
@@ -615,13 +615,13 @@ def _responder_equipos(api):
         try:
             datos, quien = s.recvfrom(4096)
             texto = datos.decode("utf-8", "ignore").strip()
-            if texto == "FACTPOS-EQUIPOS?":
+            if texto == "FACTHOME-EQUIPOS?":
                 if not _ip_privada(quien[0]):
                     continue
-                s.sendto(json.dumps({"producto": "FactPOS-equipo", "tipo": "verificador", "id": _id_equipo(),
+                s.sendto(json.dumps({"producto": "FactHome-equipo", "tipo": "verificador", "id": _id_equipo(),
                                      "nombre": socket.gethostname(), "version": VERSION, "plataforma": "Windows",
                                      "servidor": leer_config().get("servidor") or ""}).encode("utf-8"), quien)
-            elif texto.startswith("FACTPOS-APUNTAR "):
+            elif texto.startswith("FACTHOME-APUNTAR "):
                 try:
                     r = _apuntar(api, str(json.loads(texto[16:]).get("url", "")), quien[0])
                 except Exception as e:
@@ -741,7 +741,7 @@ class Kiosco:
         return True
 
     def _comprobar_pin(self, pin):
-        """El PIN de un supervisor o administrador de FactPOS, validado por el servidor de la sucursal.
+        """El PIN de un supervisor o administrador de FactHome, validado por el servidor de la sucursal.
         Devuelve "ok", "incorrecta", "sin_conexion" o el texto que mande el servidor.
         Si no hay conexión, vale un PIN que este equipo ya validó antes con el servidor."""
         sv = leer_config().get("servidor") or ""
@@ -873,7 +873,7 @@ def _buscar_actualizacion():
     cfg["act_intento"], cfg["act_hora"] = vigente, time.time()
     guardar_config(cfg)
     os.makedirs(DATOS, exist_ok=True)
-    destino = os.path.join(DATOS, "Actualizacion_Verificador_FactPOS.exe")
+    destino = os.path.join(DATOS, "Actualizacion_Verificador_FactHome.exe")
     with urllib.request.urlopen(f"{base}/verificador/descarga/windows", timeout=60) as r, open(destino, "wb") as f:
         while True:
             trozo = r.read(1 << 20)
@@ -945,7 +945,7 @@ def _modo_navegador(api, motivo):
         try:
             if sv and _servidor_responde(sv):
                 break
-            nuevo = _buscar_servidor(api, sv or "http://factpos.local:3000", None)
+            nuevo = _buscar_servidor(api, sv or "http://facthome.local:3000", None)
             if nuevo:
                 u = urllib.parse.urlparse(sv) if sv else None
                 sv = nuevo + ((u.path or "/verificador") + (("?" + u.query) if u.query else "") if u else "/verificador")
@@ -958,11 +958,11 @@ def _modo_navegador(api, motivo):
             _anotar(f"búsqueda del servidor: {e}")
         time.sleep(10)
     else:
-        ctypes.windll.user32.MessageBoxW(0, "No se encontró el servidor de la tienda en la red.\nRevise que esté encendido y vuelva a abrir el verificador.", "Verificador FactPOS", 0x10)
+        ctypes.windll.user32.MessageBoxW(0, "No se encontró el servidor de la tienda en la red.\nRevise que esté encendido y vuelva a abrir el verificador.", "Verificador FactHome", 0x10)
         return
     exe = _navegador()
     if not exe:
-        ctypes.windll.user32.MessageBoxW(0, "No se encontró Microsoft Edge ni Chrome para abrir el verificador.", "Verificador FactPOS", 0x10)
+        ctypes.windll.user32.MessageBoxW(0, "No se encontró Microsoft Edge ni Chrome para abrir el verificador.", "Verificador FactHome", 0x10)
         return
     perfil = os.path.join(DATOS, "navegador-quiosco")
     subprocess.Popen([exe, "--kiosk", sv, "--edge-kiosk-type=fullscreen", "--no-first-run", "--no-default-browser-check",
@@ -990,7 +990,7 @@ def main():
     threading.Thread(target=_vigilar_servidor, args=(api, en_copia), name="vigilar-servidor", daemon=True).start()
     threading.Thread(target=_responder_equipos, args=(api,), name="equipos-red", daemon=True).start()
     ventana = webview.create_window(
-        "Verificador FactPOS", inicio, js_api=api,
+        "Verificador FactHome", inicio, js_api=api,
         fullscreen=True, frameless=True, on_top=True, easy_drag=False,
         background_color="#10202E", text_select=False, zoomable=False, confirm_close=False)
     api._ventana = ventana

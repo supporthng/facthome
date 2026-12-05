@@ -1,4 +1,4 @@
--- Portal de FactPOS: complemento «Facturación electrónica» por cliente.
+-- Portal de FactHome: complemento «Facturación electrónica» por cliente.
 --   * portal_ecf_planes: rangos de comprobantes/mes con lo que le cuesta al proveedor y lo que se cobra (USD).
 --   * portal_licencias: plan e-CF del cliente (y precio especial opcional).
 --   * portal_ecf_uso: comprobantes e-CF emitidos por mes, reportados por la nube de cada cliente al renovar la licencia.

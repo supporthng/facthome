@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>FactPOS Cobrador</title>
+<title>FactHome Cobrador</title>
 <style>
   :root { --fondo:#f2f4f6; --tarjeta:#fff; --tinta:#14202b; --suave:#5d6b78; --linea:#e1e6eb; --marca:#0f5c63; --marca2:#0a3f45; --ok:#15803d; --alerta:#b45309; --mal:#b91c1c; --azul:#1d4ed8; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -435,7 +435,7 @@ function htmlHoja() {
 
 function pintarLogin() {
   const srv = Nativo.servidor();
-  app.innerHTML = `<div class="login"><div style="font-size:42px">🪑</div><h2>FactPOS Cobrador</h2><div class="suave">Inicie sesión con su usuario de la tienda.</div>
+  app.innerHTML = `<div class="login"><div style="font-size:42px">🪑</div><h2>FactHome Cobrador</h2><div class="suave">Inicie sesión con su usuario de la tienda.</div>
    ${S.mensaje ? `<div class="aviso mal" style="margin-top:12px">${esc(S.mensaje)}</div>` : ""}
    <label>Dirección del servidor</label><input id="srv" value="${esc(srv)}" placeholder="192.168.1.10  o  https://…" autocapitalize="off">
    <button class="grande sec" data-a="buscar-srv" id="bbuscar" style="margin-top:8px">Buscar el servidor en el Wi-Fi</button>

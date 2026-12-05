@@ -21,11 +21,11 @@ const horaTexto = (h: number) => (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 
 
 export function PanelResumen({ irA }: { irA: (seccion: string) => void }) {
   const conPermiso = puede("admin.reportes");
-  const [filtro, setFiltro] = useState(() => ({ periodo: leer("factpos.inicio.periodo", "hoy"), sucursal: leer("factpos.inicio.sucursal", "") }));
+  const [filtro, setFiltro] = useState(() => ({ periodo: leer("facthome.inicio.periodo", "hoy"), sucursal: leer("facthome.inicio.sucursal", "") }));
   useEffect(() => {
-    const f = () => setFiltro({ periodo: leer("factpos.inicio.periodo", "hoy"), sucursal: leer("factpos.inicio.sucursal", "") });
-    window.addEventListener("factpos:inicio-filtro", f);
-    return () => window.removeEventListener("factpos:inicio-filtro", f);
+    const f = () => setFiltro({ periodo: leer("facthome.inicio.periodo", "hoy"), sucursal: leer("facthome.inicio.sucursal", "") });
+    window.addEventListener("facthome:inicio-filtro", f);
+    return () => window.removeEventListener("facthome:inicio-filtro", f);
   }, []);
   const { datos, error } = useDatos<Panel>(conPermiso ? `/central/resumen/panel?periodo=${filtro.periodo}${filtro.sucursal ? `&sucursalId=${filtro.sucursal}` : ""}` : null, [filtro.periodo, filtro.sucursal]);
   if (!conPermiso || error || !datos) return null;

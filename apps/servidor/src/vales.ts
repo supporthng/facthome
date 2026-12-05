@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { randomInt } from "node:crypto";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 
 /**
  * Vales de consumo (entradas con tragos incluidos): un producto con «consumos incluidos» (productos.vale_consumos > 0) genera

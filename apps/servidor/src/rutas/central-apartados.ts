@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { uuidv7, liquidarCancelacion, codigoApartado, saldoApartado, DIAS_APARTADO, PENALIDAD_APARTADO_PCT } from "@factpos/compartido";
+import { uuidv7, liquidarCancelacion, codigoApartado, saldoApartado, DIAS_APARTADO, PENALIDAD_APARTADO_PCT } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { contextoCaja } from "../contexto.js";

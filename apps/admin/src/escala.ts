@@ -3,7 +3,7 @@
  * «Automático» se adapta a la ventana: en una pantalla chica todo se reduce para que quepa y en una grande se deja
  * tal cual. Además se puede elegir más compacto o más grande.
  */
-const CLAVE = "factpos.admin.tamano";
+const CLAVE = "facthome.admin.tamano";
 
 export type TamanoAdmin = "compacto" | "automatico" | "grande" | "muy-grande";
 export const TAMANOS_ADMIN: Record<TamanoAdmin, { nombre: string; factor: number }> = {

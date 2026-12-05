@@ -17,7 +17,7 @@ type Modo = "num" | "dec" | "abc";
 const SIN_TEXTO = new Set(["checkbox", "radio", "button", "submit", "range", "file", "color", "date", "time", "hidden", "image", "reset"]);
 
 function modoAjuste(): "tactil" | "siempre" | "nunca" {
-  try { const v = localStorage.getItem("factpos.teclado.modo"); if (v === "tactil" || v === "nunca") return v; } catch { /* sin almacenamiento */ }
+  try { const v = localStorage.getItem("facthome.teclado.modo"); if (v === "tactil" || v === "nunca") return v; } catch { /* sin almacenamiento */ }
   return "siempre";
 }
 
@@ -118,14 +118,14 @@ export function TecladoPantalla() {
     return () => { document.removeEventListener("pointerdown", abajo, true); document.removeEventListener("focusin", adentro, true); };
   }, []);
 
-  // Otras pantallas pueden pedirlo por código (ej. el botón «Cantidad»): window.dispatchEvent(new CustomEvent("factpos-teclado", { detail: campo }))
+  // Otras pantallas pueden pedirlo por código (ej. el botón «Cantidad»): window.dispatchEvent(new CustomEvent("facthome-teclado", { detail: campo }))
   useEffect(() => {
     const abrirPara = (e: Event) => {
       const el = (e as CustomEvent).detail;
       if (modoAjuste() !== "nunca" && esCampoDeTexto(el)) { manual.current = false; setCampo(el); }
     };
-    window.addEventListener("factpos-teclado", abrirPara);
-    return () => window.removeEventListener("factpos-teclado", abrirPara);
+    window.addEventListener("facthome-teclado", abrirPara);
+    return () => window.removeEventListener("facthome-teclado", abrirPara);
   }, []);
 
   // El campo desapareció (se cerró la ventana): se cierra también el teclado.
@@ -248,7 +248,7 @@ export function BotonTeclado({ campo, className = "" }: { campo: React.RefObject
   return (
     <button type="button" className={"btn-teclado " + className} title="Teclado en pantalla" aria-label="Abrir teclado en pantalla"
       onMouseDown={(e) => e.preventDefault()}
-      onClick={() => { const el = campo.current; if (!el) return; el.focus(); window.dispatchEvent(new CustomEvent("factpos-teclado", { detail: el })); }}>
+      onClick={() => { const el = campo.current; if (!el) return; el.focus(); window.dispatchEvent(new CustomEvent("facthome-teclado", { detail: el })); }}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
       </svg>

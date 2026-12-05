@@ -1,7 +1,7 @@
-"""FactPOS Admin para Windows: la administración de FactPOS en una ventana propia, para usarla fuera de la oficina.
+"""FactHome Admin para Windows: la administración de FactHome en una ventana propia, para usarla fuera de la oficina.
 
-Abre https://factpos.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la dirección
-completa que se le indique. La empresa se guarda en %APPDATA%\\FactPOSAdmin\\config.json y la sesión de la web
+Abre https://facthome.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la dirección
+completa que se le indique. La empresa se guarda en %APPDATA%\\FactHomeAdmin\\config.json y la sesión de la web
 (usuario y clave) en la carpeta WebView2 de la app.
 """
 import json
@@ -18,8 +18,8 @@ import urllib.request
 import webview
 
 VERSION = "1.0.0"
-PORTAL = "https://factpos.app/"
-CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FactPOSAdmin")
+PORTAL = "https://facthome.app/"
+CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FactHomeAdmin")
 CONFIG = os.path.join(CARPETA, "config.json")
 WEBVIEW = os.path.join(CARPETA, "webview")
 
@@ -33,9 +33,9 @@ input:focus{outline:none;border-color:#c0362c}
 button{margin-top:18px;width:100%;font-size:20px;font-weight:700;padding:13px;border:0;border-radius:999px;background:#c0362c;color:#fff;cursor:pointer}
 #e{color:#c0362c;font-weight:700;min-height:1.2em;margin-top:10px}
 </style></head><body><form id="f">
-<h1>FactPOS Admin</h1>
-<p>Escribe el <b>código de conexión</b> de tu empresa (por ejemplo <b>FP-K7M4QX</b>). Lo encuentras en Sistema › Acceso remoto. También sirve el nombre corto (factpos.app/<b>nombre</b>) o la dirección completa.</p>
-<input id="v" placeholder="FP-XXXXXX" autofocus value="__VALOR__">
+<h1>FactHome Admin</h1>
+<p>Escribe el <b>código de conexión</b> de tu empresa (por ejemplo <b>FH-K7M4QX</b>). Lo encuentras en Sistema › Acceso remoto. También sirve el nombre corto (facthome.app/<b>nombre</b>) o la dirección completa.</p>
+<input id="v" placeholder="FH-XXXXXX" autofocus value="__VALOR__">
 <div id="e"></div><button type="submit" id="b">Conectar</button></form>
 <script>
 document.getElementById("f").addEventListener("submit", async (ev) => {
@@ -47,8 +47,8 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
   const volver = (t) => { e.textContent = t; b.disabled = false; b.textContent = "Conectar"; };
   // Si el puente con la app no responde, se abre la dirección directamente (no se guarda para la próxima vez)
   const directo = () => {
-    const c = v.toUpperCase().replace(/-/g, "").match(/^FP([2-9A-HJKMNP-Z]{6})$/);
-    location.href = c ? "https://factpos.app/c/FP-" + c[1] : /^https?:/.test(v) ? v : v.includes(".") ? "https://" + v : "https://factpos.app/" + v + "/";
+    const c = v.toUpperCase().replace(/-/g, "").match(/^FH([2-9A-HJKMNP-Z]{6})$/);
+    location.href = c ? "https://facthome.app/c/FH-" + c[1] : /^https?:/.test(v) ? v : v.includes(".") ? "https://" + v : "https://facthome.app/" + v + "/";
   };
   try {
     if (!(window.pywebview && window.pywebview.api && window.pywebview.api.guardar)) { directo(); return; }
@@ -61,7 +61,7 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
 
 PAGINA_ABRIENDO = """<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0E1B26;color:#fff;font:600 22px Segoe UI,sans-serif">
 <div style="width:36px;height:36px;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:g 1s linear infinite;margin-bottom:18px"></div>
-FactPOS Admin<div style="font:400 14px Segoe UI,sans-serif;opacity:.75;margin-top:6px">Abriendo…</div><style>@keyframes g{to{transform:rotate(360deg)}}</style>"""
+FactHome Admin<div style="font:400 14px Segoe UI,sans-serif;opacity:.75;margin-top:6px">Abriendo…</div><style>@keyframes g{to{transform:rotate(360deg)}}</style>"""
 
 
 def leer_empresa():
@@ -73,9 +73,9 @@ def leer_empresa():
 
 
 def codigo_de(texto):
-    """Código de conexión corto (FP-K7M4QX), con o sin guion y en mayúsculas o minúsculas; None si no lo es."""
-    m = re.fullmatch(r"FP-?([2-9A-HJKMNP-Z]{6})", re.sub(r"\s", "", str(texto)).upper())
-    return "FP-" + m.group(1) if m else None
+    """Código de conexión corto (FH-K7M4QX), con o sin guion y en mayúsculas o minúsculas; None si no lo es."""
+    m = re.fullmatch(r"FH-?([2-9A-HJKMNP-Z]{6})", re.sub(r"\s", "", str(texto)).upper())
+    return "FH-" + m.group(1) if m else None
 
 
 def direccion(empresa):
@@ -102,7 +102,7 @@ def resolver_codigo(codigo, portal=None):
     base = portal or PORTAL
     abrir = urllib.request.build_opener(_SinRedireccion).open
     try:
-        abrir(urllib.request.Request(base + "c/" + codigo, headers={"User-Agent": "FactPOSAdmin/" + VERSION}), timeout=15)
+        abrir(urllib.request.Request(base + "c/" + codigo, headers={"User-Agent": "FactHomeAdmin/" + VERSION}), timeout=15)
     except urllib.error.HTTPError as e:
         if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
             return urllib.parse.urljoin(base, e.headers["Location"])
@@ -153,13 +153,13 @@ def hay_version_nueva(actual, publicada):
 
 
 def compilacion_publicada():
-    r = urllib.request.urlopen(urllib.request.Request(PORTAL + "licencias/version-verificador/admin-windows", headers={"User-Agent": "FactPOSAdmin/" + VERSION}), timeout=15)
+    r = urllib.request.urlopen(urllib.request.Request(PORTAL + "licencias/version-verificador/admin-windows", headers={"User-Agent": "FactHomeAdmin/" + VERSION}), timeout=15)
     return int(json.load(r)["version"])
 
 
 def descargar_instalador(destino):
     """Baja el instalador vigente (el portal redirige a una dirección firmada de GitHub) y comprueba que parezca un .exe."""
-    pedido = urllib.request.Request(PORTAL + "licencias/descargar-verificador/admin-windows", headers={"User-Agent": "FactPOSAdmin/" + VERSION})
+    pedido = urllib.request.Request(PORTAL + "licencias/descargar-verificador/admin-windows", headers={"User-Agent": "FactHomeAdmin/" + VERSION})
     with urllib.request.urlopen(pedido, timeout=60) as r, open(destino, "wb") as f:
         while True:
             trozo = r.read(1 << 20)
@@ -183,10 +183,10 @@ def buscar_actualizacion():
         if not hay_version_nueva(actual, publicada):
             return
         if not api.ventana.create_confirmation_dialog(
-                "FactPOS Admin",
-                "Hay una versión nueva de FactPOS Admin (compilación %d; esta es la %d).\n\n¿Actualizar ahora? La app se cerrará y se abrirá sola en unos segundos." % (publicada, actual)):
+                "FactHome Admin",
+                "Hay una versión nueva de FactHome Admin (compilación %d; esta es la %d).\n\n¿Actualizar ahora? La app se cerrará y se abrirá sola en unos segundos." % (publicada, actual)):
             return
-        ruta = os.path.join(tempfile.gettempdir(), "Instalador_Admin_FactPOS_nuevo.exe")
+        ruta = os.path.join(tempfile.gettempdir(), "Instalador_Admin_FactHome_nuevo.exe")
         descargar_instalador(ruta)
         subprocess.Popen([ruta, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"], close_fds=True)
         os._exit(0)
@@ -229,9 +229,9 @@ def salir():
 
 
 def empresa_del_enlace():
-    """factpos-admin://conectar/<empresa> (enlace «Abrir y conectar» de la página de instalación)."""
+    """facthome-admin://conectar/<empresa> (enlace «Abrir y conectar» de la página de instalación)."""
     for a in sys.argv[1:]:
-        if a.lower().startswith("factpos-admin:"):
+        if a.lower().startswith("facthome-admin:"):
             e = a.rstrip("/").split("/")[-1].strip().lower()
             if re.fullmatch(r"[a-z0-9.-]{2,60}", e) or codigo_de(e):
                 return e
@@ -249,7 +249,7 @@ def main():
     url = direccion(empresa)
     # Con empresa: se abre ya una pantalla de «Abriendo…» y la dirección se carga enseguida (antes se veía un fondo vacío hasta que cargaba la nube)
     ventana = webview.create_window(
-        "FactPOS Admin", html=PAGINA_ABRIENDO if url else PAGINA_EMPRESA.replace("__VALOR__", ""),
+        "FactHome Admin", html=PAGINA_ABRIENDO if url else PAGINA_EMPRESA.replace("__VALOR__", ""),
         js_api=api, width=1280, height=820, min_size=(900, 600), background_color="#0E1B26", confirm_close=False)
     api.ventana = ventana
     ventana.events.loaded += recordar_destino

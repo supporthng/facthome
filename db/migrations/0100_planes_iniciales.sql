@@ -1,4 +1,4 @@
--- Los tres planes de FactPOS (de menor a mayor) con sus funciones para la página web.
+-- Los tres planes de FactHome (de menor a mayor) con sus funciones para la página web.
 -- No toca precios: se definen en Portal › Planes y precios. Se puede volver a editar desde ahí.
 INSERT INTO portal_planes (id, codigo, nombre, descripcion, sucursales_incluidas, orden, activo)
 SELECT gen_random_uuid(), v.codigo, v.nombre, v.descripcion, v.suc, v.orden, TRUE
@@ -43,7 +43,7 @@ UPDATE portal_planes SET
     funciones = ARRAY[
       'Todo lo del plan Profesional',
       '10 sucursales o más (se pueden agregar más)',
-      'Dirección propia que no cambia: su-empresa.factpos.app',
+      'Dirección propia que no cambia: su-empresa.facthome.app',
       'Reportes consolidados y comparación entre sucursales',
       'Avisos de incidentes al servicio técnico',
       'Respaldo extra en la nube',

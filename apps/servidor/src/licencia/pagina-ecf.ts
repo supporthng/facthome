@@ -1,7 +1,7 @@
 import { documento } from "./sitio-web.js";
 
 /**
- * Página «Facturación electrónica»: cómo FactPOS emite, firma y envía los e-CF a la DGII, cómo guía la certificación y qué revisa
+ * Página «Facturación electrónica»: cómo FactHome emite, firma y envía los e-CF a la DGII, cómo guía la certificación y qué revisa
  * antes de dejar facturar. Lo que dice aquí existe en la administración (Fiscal › Facturación electrónica y Certificación DGII).
  */
 const li = (t: string, d: string) => `<li><div><b>${t}</b> <span>${d}</span></div></li>`;
@@ -23,7 +23,7 @@ const cuerpo = `
 <div class="ph"><div class="cont">
   <span class="etq"><i></i>e-CF · DGII</span>
   <h1>Facturación electrónica sin complicarse</h1>
-  <p>FactPOS genera, firma y envía sus comprobantes fiscales electrónicos a la DGII desde su propio servidor, lo guía paso a paso en la certificación y revisa que todo esté en orden antes de dejarle facturar.</p>
+  <p>FactHome genera, firma y envía sus comprobantes fiscales electrónicos a la DGII desde su propio servidor, lo guía paso a paso en la certificación y revisa que todo esté en orden antes de dejarle facturar.</p>
   <div class="acc"><a class="btn p" href="/#descargar">Probar 15 días</a><a class="btn s" href="/funciones">Ver todas las funciones</a><a class="btn s" href="/#contacto">Hablar con nosotros</a></div>
 </div></div>
 <div class="indice"><div class="cont"><a href="#como">Cómo funciona</a><a href="#tipos">Tipos de e-CF</a><a href="#certificacion">Certificación</a><a href="#validador">¿Puedo facturar?</a><a href="#secuencias">Secuencias</a><a href="#recepcion">Recepción</a><a href="#certificado">Certificado</a><a href="#requisitos">Requisitos</a><a href="#preguntas">Preguntas</a></div></div>
@@ -45,18 +45,18 @@ const cuerpo = `
 </div></section>
 
 <section class="area" id="tipos"><div class="cont">
-  <div class="tit"><small>Tipos de e-CF</small><h2>Los 10 tipos de comprobante de la DGII</h2><p>FactPOS genera los diez tipos con los esquemas oficiales. En la caja se emiten hoy los tres de mayor uso.</p></div>
+  <div class="tit"><small>Tipos de e-CF</small><h2>Los 10 tipos de comprobante de la DGII</h2><p>FactHome genera los diez tipos con los esquemas oficiales. En la caja se emiten hoy los tres de mayor uso.</p></div>
   <table class="tipos"><thead><tr><th>Tipo</th><th>Comprobante</th><th>Dónde se emite</th></tr></thead><tbody>
     ${TIPOS.map((t) => `<tr><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td></tr>`).join("")}
   </tbody></table>
 </div></section>
 
 <section class="area" id="certificacion"><div class="cont">
-  <div class="tit"><small>Certificación</small><h2>Una guía para certificarse, paso por paso <span class="nuevo">NUEVO</span></h2><p>La DGII exige un proceso de pruebas antes de autorizar a emitir. FactPOS lo ordena en etapas y trae a mano la herramienta de cada una.</p></div>
+  <div class="tit"><small>Certificación</small><h2>Una guía para certificarse, paso por paso <span class="nuevo">NUEVO</span></h2><p>La DGII exige un proceso de pruebas antes de autorizar a emitir. FactHome lo ordena en etapas y trae a mano la herramienta de cada una.</p></div>
   <div class="dos">
     <ol class="chk" style="list-style:none">
       ${li("1. Preparar", "Oficina Virtual, certificado cargado, postulación y firmador de XML de la DGII incluido.")}
-      ${li("2. Pruebas y simulación", "Suba los Excel que entrega la DGII: FactPOS arma, firma y envía cada comprobante del set, las aprobaciones comerciales y la simulación.")}
+      ${li("2. Pruebas y simulación", "Suba los Excel que entrega la DGII: FactHome arma, firma y envía cada comprobante del set, las aprobaciones comerciales y la simulación.")}
       ${li("3. Recepción y URLs", "Le muestra las direcciones que la DGII debe llamar y comprueba que respondan.")}
       ${li("4. Declaración jurada y cierre", "Firma del archivo de la declaración con el certificado del representante.")}
       ${li("5. Pasar a producción", "Rangos reales, cambio de ambiente y primera factura verificada.")}
@@ -70,7 +70,7 @@ const cuerpo = `
         <li>El envío masivo se detiene en el primer rechazo y no repite lo ya aceptado</li>
         <li>Avisos de qué cuidar en cada etapa, aprendidos en certificaciones reales</li>
       </ul></div>
-      <p class="nota">La autorización como emisor electrónico la otorga la DGII. FactPOS no la reemplaza: la prepara y la acompaña.</p>
+      <p class="nota">La autorización como emisor electrónico la otorga la DGII. FactHome no la reemplaza: la prepara y la acompaña.</p>
     </div>
   </div>
 </div></section>
@@ -96,7 +96,7 @@ const cuerpo = `
 </div></section>
 
 <section class="area" id="secuencias"><div class="cont">
-  <div class="tit"><small>Secuencias</small><h2>Los números de e-NCF, bajo control <span class="nuevo">NUEVO</span></h2><p>La DGII autoriza rangos a la empresa; FactPOS los reparte entre sus sucursales para que cada tienda numere sin internet y nunca se repitan.</p></div>
+  <div class="tit"><small>Secuencias</small><h2>Los números de e-NCF, bajo control <span class="nuevo">NUEVO</span></h2><p>La DGII autoriza rangos a la empresa; FactHome los reparte entre sus sucursales para que cada tienda numere sin internet y nunca se repitan.</p></div>
   <div class="rejilla">
     <div class="tarj"><div class="ic">🗂️</div><h3>Rangos autorizados y bloques</h3><p>Registre el rango de la DGII con su fecha de vencimiento y asigne bloques a cada sucursal.</p></div>
     <div class="tarj"><div class="ic">✏️</div><h3>Editables después de crearlos</h3><p>Ajuste o elimine rangos y bloques mientras no tengan números usados ni reservados; los usados quedan protegidos.</p></div>
@@ -106,14 +106,14 @@ const cuerpo = `
 </div></section>
 
 <section class="area" id="recepcion"><div class="cont">
-  <div class="tit"><small>Recepción</small><h2>Reciba los e-CF de sus proveedores</h2><p>Sus proveedores también facturan electrónicamente: FactPOS los recibe y responde por usted.</p></div>
+  <div class="tit"><small>Recepción</small><h2>Reciba los e-CF de sus proveedores</h2><p>Sus proveedores también facturan electrónicamente: FactHome los recibe y responde por usted.</p></div>
   <div class="dos">
     <ul class="chk">
       ${li("Bandeja de recibidos", "Todos los comprobantes que le envían, en un solo lugar.")}
       ${li("Aprobación comercial", "Acepte o rechace cada comprobante y la respuesta viaja firmada a la DGII.")}
-      ${li("Acuse de recibo automático", "FactPOS responde a quien le envía sin que usted intervenga.")}
+      ${li("Acuse de recibo automático", "FactHome responde a quien le envía sin que usted intervenga.")}
     </ul>
-    <div class="tarj"><div class="ic">🌐</div><h3>Una dirección fija en internet <span class="nuevo">NUEVO</span></h3><p>Cada empresa recibe su propia dirección (por ejemplo, su-empresa.factpos.app) para que la DGII y sus proveedores le lleguen, sin abrir puertos ni tocar el router. Solo hace falta que el servidor esté encendido y con internet.</p></div>
+    <div class="tarj"><div class="ic">🌐</div><h3>Una dirección fija en internet <span class="nuevo">NUEVO</span></h3><p>Cada empresa recibe su propia dirección (por ejemplo, su-empresa.facthome.app) para que la DGII y sus proveedores le lleguen, sin abrir puertos ni tocar el router. Solo hace falta que el servidor esté encendido y con internet.</p></div>
   </div>
 </div></section>
 
@@ -128,12 +128,12 @@ const cuerpo = `
 </div></section>
 
 <section class="area" id="requisitos"><div class="cont">
-  <div class="tit"><small>Requisitos</small><h2>Qué necesita su empresa para facturar electrónicamente</h2><p>FactPOS se encarga de lo técnico; estos pasos son de la empresa ante la DGII.</p></div>
+  <div class="tit"><small>Requisitos</small><h2>Qué necesita su empresa para facturar electrónicamente</h2><p>FactHome se encarga de lo técnico; estos pasos son de la empresa ante la DGII.</p></div>
   <div class="dos">
     <ol class="chk" style="list-style:none">
       ${li("RNC activo y Oficina Virtual (OFV)", "con usuario del representante de la empresa.")}
       ${li("Certificado digital (.p12)", "de una entidad certificadora autorizada.")}
-      ${li("Postulación y certificación", "ante la DGII; FactPOS lo guía en la herramienta de Certificación.")}
+      ${li("Postulación y certificación", "ante la DGII; FactHome lo guía en la herramienta de Certificación.")}
       ${li("Rangos de e-NCF", "solicitados en la Oficina Virtual para cada tipo que va a usar.")}
     </ol>
     <div class="aviso">Cada empresa debe estar habilitada como emisor electrónico por la DGII. Si necesita ayuda con el proceso, escríbanos: lo acompañamos desde la postulación hasta la primera factura en producción.</div>
@@ -143,25 +143,25 @@ const cuerpo = `
 <section class="area" id="preguntas"><div class="cont">
   <div class="tit"><small>Preguntas frecuentes</small><h2>Facturación electrónica: lo que casi todos preguntan</h2></div>
   <div class="faq">
-    <details><summary>¿Tengo que certificarme para emitir e-CF?</summary><p>Sí: la DGII exige un proceso de pruebas antes de autorizar a la empresa a emitir en producción. FactPOS trae una guía con las herramientas de cada etapa para hacerlo ordenado.</p></details>
+    <details><summary>¿Tengo que certificarme para emitir e-CF?</summary><p>Sí: la DGII exige un proceso de pruebas antes de autorizar a la empresa a emitir en producción. FactHome trae una guía con las herramientas de cada etapa para hacerlo ordenado.</p></details>
     <details><summary>¿Qué pasa si se cae el internet?</summary><p>Se sigue facturando: cada comprobante queda firmado en su servidor y se envía a la DGII cuando vuelve la conexión.</p></details>
     <details><summary>¿Puedo practicar antes de facturar de verdad?</summary><p>Sí. Hay un modo de práctica que no envía nada a la DGII, y los ambientes de pruebas y certificación de la propia DGII. Al pasar a producción se retiran los números de prueba.</p></details>
     <details><summary>¿Dónde veo si el comprobante fue aceptado?</summary><p>En la lista de envíos de la administración y en la verificación de la DGII, a la que se llega escaneando el QR del ticket.</p></details>
-    <details><summary>¿Necesito un proveedor de facturación electrónica aparte?</summary><p>No es obligatorio: FactPOS puede enviar directamente a la DGII con su certificado. Si prefiere, también puede usar un proveedor autorizado.</p></details>
+    <details><summary>¿Necesito un proveedor de facturación electrónica aparte?</summary><p>No es obligatorio: FactHome puede enviar directamente a la DGII con su certificado. Si prefiere, también puede usar un proveedor autorizado.</p></details>
     <details><summary>¿Qué pasa cuando se me agotan los números?</summary><p>El validador y los avisos le muestran cuántos quedan y cuándo vencen. Solicite el siguiente rango en la Oficina Virtual, regístrelo y asígnelo a la sucursal.</p></details>
   </div>
 </div></section>
 
 <section><div class="cont"><div class="cta">
   <h2>Empiece a facturar electrónicamente</h2>
-  <p>Pruebe FactPOS 15 días sin pagar y sin tarjeta, o escríbanos y lo acompañamos en la certificación.</p>
+  <p>Pruebe FactHome 15 días sin pagar y sin tarjeta, o escríbanos y lo acompañamos en la certificación.</p>
   <div class="acc"><a class="btn p" href="/#descargar">Descargar y probar 15 días</a><a class="btn s" href="/#contacto">Hablar con nosotros</a><a class="btn s" href="/#planes">Ver planes</a></div>
 </div></div></section>`;
 
 export const PAGINA_ECF = documento({
   ruta: "/facturacion-electronica",
   activa: "ecf",
-  titulo: "Facturación electrónica e-CF · FactPOS",
-  descripcion: "FactPOS emite, firma y envía e-CF a la DGII, guía la certificación paso a paso y revisa que su empresa pueda facturar. Funciona también sin internet.",
+  titulo: "Facturación electrónica e-CF · FactHome",
+  descripcion: "FactHome emite, firma y envía e-CF a la DGII, guía la certificación paso a paso y revisa que su empresa pueda facturar. Funciona también sin internet.",
   cuerpo,
 });

@@ -2,7 +2,7 @@
 -- 0014 · Seguridad en Supabase
 --
 -- Supabase publica las tablas del esquema "public" por su API web a los
--- roles anon y authenticated (la clave "anon" es pública). FactPOS no usa esa
+-- roles anon y authenticated (la clave "anon" es pública). FactHome no usa esa
 -- API: se conecta directo a PostgreSQL. Por eso se les quita todo acceso a
 -- esos roles, incluido lo que se cree en el futuro.
 -- En una base PostgreSQL normal (sucursal) estos roles no existen y no pasa nada.

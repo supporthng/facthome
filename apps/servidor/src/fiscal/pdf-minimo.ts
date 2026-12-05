@@ -81,7 +81,7 @@ export class PdfMinimo {
       const idC = agregar(`<< /Length ${Buffer.byteLength(cont, "latin1")} >>\nstream\n${cont}\nendstream`);
       hijos.push(agregar(`<< /Type /Page /Parent ${arbol} 0 R /MediaBox [0 0 ${n(pg.ancho)} ${n(pg.alto)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${idC} 0 R >>`));
     }
-    const info = agregar(`<< /Title (${escapar(aWinAnsi(this.titulo))}) /Author (${escapar(aWinAnsi(this.autor))}) /Producer (FactPOS) >>`);
+    const info = agregar(`<< /Title (${escapar(aWinAnsi(this.titulo))}) /Author (${escapar(aWinAnsi(this.autor))}) /Producer (FactHome) >>`);
     objs[catalogo - 1] = `<< /Type /Catalog /Pages ${arbol} 0 R >>`;
     objs[arbol - 1] = `<< /Type /Pages /Kids [${hijos.map((h) => `${h} 0 R`).join(" ")}] /Count ${hijos.length} >>`;
     let salida = "%PDF-1.4\n";

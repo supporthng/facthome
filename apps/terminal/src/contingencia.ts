@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { api, ErrorApi, alPerderConexion, sesionCaja, type Ajustes } from "./api";
 import { borrar, guardar, leer } from "./almacen";
 import type { VentaRegistrada } from "./Ticket";
-import type { Catalogo, ProductoCatalogo } from "@factpos/compartido";
+import type { Catalogo, ProductoCatalogo } from "@facthome/compartido";
 
 /**
  * Contingencia: la caja sigue vendiendo si se cae el servidor de la sucursal.

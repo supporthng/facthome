@@ -101,7 +101,7 @@ export async function rutasLectorFacturas(app: FastifyInstance) {
   });
 
   async function leer(empresaId: string, b: { tipo: string; datos: string }, paso: (texto: string) => void) {
-    paso("Enviada al lector de FactPOS; la IA está leyendo la factura…");
+    paso("Enviada al lector de FactHome; la IA está leyendo la factura…");
     const r = await llamarPortal<{ factura: Leida; cupo: number; usadas: number; bitacora?: string[] }>("/licencias/lector/leer", { ...(await credencialesPortal()), tipo: b.tipo, datos: b.datos }, 70_000);
     const f = r.factura;
     for (const x of r.bitacora ?? []) paso(x);

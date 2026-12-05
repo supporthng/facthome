@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
 import type { PoolClient } from "pg";
-import { uuidv7, tieneModulo, VARIANTES_SERVICIO } from "@factpos/compartido";
+import { uuidv7, tieneModulo, VARIANTES_SERVICIO } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { almacenDe, crearAjuste } from "./central-inventario.js";

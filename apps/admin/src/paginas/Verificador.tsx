@@ -97,7 +97,7 @@ function ConsultaInternet({ sucursalId }: { sucursalId: string }) {
           <ul className="pequeno" style={{ listStyle: "none", padding: 0, margin: "0 0 10px" }}>
             {paso(!!datos?.consultaWeb, "Consulta por internet encendida")}
             {paso(!!guardada, guardada ? `Ubicación de la tienda guardada (${guardada.lat}, ${guardada.lng})` : "Falta la ubicación de la tienda: sin ella no se muestran precios")}
-            {paso(!!datos?.enlaceInternet && datos?.empresaEnPortal !== false, !datos?.enlaceInternet ? "Falta el nombre de la empresa en el servidor (FACTPOS_EMPRESA)" : datos.empresaEnPortal === false ? `El nombre «${datos.empresaCorta}» (FACTPOS_EMPRESA) no existe en el portal: revise cómo está escrito en el .env del servidor, o el nombre corto del cliente en Portal › Clientes. El QR no funcionará así.` : "Enlace de internet de la empresa listo")}
+            {paso(!!datos?.enlaceInternet && datos?.empresaEnPortal !== false, !datos?.enlaceInternet ? "Falta el nombre de la empresa en el servidor (FACTHOME_EMPRESA)" : datos.empresaEnPortal === false ? `El nombre «${datos.empresaCorta}» (FACTHOME_EMPRESA) no existe en el portal: revise cómo está escrito en el .env del servidor, o el nombre corto del cliente en Portal › Clientes. El QR no funcionará así.` : "Enlace de internet de la empresa listo")}
           </ul>
           <label className="check" style={{ fontSize: 16 }}>
             <input type="checkbox" disabled={!datos} checked={activa} onChange={(e) => setActiva(e.target.checked)} /> Consulta por internet encendida
@@ -280,7 +280,7 @@ function ConsultasRecientes({ sucursalId }: { sucursalId: string }) {
   );
 }
 
-// El servidor las pide al portal de FactPOS (que las entrega desde GitHub aunque el repositorio sea privado)
+// El servidor las pide al portal de FactHome (que las entrega desde GitHub aunque el repositorio sea privado)
 const descarga = (so: "android" | "windows") => `${CONFIG.api ?? ""}/verificador/descarga/${so}`;
 
 /** Verificadores de precios (Android y Windows): la dirección que se configura en cada equipo y cómo dejarlo en pantalla completa. */
@@ -293,7 +293,7 @@ export function Verificador() {
   const copiar = async (t: string, k: string) => { try { await navigator.clipboard.writeText(t); setCopiado(k); setTimeout(() => setCopiado(null), 2000); } catch { /* sin portapapeles */ } };
 
   // Abierta en el propio servidor (127.0.0.1 / localhost) la dirección no sirve a otros equipos: se muestra la IP de la red de la tienda
-  // En la administración de un cliente (factpos.app/<cliente>) el servidor real es su API, no factpos.app
+  // En la administración de un cliente (facthome.app/<cliente>) el servidor real es su API, no facthome.app
   const [base, setBase] = useState(CONFIG.modo === "cliente" && CONFIG.api ? CONFIG.api.replace(/\/$/, "") : location.origin);
   useEffect(() => {
     if (!/^(127\.\d+\.\d+\.\d+|localhost)$/i.test(location.hostname)) return;
@@ -305,7 +305,7 @@ export function Verificador() {
   const params = [sucursalId ? `sucursal=${sucursalId}` : "", niveles ? "niveles=1" : ""].filter(Boolean).join("&");
   const pagina = `${base}/verificador${params ? `?${params}` : ""}`;
   const api = `${base}/verificador/${sucursalId || "ID_SUCURSAL"}/CODIGO_DE_BARRAS`;
-  // Desde factpos.app/<empresa>: enlace FIJO (el portal manda a la dirección vigente del servidor, que cambia al reiniciarlo)
+  // Desde facthome.app/<empresa>: enlace FIJO (el portal manda a la dirección vigente del servidor, que cambia al reiniciarlo)
   const { datos: ajEnlace } = useDatos<{ empresaEnPortal?: boolean | null; empresaCorta?: string; enlaceInternet?: string | null; codigos?: Record<string, string> }>("/central/verificador/ajustes");
   const codigoQr = sucursalId ? ajEnlace?.codigos?.[sucursalId] : undefined;
   const movil = CONFIG.modo === "cliente" && CONFIG.slug
@@ -328,7 +328,7 @@ export function Verificador() {
     <>
       <Encabezado titulo="Verificador de precios" descripcion="El cliente pasa el producto por el lector del equipo y ve su precio, la oferta vigente y si el precio incluye ITBIS. Funciona desde el servidor de la sucursal, también sin internet." />
       <AjustesVerificador />
-      {ajEnlace?.empresaEnPortal === false && <Aviso texto={`El nombre «${ajEnlace.empresaCorta}» (FACTPOS_EMPRESA) no existe en el portal, por eso el QR dice «No encontramos esa administración». Corríjalo en el .env del servidor y reinícielo.`} />}
+      {ajEnlace?.empresaEnPortal === false && <Aviso texto={`El nombre «${ajEnlace.empresaCorta}» (FACTHOME_EMPRESA) no existe en el portal, por eso el QR dice «No encontramos esa administración». Corríjalo en el .env del servidor y reinícielo.`} />}
       {!esLocal() && <Aviso tipo="info" texto="Esta dirección es la del servidor donde está abierta la administración. Los verificadores se conectan al servidor de la sucursal (en su red local): abra esta pantalla desde allí, o use la dirección IP de ese servidor en lugar de la que aparece abajo." />}
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Dirección del verificador</h3>
@@ -351,10 +351,10 @@ export function Verificador() {
           <h3 style={{ marginTop: 0 }}>App para Android (tableta o pantalla)</h3>
           <ol className="pequeno" style={{ paddingLeft: 20 }}>
             <li>Conecte el equipo a la misma red Wi-Fi o cable que el servidor de la sucursal.</li>
-            <li>Desde el equipo, descargue e instale <a href={descarga("android")}>FactPOS-Verificador.apk</a> (Android pide permitir «instalar apps desconocidas» una sola vez).</li>
+            <li>Desde el equipo, descargue e instale <a href={descarga("android")}>FactHome-Verificador.apk</a> (Android pide permitir «instalar apps desconocidas» una sola vez).</li>
             <li>Al abrirla, busca sola el servidor de la tienda (o escriba la dirección de arriba). Solo se hace una vez.</li>
-            <li>Queda a pantalla completa, arranca al encender el equipo y no se puede cerrar sin el <b>PIN de un supervisor o administrador</b> de FactPOS (botones ✕ y ⓘ, abajo).</li>
-            <li>Para bloqueo total, conecte el equipo a la PC y ejecute: <span className="mono">adb shell dpm set-device-owner com.factpos.verificador/.AdminReceiver</span> (con el equipo sin cuentas).</li>
+            <li>Queda a pantalla completa, arranca al encender el equipo y no se puede cerrar sin el <b>PIN de un supervisor o administrador</b> de FactHome (botones ✕ y ⓘ, abajo).</li>
+            <li>Para bloqueo total, conecte el equipo a la PC y ejecute: <span className="mono">adb shell dpm set-device-owner com.facthome.verificador/.AdminReceiver</span> (con el equipo sin cuentas).</li>
             <li>El lector integrado debe estar en modo «teclado» (escribe el código y envía Enter), que es lo normal.</li>
           </ol>
         </div>
@@ -362,9 +362,9 @@ export function Verificador() {
           <h3 style={{ marginTop: 0 }}>App para Windows</h3>
           <ol className="pequeno" style={{ paddingLeft: 20 }}>
             <li>Conecte la PC a la red del servidor de la sucursal.</li>
-            <li>Descargue y ejecute <a href={descarga("windows")}>Instalador_Verificador_FactPOS.exe</a> (no pide administrador). Deje marcado «abrir al iniciar Windows».</li>
+            <li>Descargue y ejecute <a href={descarga("windows")}>Instalador_Verificador_FactHome.exe</a> (no pide administrador). Deje marcado «abrir al iniciar Windows».</li>
             <li>Al abrirla, busca sola el servidor de la tienda (o escriba la dirección de arriba).</li>
-            <li>Queda a pantalla completa, bloquea Alt+Tab y la tecla Windows, y solo se cierra con el <b>PIN de un supervisor o administrador</b> de FactPOS (botones ✕ y ⓘ, abajo).</li>
+            <li>Queda a pantalla completa, bloquea Alt+Tab y la tecla Windows, y solo se cierra con el <b>PIN de un supervisor o administrador</b> de FactHome (botones ✕ y ⓘ, abajo).</li>
           </ol>
           <p className="suave pequeno">¿Prefiere no instalar nada? Edge en modo kiosco también funciona, con este destino del acceso directo:</p>
           <Fila k="win" titulo="" texto={windows} />

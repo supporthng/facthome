@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, puede } from "../api";
 import { Aviso, Encabezado, Kpi, useDatos, versionCliente, versionNueva } from "../ui";
 
-/** Versión instalada de FactPOS y actualización con un clic (servidor principal o de sucursal). */
+/** Versión instalada de FactHome y actualización con un clic (servidor principal o de sucursal). */
 interface Estado {
   actual: string; disponible: string | null; notas: string | null; publicada: string | null; hayNueva: boolean; retenida?: boolean; puedeInstalar: boolean; modo: string; licenciaActiva?: boolean; pruebaActualiza?: boolean;
   proceso: { estado: "DESCARGANDO" | "INSTALANDO" | "ERROR"; version: string; mensaje: string | null; desde: string } | null;
@@ -40,7 +40,7 @@ export function Actualizaciones() {
   /** modo: "ahora" (pregunta si hay cajas en uso), "libre" (espera un momento sin ventas) o "forzar". */
   const instalar = async (modo: "ahora" | "libre" | "forzar") => {
     if (modo === "forzar" && !confirm(`${quienes}. Actualizar ahora detiene esa caja unos minutos y puede cortar una venta en curso. ¿Actualizar de todos modos?`)) return;
-    if (modo !== "libre" && !enUso && !confirm(`¿Instalar FactPOS ${d?.disponible}? El servidor se reinicia (1 a 3 minutos). Las cajas de otros equipos siguen vendiendo mientras tanto.`)) return;
+    if (modo !== "libre" && !enUso && !confirm(`¿Instalar FactHome ${d?.disponible}? El servidor se reinicia (1 a 3 minutos). Las cajas de otros equipos siguen vendiendo mientras tanto.`)) return;
     setTrabajando(true); setMsg(null);
     try {
       const antes = d?.actual ?? "";
@@ -65,7 +65,7 @@ export function Actualizaciones() {
   const sinPermiso = d ? d.licenciaActiva === false && !d.pruebaActualiza : false;
   return (
     <>
-      <Encabezado titulo="Actualizaciones" descripcion="Versión de FactPOS de este servidor. Las cajas y la administración web se actualizan solas con él; las sucursales siguen al servidor principal.">
+      <Encabezado titulo="Actualizaciones" descripcion="Versión de FactHome de este servidor. Las cajas y la administración web se actualizan solas con él; las sucursales siguen al servidor principal.">
         <button className="boton" onClick={() => { setRuta(`/central/actualizacion?revisar=1&t=${Date.now()}`); recargar(); }}>Buscar ahora</button>
       </Encabezado>
       <Aviso texto={error} />
@@ -142,7 +142,7 @@ export function AvisoActualizacion({ irA }: { irA: () => void }) {
   if (!admin || !d || !d.hayNueva || !d.puedeInstalar || oculto) return null;
   if (d.proceso && d.proceso.estado !== "ERROR") return null;
   const instalar = async () => {
-    if (!confirm(`¿Instalar FactPOS ${versionNueva(d.disponible, d.actual)}? El servidor se reinicia (1 a 3 minutos). Las cajas siguen vendiendo mientras tanto.`)) return;
+    if (!confirm(`¿Instalar FactHome ${versionNueva(d.disponible, d.actual)}? El servidor se reinicia (1 a 3 minutos). Las cajas siguen vendiendo mientras tanto.`)) return;
     setTrabajando(true); setMsg("");
     try {
       const antes = d.actual;
@@ -155,7 +155,7 @@ export function AvisoActualizacion({ irA }: { irA: () => void }) {
   };
   return (
     <div className="aviso-licencia">
-      <span><b>Hay una versión nueva de FactPOS: {versionNueva(d.disponible, d.actual)}</b> (usted tiene la {versionCliente(d.actual)}).{msg && <> {msg}</>}</span>
+      <span><b>Hay una versión nueva de FactHome: {versionNueva(d.disponible, d.actual)}</b> (usted tiene la {versionCliente(d.actual)}).{msg && <> {msg}</>}</span>
       <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
         <button className="enlace" onClick={irA}>Ver detalles</button>
         <button className="enlace" onClick={() => setOculto(true)}>Más tarde</button>

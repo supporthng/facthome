@@ -9,7 +9,7 @@ interface Puente {
 interface Impresora { nombre: string; mostrar: string; descripcion: string; predeterminada: boolean; estado: number }
 interface Intento { en: string; impresora: string; ancho: number; origen: string; mm: number; ok: boolean; motivo: string }
 interface Estado { impresoras: Impresora[]; impresora: string; ancho: number; registro: Intento[]; estaciones?: Record<string, string> }
-const puente = () => (window as unknown as { factpos?: Puente }).factpos;
+const puente = () => (window as unknown as { facthome?: Puente }).facthome;
 
 export const hayModuloImpresion = () => !!puente()?.impresionEstado;
 

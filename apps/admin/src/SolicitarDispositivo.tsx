@@ -6,7 +6,7 @@ import { CONFIG, fijarDispositivo, leerDispositivo } from "./api";
  * El equipo pide acceso una vez y espera a que un administrador lo autorice en Sistema › Acceso remoto.
  */
 const plataforma = () => /Android/i.test(navigator.userAgent) ? "Android" : /iPhone|iPad/i.test(navigator.userAgent) ? "iPhone/iPad" : /Windows/i.test(navigator.userAgent) ? "Windows" : /Mac/i.test(navigator.userAgent) ? "Mac" : "Otro";
-const GUARDADO = "factpos.dispositivo.nombre";
+const GUARDADO = "facthome.dispositivo.nombre";
 
 export function SolicitarDispositivo({ servidor, estado, ruta, credencial }: { servidor: string; estado: string; ruta?: string; credencial?: boolean }) {
   const base = servidor.replace(/\/$/, "");
@@ -52,7 +52,7 @@ export function SolicitarDispositivo({ servidor, estado, ruta, credencial }: { s
   return (
     <div style={{ minHeight: "100vh", background: "#0E1B26", padding: 16 }}>
       <div style={tarjeta}>
-        <h2 style={{ marginTop: 0 }}>{CONFIG.cliente ?? "FactPOS"}</h2>
+        <h2 style={{ marginTop: 0 }}>{CONFIG.cliente ?? "FactHome"}</h2>
         {espera === "PENDIENTE" ? (<>
           <p><b>Solicitando acceso…</b></p>
           <p>Un administrador debe autorizar este equipo en <i>Sistema › Acceso remoto</i>. Esta pantalla se abre sola cuando lo haga.</p>

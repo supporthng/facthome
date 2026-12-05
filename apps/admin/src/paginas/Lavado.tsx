@@ -265,7 +265,7 @@ function Servicios({ aviso }: { aviso: (t: string, tipo?: "ok" | "error") => voi
       const map: Record<string, string> = {};
       for (const [id, n] of tams) { const pr = det.presentaciones.find((x) => x.nombre === n); if (pr) map[id] = pr.id; }
       await api("/central/lavado/servicios", { metodo: "POST", cuerpo: { nombre: nombre.trim(), presentaciones: map, comision: num(comision), activo: true, insumos: [] } });
-      window.dispatchEvent(new Event("factpos:catalogo"));
+      window.dispatchEvent(new Event("facthome:catalogo"));
       setNuevo(false); setNombre(""); setComision(""); setPrecios({}); aviso("Servicio creado."); void lista.recargar();
     } catch (e) { aviso((e as Error).message, "error"); }
     setGuardando(false);

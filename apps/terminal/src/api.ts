@@ -1,5 +1,5 @@
 /** Conexión con el servidor local de la sucursal. */
-const CLAVE = "factpos.terminal";
+const CLAVE = "facthome.terminal";
 
 export interface Ajustes {
   servidor: string; // http://192.168.1.10:3000
@@ -18,8 +18,8 @@ export function leerAjustes(): Ajustes | null {
 /** Identificador permanente de esta PC (se crea la primera vez y no cambia). */
 export function equipoId(): string {
   try {
-    let v = localStorage.getItem("factpos.equipo");
-    if (!v) { v = crypto.randomUUID(); localStorage.setItem("factpos.equipo", v); }
+    let v = localStorage.getItem("facthome.equipo");
+    if (!v) { v = crypto.randomUUID(); localStorage.setItem("facthome.equipo", v); }
     return v;
   } catch {
     return "sin-almacenamiento-" + (navigator.userAgent.length + 1000);
@@ -37,7 +37,7 @@ export function guardarAjustes(a: Ajustes) {
 // --------------------------------------------------------------- Sesión del cajero
 /** Quien entró con su PIN. Se guarda para que recargar la pantalla no lo saque, pero NO sobrevive al cerrar la caja:
  *  al abrirla de nuevo se pide el PIN (sessionStorage se borra al cerrar la ventana). */
-const CLAVE_SESION = "factpos.sesion-caja";
+const CLAVE_SESION = "facthome.sesion-caja";
 export interface SesionCaja { token: string; usuario: { id: string; nombre: string }; cajaId: string }
 let sesion: SesionCaja | null = null;
 try {
@@ -86,7 +86,7 @@ export async function api<T = any>(servidor: string, ruta: string, opciones: { m
   const datos = await r.json().catch(() => ({}));
   if (!r.ok) {
     // La sesión venció o es de otra caja: se vuelve a pedir el PIN
-    if (r.status === 401 && datos.sesion) window.dispatchEvent(new Event("factpos:sesion-vencida"));
+    if (r.status === 401 && datos.sesion) window.dispatchEvent(new Event("facthome:sesion-vencida"));
     throw new ErrorApi(datos.error ?? `Error ${r.status}`, r.status);
   }
   return datos as T;

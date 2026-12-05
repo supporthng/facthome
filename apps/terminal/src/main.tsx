@@ -1,5 +1,4 @@
 import "./uuid-compat";
-import "./migracion-nombre";
 import { Component, StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -17,7 +16,7 @@ iniciarEscala();
 if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
-    // Cada vez que abre con servidor, refresca la copia guardada (por si se actualizó FactPOS)
+    // Cada vez que abre con servidor, refresca la copia guardada (por si se actualizó FactHome)
     navigator.serviceWorker.ready.then((r) => r.active?.postMessage("guardar")).catch(() => {});
   });
 }

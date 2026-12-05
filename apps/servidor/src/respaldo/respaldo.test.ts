@@ -18,14 +18,14 @@ describe("presignar (AWS SigV4)", () => {
 describe("cifrado de respaldos", () => {
   const carpeta = mkdtempSync(path.join(tmpdir(), "fpbak-"));
   const claro = path.join(carpeta, "a.fpbak");
-  const datos = Buffer.alloc(300_000, "FactPOS respaldo ");
+  const datos = Buffer.alloc(300_000, "FactHome respaldo ");
 
   it("cifra y descifra igual", async () => {
     writeFileSync(claro, datos);
     const k = nuevaClave();
     const r = await cifrarArchivo(claro, path.join(carpeta, "a.cif"), k);
     expect(r.tamano).toBe(readFileSync(path.join(carpeta, "a.cif")).length);
-    expect(readFileSync(path.join(carpeta, "a.cif")).includes("FactPOS respaldo")).toBe(false);
+    expect(readFileSync(path.join(carpeta, "a.cif")).includes("FactHome respaldo")).toBe(false);
     await descifrarArchivo(path.join(carpeta, "a.cif"), path.join(carpeta, "b.fpbak"), k);
     expect(readFileSync(path.join(carpeta, "b.fpbak")).equals(datos)).toBe(true);
   });

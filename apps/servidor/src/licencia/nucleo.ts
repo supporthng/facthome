@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 
 /**
- * Licencias de FactPOS.
+ * Licencias de FactHome.
  *
  * El proveedor (portal) FIRMA cada licencia con su llave privada Ed25519
  * (variable LICENCIAS_CLAVE_PRIVADA, solo en el portal). Las instalaciones de
@@ -18,7 +18,13 @@ import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
  *   PRUEBA       sin licencia todavía: 15 días desde la primera instalación
  *   PRUEBA_VENCIDA
  */
-export const LLAVE_PUBLICA_PROVEEDOR = "MCowBQYDK2VwAyEALySfqQ5dbsXt3Jkdqa4qs33cIVtc8NEEpRwT3lqhXMY=";
+/**
+ * Llave pública de licencias de FactHome (Ed25519, SPKI DER en base64).
+ * VACÍA hasta que el dueño genere las llaves propias con `node scripts/generar-llaves-licencia.mjs`
+ * y pegue aquí la pública. Mientras esté vacía ninguna licencia es válida (solo prueba), salvo que
+ * se defina LICENCIAS_CLAVE_PUBLICA. Nunca se reutiliza la llave de otro producto.
+ */
+export const LLAVE_PUBLICA_PROVEEDOR = "";
 
 export const DIAS_AVISO = 15;
 export const DIAS_GRACIA = 7;
@@ -33,7 +39,7 @@ export interface DatosLicencia {
   cajas?: number;            // máximo de cajas de venta por sucursal (según el plan); ausente = sin límite
   modulos: string[];
   plan?: string;             // nombre del plan contratado (informativo)
-  edicion?: string;          // edición por tipo de negocio (MUEBLERIA, BAR_RESTAURANTE…); ausente = FactPOS estándar
+  edicion?: string;          // edición por tipo de negocio (MUEBLERIA, BAR_RESTAURANTE…); ausente = FactHome estándar
   emitida: string;           // ISO
   vence: string;             // AAAA-MM-DD (incluido)
 }
@@ -64,7 +70,9 @@ let publica: ReturnType<typeof createPublicKey> | null = null;
 export function leerLicencia(token: string): DatosLicencia {
   const [cuerpo, firma] = token.trim().split(".");
   if (!cuerpo || !firma) throw new Error("La licencia no tiene el formato correcto");
-  publica ??= createPublicKey({ key: Buffer.from(process.env.LICENCIAS_CLAVE_PUBLICA || LLAVE_PUBLICA_PROVEEDOR, "base64"), format: "der", type: "spki" });
+  const llavePublica = process.env.LICENCIAS_CLAVE_PUBLICA || LLAVE_PUBLICA_PROVEEDOR;
+  if (!llavePublica) throw new Error("FactHome aún no tiene llave de licencias configurada");
+  publica ??= createPublicKey({ key: Buffer.from(llavePublica, "base64"), format: "der", type: "spki" });
   if (!verify(null, Buffer.from(cuerpo), publica, Buffer.from(firma, "base64url"))) throw new Error("La firma de la licencia no es válida");
   const d = JSON.parse(Buffer.from(cuerpo, "base64url").toString("utf8")) as DatosLicencia;
   if (d.v !== 1) throw new Error("Versión de licencia desconocida");
@@ -106,8 +114,8 @@ export function evaluarLicencia(token: string | null | undefined, opciones: { in
   if (dias >= DIAS_AVISO) return { estado: "VIGENTE", permiteVender: true, dias, datos, mensaje: null };
   if (dias >= 0) {
     return { estado: "POR_VENCER", permiteVender: true, dias, datos,
-      mensaje: dias === 0 ? "Su licencia de FactPOS vence hoy. Renuévela para no interrumpir la operación."
-        : `Su licencia de FactPOS vence el ${fecha(datos.vence)} (en ${dias} día${dias === 1 ? "" : "s"}). Renuévela con su proveedor.` };
+      mensaje: dias === 0 ? "Su licencia de FactHome vence hoy. Renuévela para no interrumpir la operación."
+        : `Su licencia de FactHome vence el ${fecha(datos.vence)} (en ${dias} día${dias === 1 ? "" : "s"}). Renuévela con su proveedor.` };
   }
   if (dias >= -DIAS_GRACIA) {
     const quedan = DIAS_GRACIA + dias;

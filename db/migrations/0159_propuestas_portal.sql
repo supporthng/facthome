@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 0159 · Propuestas comerciales del portal
---   Una propuesta es el enlace que el proveedor manda a un posible cliente para ofrecerle FactPOS según su tipo de negocio
+--   Una propuesta es el enlace que el proveedor manda a un posible cliente para ofrecerle FactHome según su tipo de negocio
 --   (estándar o una edición). Cada enlace es propio: así se sabe si lo abrió y si pidió hablar con ventas.
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS portal_propuestas (

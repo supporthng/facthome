@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, num } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
 import { Ubicaciones } from "./Farmacia";
-import { TIPOS_NEUMATICO, leerMedida, ANIOS_DOT } from "@factpos/compartido";
+import { TIPOS_NEUMATICO, leerMedida, ANIOS_DOT } from "@facthome/compartido";
 
 /**
  * Gomera: neumáticos por medida (ancho, perfil y rin), tipo de vehículo y condición, con lo que hay en cada sucursal y dónde está

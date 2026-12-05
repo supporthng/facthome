@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { verificarCupoCaja, verificarCupoSucursal } from "../licencia/cliente.js";
 import { z } from "zod";
-import { uuidv7, rncValido } from "@factpos/compartido";
+import { uuidv7, rncValido } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { quitarCertificado } from "../fiscal/firma.js";
 
@@ -84,7 +84,7 @@ export async function rutasCentralOrganizacion(app: FastifyInstance) {
     return { id: nuevo };
   });
 
-  /** Libera la caja de la PC a la que quedó ligada: la próxima PC que abra FactPOS la podrá recibir. */
+  /** Libera la caja de la PC a la que quedó ligada: la próxima PC que abra FactHome la podrá recibir. */
   app.post("/central/terminales/:id/liberar-equipo", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const r = await pool.query(

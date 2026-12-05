@@ -6,7 +6,7 @@
 
     <!-- El servidor de la tienda se abre por http en la red local (sin certificado), por eso se permite el tráfico sin cifrar -->
     <application
-        android:label="FactPOS Vendedor"
+        android:label="FactHome Vendedor"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:hardwareAccelerated="true"

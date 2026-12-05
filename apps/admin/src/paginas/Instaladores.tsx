@@ -2,33 +2,33 @@ import { useState } from "react";
 import { api, CONFIG } from "../api";
 import { Aviso, Encabezado, iniciarDescarga, versionCliente } from "../ui";
 
-/** Todos los instaladores de FactPOS en un solo lugar. */
+/** Todos los instaladores de FactHome en un solo lugar. */
 interface Item { titulo: string; para: string; plataforma: string; descarga: { tipo: "portal" | "principal"; so?: string; variante?: "caja" } }
 interface Grupo { titulo: string; nota?: string; items: Item[] }
 
 const GRUPOS: Grupo[] = [
-  { titulo: "FactPOS (servidor y cajas)", nota: "La caja se instala en cada terminal de venta; el instalador completo, en la PC del servidor (pregunta qué se instala). Requieren licencia activa.",
+  { titulo: "FactHome (servidor y cajas)", nota: "La caja se instala en cada terminal de venta; el instalador completo, en la PC del servidor (pregunta qué se instala). Requieren licencia activa.",
     items: [
       { titulo: "Instalador de Caja", para: "Solo la caja de venta: encuentra sola el servidor de la tienda. No instala servidor ni base de datos (pesa mucho menos)", plataforma: "Windows", descarga: { tipo: "principal", variante: "caja" } },
-      { titulo: "Instalador completo de FactPOS", para: "Servidor, cajas y administración de escritorio", plataforma: "Windows", descarga: { tipo: "principal" } },
+      { titulo: "Instalador completo de FactHome", para: "Servidor, cajas y administración de escritorio", plataforma: "Windows", descarga: { tipo: "principal" } },
     ] },
   { titulo: "Verificador de precios", nota: "Pantalla de consulta de precios para los clientes. Se actualiza sola desde el servidor.",
     items: [
       { titulo: "Verificador para Android", para: "Tabletas y pantallas Android", plataforma: "Android (APK)", descarga: { tipo: "portal", so: "android" } },
       { titulo: "Verificador para Windows", para: "PC con pantalla táctil", plataforma: "Windows", descarga: { tipo: "portal", so: "windows" } },
     ] },
-  { titulo: "Terminal de ventas · FactPOS Vendedor", nota: "Para los vendedores: abre la pantalla Vender del servidor de la tienda y busca sola el servidor en la red (Wi-Fi o cable de la tienda). Funciona sin internet; el vendedor entra con su usuario y clave.",
+  { titulo: "Terminal de ventas · FactHome Vendedor", nota: "Para los vendedores: abre la pantalla Vender del servidor de la tienda y busca sola el servidor en la red (Wi-Fi o cable de la tienda). Funciona sin internet; el vendedor entra con su usuario y clave.",
     items: [
-      { titulo: "FactPOS Vendedor para Windows", para: "Computadora de la tienda", plataforma: "Windows", descarga: { tipo: "portal", so: "vendedor-windows" } },
-      { titulo: "FactPOS Vendedor para Android", para: "Celular o tableta conectados al Wi-Fi de la tienda", plataforma: "Android (APK)", descarga: { tipo: "portal", so: "vendedor-android" } },
+      { titulo: "FactHome Vendedor para Windows", para: "Computadora de la tienda", plataforma: "Windows", descarga: { tipo: "portal", so: "vendedor-windows" } },
+      { titulo: "FactHome Vendedor para Android", para: "Celular o tableta conectados al Wi-Fi de la tienda", plataforma: "Android (APK)", descarga: { tipo: "portal", so: "vendedor-android" } },
     ] },
-  { titulo: "Conexión remota · FactPOS Admin", nota: "Para administrar el negocio desde fuera de la oficina. El enlace con QR que la deja configurada está en Sistema › Acceso remoto.",
+  { titulo: "Conexión remota · FactHome Admin", nota: "Para administrar el negocio desde fuera de la oficina. El enlace con QR que la deja configurada está en Sistema › Acceso remoto.",
     items: [
-      { titulo: "FactPOS Admin para Android", para: "Celular o tableta", plataforma: "Android (APK)", descarga: { tipo: "portal", so: "admin-android" } },
-      { titulo: "FactPOS Admin para Windows", para: "Computadora", plataforma: "Windows", descarga: { tipo: "portal", so: "admin-windows" } },
+      { titulo: "FactHome Admin para Android", para: "Celular o tableta", plataforma: "Android (APK)", descarga: { tipo: "portal", so: "admin-android" } },
+      { titulo: "FactHome Admin para Windows", para: "Computadora", plataforma: "Windows", descarga: { tipo: "portal", so: "admin-windows" } },
     ] },
-  { titulo: "Importador de datos", nota: "Pasa productos, clientes, proveedores, existencias e historial de ventas desde un respaldo del sistema anterior. No se instala: se abre y se usa. Con «Reemplazar lo importado antes» marcado, un respaldo nuevo deja FactPOS igual a él.",
-    items: [{ titulo: "Importador de FactPOS", para: "Computadora con el respaldo del sistema anterior", plataforma: "Windows (portable)", descarga: { tipo: "portal", so: "importador" } }] },
+  { titulo: "Importador de datos", nota: "Pasa productos, clientes, proveedores, existencias e historial de ventas desde un respaldo del sistema anterior. No se instala: se abre y se usa. Con «Reemplazar lo importado antes» marcado, un respaldo nuevo deja FactHome igual a él.",
+    items: [{ titulo: "Importador de FactHome", para: "Computadora con el respaldo del sistema anterior", plataforma: "Windows (portable)", descarga: { tipo: "portal", so: "importador" } }] },
 ];
 
 export function Instaladores() {
@@ -51,7 +51,7 @@ export function Instaladores() {
 
   return (
     <>
-      <Encabezado titulo="Instaladores" descripcion="Todos los instaladores de FactPOS en un solo lugar: siempre la versión más reciente." />
+      <Encabezado titulo="Instaladores" descripcion="Todos los instaladores de FactHome en un solo lugar: siempre la versión más reciente." />
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       {enlace_ && <p className="pequeno">¿No empezó la descarga? <a href={enlace_} target="_blank" rel="noreferrer">Haz clic aquí</a> (el enlace dura unos minutos).</p>}
       {GRUPOS.map((g) => (

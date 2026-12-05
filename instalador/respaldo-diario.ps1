@@ -1,7 +1,7 @@
 ﻿<#
-  Respaldo diario automático de FactPOS (lo ejecuta la tarea programada "FactPOS Respaldo").
-  Guarda una copia de los datos en C:\FactPOS\respaldos\factpos-auto-AAAAMMDD-HHmm.fpbak y
-  borra las copias automáticas de más de 14 días. Registro en C:\FactPOS\logs\respaldos.log.
+  Respaldo diario automático de FactHome (lo ejecuta la tarea programada "FactHome Respaldo").
+  Guarda una copia de los datos en C:\FactHome\respaldos\facthome-auto-AAAAMMDD-HHmm.fpbak y
+  borra las copias automáticas de más de 14 días. Registro en C:\FactHome\logs\respaldos.log.
   Restaurar (con el servidor detenido): node instalador\bd.cjs restaurar <url-postgres> <archivo>
 #>
 param([string]$Carpeta = (Split-Path -Parent $PSScriptRoot), [int]$Dias = 14)
@@ -14,7 +14,7 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [En
 $linea = Get-Content -LiteralPath (Join-Path $Carpeta '.env') -ErrorAction SilentlyContinue | Where-Object { $_ -match '^DATABASE_URL=' } | Select-Object -First 1
 if (-not $linea) { Anotar 'ERROR: no se encontró DATABASE_URL en .env'; exit 1 }
 $url = ($linea -replace '^DATABASE_URL=', '').Trim().Trim('"')
-$archivo = Join-Path $Carpeta ("respaldos\factpos-auto-{0:yyyyMMdd-HHmm}.fpbak" -f (Get-Date))
+$archivo = Join-Path $Carpeta ("respaldos\facthome-auto-{0:yyyyMMdd-HHmm}.fpbak" -f (Get-Date))
 $bd = Join-Path $Carpeta 'instalador\bd.cjs'
 
 # La carpeta de respaldos solo para administradores y el sistema (los archivos además van cifrados)

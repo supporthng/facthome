@@ -1,5 +1,5 @@
 /**
- * Símbolo de FactPOS: la F de Factura dentro del anillo.
+ * Símbolo de FactHome: la F de Factura dentro del anillo.
  * El anillo de cuatro colores representa al sistema camaleón; cuando el
  * cliente tiene su marca, el anillo toma su color principal.
  */
@@ -9,9 +9,9 @@ const arco = (i: number) => {
   return `M${256 + r * Math.cos(a0)} ${256 + r * Math.sin(a0)}A${r} ${r} 0 0 1 ${256 + r * Math.cos(a1)} ${256 + r * Math.sin(a1)}`;
 };
 
-export function SimboloFactPOS({ tamano = 32, color, fondo = false }: { tamano?: number; color?: string; fondo?: boolean }) {
+export function SimboloFactHome({ tamano = 32, color, fondo = false }: { tamano?: number; color?: string; fondo?: boolean }) {
   return (
-    <svg width={tamano} height={tamano} viewBox="0 0 512 512" role="img" aria-label="FactPOS">
+    <svg width={tamano} height={tamano} viewBox="0 0 512 512" role="img" aria-label="FactHome">
       {fondo && <rect width="512" height="512" rx="116" fill="#0E1B26" />}
       {color
         ? <circle cx="256" cy="256" r="158" fill="none" stroke={color} strokeWidth="56" />

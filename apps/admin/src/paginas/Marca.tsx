@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icono } from "../Iconos";
-import { extraerPaleta, temaAdmin, temaTerminal, contraste, marcaEfectiva } from "@factpos/compartido";
+import { extraerPaleta, temaAdmin, temaTerminal, contraste, marcaEfectiva } from "@facthome/compartido";
 import { api } from "../api";
 import { aplicarTemaAdmin } from "../tema";
 import { MODOS_TEMA, leerAjusteTema, guardarAjusteTema, type AjusteTema, type ModoTema } from "../modoTema";
@@ -76,7 +76,7 @@ export function Marca() {
 
   return (
     <>
-      <Encabezado titulo="Apariencia" descripcion="Logo del negocio y colores: los de su logo o los de FactPOS.">
+      <Encabezado titulo="Apariencia" descripcion="Logo del negocio y colores: los de su logo o los de FactHome.">
         <button className="boton primario" onClick={guardar}>Guardar marca</button>
       </Encabezado>
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
@@ -123,7 +123,7 @@ export function Marca() {
           <label className="check">
             <input type="checkbox" checked={m.usarColores !== false} onChange={(e) => setM({ ...m, usarColores: e.target.checked })} /> Usar los colores de mi logo
           </label>
-          {m.usarColores === false && <p className="suave pequeno">Se usan los colores de FactPOS en la administración y en la caja. Su logo se sigue mostrando.</p>}
+          {m.usarColores === false && <p className="suave pequeno">Se usan los colores de FactHome en la administración y en la caja. Su logo se sigue mostrando.</p>}
           <div style={m.usarColores === false ? { opacity: .45, pointerEvents: "none" } : undefined}>
           {muestra.length > 0 && <p className="suave pequeno">Del logo (toque para usarlo):</p>}
           <div className="paleta">

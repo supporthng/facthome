@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { EDICIONES, nombreEdicion } from "@factpos/compartido";
+import { EDICIONES, nombreEdicion } from "@facthome/compartido";
 import { api } from "../api";
 import { Aviso, Encabezado, Kpi, useDatos } from "../ui";
 
@@ -59,7 +59,7 @@ export function Portal() {
   return (
     <>
       <Encabezado titulo="Clientes y licencias"
-        descripcion="Cada cliente instala su propio FactPOS con su propia nube. Aquí se manejan sus planes, licencias y cobros; sus datos nunca pasan por el portal." />
+        descripcion="Cada cliente instala su propio FactHome con su propia nube. Aquí se manejan sus planes, licencias y cobros; sus datos nunca pasan por el portal." />
       <div className="pestanas">
         {([["clientes", "Clientes"], ["prospectos", "Prospectos"], ["instalaciones", "Solicitudes"], ["invitaciones", "Invitaciones"], ["propuestas", "Propuestas"], ["planes", "Planes y precios"], ["gastos", "Gastos y costos"], ["reglas", "Reglas y contacto"]] as const).map(([v, t]) => (
           <button key={v} className={vista === v ? "activa" : ""} onClick={() => { setVista(v); pendientes.recargar(); }}>
@@ -281,19 +281,19 @@ function NuevoCliente({ planes, onCerrar, onCreado }: { planes: Plan[]; onCerrar
     <div className="panel">
       <div className="encabezado-sub"><h3>Nuevo cliente</h3><button className="enlace" onClick={onCerrar}>Cancelar</button></div>
       <div className="tres-col">
-        <label className="campo"><span>Nombre de la empresa</span><input autoFocus value={c.nombre} onChange={(e) => set("nombre", e.target.value)} placeholder="Royal Liquor Store" /></label>
+        <label className="campo"><span>Nombre de la empresa</span><input autoFocus value={c.nombre} onChange={(e) => set("nombre", e.target.value)} placeholder="Mi Tienda" /></label>
         <label className="campo"><span>Nombre corto (su dirección)</span>
-          <input className="mono" value={c.slug} onChange={(e) => { setSlugTocado(true); set("slug", aSlug(e.target.value)); }} placeholder="royalliquorstore" />
+          <input className="mono" value={c.slug} onChange={(e) => { setSlugTocado(true); set("slug", aSlug(e.target.value)); }} placeholder="mitienda" />
         </label>
         <label className="campo"><span>RNC</span><input value={c.rnc} inputMode="numeric" onChange={(e) => set("rnc", e.target.value.replace(/\D/g, ""))} /></label>
-        <label className="campo"><span>Edición</span><select value={c.edicion} onChange={(e) => set("edicion", e.target.value)}><option value="">FactPOS (estándar)</option>{EDICIONES.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+        <label className="campo"><span>Edición</span><select value={c.edicion} onChange={(e) => set("edicion", e.target.value)}><option value="">FactHome (estándar)</option>{EDICIONES.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
         <label className="campo"><span>Persona de contacto</span><input value={c.contacto} onChange={(e) => set("contacto", e.target.value)} /></label>
         <label className="campo"><span>Correo</span><input value={c.correo} onChange={(e) => set("correo", e.target.value)} /></label>
         <label className="campo"><span>Teléfono</span><input value={c.telefono} onChange={(e) => set("telefono", e.target.value)} /></label>
       </div>
       <p className="suave pequeno">Su administración web quedará en <b className="mono">{location.origin}/{c.slug || "nombrecorto"}/</b></p>
       <label className="campo"><span>Dirección de su servidor (déjela vacía: el servidor principal la informa solo)</span>
-        <input value={c.apiUrl} onChange={(e) => set("apiUrl", e.target.value.trim())} placeholder="https://royalliquorstore-api.vercel.app" />
+        <input value={c.apiUrl} onChange={(e) => set("apiUrl", e.target.value.trim())} placeholder="https://mitienda-api.vercel.app" />
       </label>
       <h4>Plan y licencia</h4>
       <div className="tres-col">
@@ -350,7 +350,7 @@ function DetalleCliente({ c, planes, onCambio, onClave }: { c: Cliente; planes: 
         <div className="panel">
           <div className="tres-col">
             <label className="campo"><span>Nombre de la empresa</span><input value={dat.nombre} onChange={(e) => setDat({ ...dat, nombre: e.target.value })} /></label>
-            <label className="campo"><span>Edición</span><select value={dat.edicion} onChange={(e) => setDat({ ...dat, edicion: e.target.value })}><option value="">FactPOS (estándar)</option>{EDICIONES.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+            <label className="campo"><span>Edición</span><select value={dat.edicion} onChange={(e) => setDat({ ...dat, edicion: e.target.value })}><option value="">FactHome (estándar)</option>{EDICIONES.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
             <label className="campo"><span>Nombre corto (su dirección)</span><input className="mono" value={dat.slug} disabled={!!c.tunelHost} title={c.tunelHost ? "Ya tiene su dirección fija creada; no se puede cambiar" : undefined} onChange={(e) => setDat({ ...dat, slug: aSlug(e.target.value) })} /></label>
           </div>
           <div className="fila-acciones">
@@ -627,7 +627,7 @@ function ReglasPortal() {
         <h3>Contacto que ven sus clientes</h3>
         <p className="suave pequeno">Aparece en la pantalla Licencia de cada cliente, para que sepan a quién llamar para renovar o ampliar.</p>
         <div className="dos-col">
-          <label className="campo"><span>Nombre o empresa</span><input value={v.contactoNombre ?? ""} onChange={(e) => set({ contactoNombre: e.target.value })} placeholder="Soporte FactPOS" /></label>
+          <label className="campo"><span>Nombre o empresa</span><input value={v.contactoNombre ?? ""} onChange={(e) => set({ contactoNombre: e.target.value })} placeholder="Soporte FactHome" /></label>
           <label className="campo"><span>Correo</span><input value={v.contactoCorreo ?? ""} onChange={(e) => set({ contactoCorreo: e.target.value })} /></label>
           <label className="campo"><span>Teléfono</span><input value={v.contactoTelefono ?? ""} onChange={(e) => set({ contactoTelefono: e.target.value })} /></label>
           <label className="campo"><span>WhatsApp (con código de país, ej. 18095551234)</span><input value={v.contactoWhatsapp ?? ""} inputMode="numeric" onChange={(e) => set({ contactoWhatsapp: e.target.value.replace(/\D/g, "") })} /></label>
@@ -658,7 +658,7 @@ function Instalaciones({ planes, onCambio }: { planes: Plan[]; onCambio: () => v
   return (
     <>
       <p className="suave pequeno" style={{ marginTop: 0, maxWidth: 720 }}>
-        El cliente instala FactPOS, usa sus 15 días de prueba y, si le interesa, pulsa «Solicitar activación» en su pantalla Licencia: elige plan y manda sus datos.
+        El cliente instala FactHome, usa sus 15 días de prueba y, si le interesa, pulsa «Solicitar activación» en su pantalla Licencia: elige plan y manda sus datos.
         Llega aquí. Usted lo contacta, confirma el pago y pulsa «Aprobar»: la instalación recibe su licencia sola, sin teclear ninguna clave.
         Las instalaciones que no piden nada no aparecen aquí.
       </p>
@@ -807,7 +807,7 @@ function Invitaciones() {
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       {enlace && <p><a className="boton primario" href={enlace} target="_blank" rel="noreferrer">Abrir WhatsApp con la invitación</a></p>}
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Invitar a conocer FactPOS</h3>
+        <h3 style={{ marginTop: 0 }}>Invitar a conocer FactHome</h3>
         <p className="suave pequeno">Escriba el WhatsApp de la persona: se abre WhatsApp con el mensaje listo y un enlace propio a la página con el recorrido interactivo y la descarga. Aquí verá si lo abrió y si descargó.</p>
         <div className="rejilla-3" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
           <label className="campo"><span>Nombre o negocio</span><input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Colmado Don Pepe" /></label>

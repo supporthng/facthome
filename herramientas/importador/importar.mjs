@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Importador de datos de otros sistemas hacia FactPOS, por línea de comandos (la app usa el mismo núcleo).
+// Importador de datos de otros sistemas hacia FactHome, por línea de comandos (la app usa el mismo núcleo).
 //   node importar.mjs --fuente wilpos --archivo backup.sql                       (vista previa: no cambia nada)
 //   node importar.mjs --fuente wilpos --archivo backup.sql --servidor https://... --usuario admin --clave ... --aplicar
 import { importar } from "./nucleo.mjs";
@@ -8,7 +8,7 @@ const a = process.argv.slice(2);
 const arg = (n, def) => { const i = a.indexOf("--" + n); return i < 0 ? def : (a[i + 1]?.startsWith("--") || a[i + 1] === undefined ? true : a[i + 1]); };
 if (arg("ayuda") || !arg("archivo")) {
   console.log(`Uso: node importar.mjs --fuente wilpos --archivo <respaldo.sql> [opciones]
-  --servidor URL     Servidor FactPOS (administración central)
+  --servidor URL     Servidor FactHome (administración central)
   --usuario / --clave / --rnc   Credenciales de un administrador (--codigo si tiene verificación en dos pasos)
   --sucursal NOMBRE  Sucursal que recibe la existencia inicial (por omisión, la primera)
   --sin-fotos        No importar las fotos de los productos

@@ -1,6 +1,6 @@
 # Caja bloqueada (Windows)
 
-Mientras FactPOS Caja está abierta en pantalla completa (modo kiosko), la propia aplicación deja el equipo bloqueado para
+Mientras FactHome Caja está abierta en pantalla completa (modo kiosko), la propia aplicación deja el equipo bloqueado para
 cualquier usuario de Windows, sin instalar nada más:
 
 - Se cierra el Explorador de Windows: no hay barra de tareas ni menú Inicio, y la tecla Windows no hace nada.

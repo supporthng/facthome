@@ -19,7 +19,7 @@
 CREATE OR REPLACE FUNCTION fn_version() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     NEW.version := nextval('sync_version');
-    IF current_setting('factpos.sincronizando', true) IS DISTINCT FROM 'si' OR NEW.actualizado_en IS NULL THEN
+    IF current_setting('facthome.sincronizando', true) IS DISTINCT FROM 'si' OR NEW.actualizado_en IS NULL THEN
         NEW.actualizado_en := now();
     END IF;
     RETURN NEW;

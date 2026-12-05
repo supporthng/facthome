@@ -26,7 +26,7 @@ import { Cxc } from "./paginas/Cxc";
 import { MovimientosCaja } from "./paginas/MovimientosCaja";
 import { Incidentes } from "./paginas/Incidentes";
 import { aplicarTemaAdmin } from "./tema";
-import { SimboloFactPOS } from "./Logo";
+import { SimboloFactHome } from "./Logo";
 
 const SECCIONES = [
   { id: "resumen", titulo: "Resumen", grupo: "General", C: Resumen, p: ["admin.reportes"] },
@@ -55,8 +55,8 @@ const SECCIONES = [
 ] as const;
 /** En el portal del proveedor solo hay clientes/licencias y su propio equipo. */
 const SECCIONES_PORTAL = [
-  { id: "clientes", titulo: "Clientes y licencias", grupo: "Portal FactPOS", C: Portal, p: ["*"] },
-  { id: "usuarios", titulo: "Usuarios del portal", grupo: "Portal FactPOS", C: Usuarios, p: ["admin.usuarios"] },
+  { id: "clientes", titulo: "Clientes y licencias", grupo: "Portal FactHome", C: Portal, p: ["*"] },
+  { id: "usuarios", titulo: "Usuarios del portal", grupo: "Portal FactHome", C: Usuarios, p: ["admin.usuarios"] },
 ] as const;
 type Seccion = (typeof SECCIONES)[number]["id"] | (typeof SECCIONES_PORTAL)[number]["id"];
 const CATALOGO_VACIO: CatalogoAdmin = { sucursales: [], productos: [], categorias: [], usuarios: [] };
@@ -66,24 +66,24 @@ export function App() {
   const [catalogo, setCatalogo] = useState<CatalogoAdmin | null>(null);
   const [seccion, setSeccion] = useState<Seccion>(() => (location.hash.slice(1) as Seccion) || (enPortal ? "clientes" : "resumen"));
   const [menu, setMenu] = useState(false);
-  const [compacto, setCompacto] = useState(() => localStorage.getItem("factpos:nav-compacta") === "1");
+  const [compacto, setCompacto] = useState(() => localStorage.getItem("facthome:nav-compacta") === "1");
   const [busqueda, setBusqueda] = useState("");
   const [buscarAbierto, setBuscarAbierto] = useState(false);
   const buscarRef = useRef<HTMLInputElement>(null);
-  const [favoritos, setFavoritos] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("factpos:favoritos") || "[]"); } catch { return []; } });
+  const [favoritos, setFavoritos] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("facthome:favoritos") || "[]"); } catch { return []; } });
   const [pestanas, setPestanas] = useState<Seccion[]>(() => [(location.hash.slice(1) as Seccion) || (enPortal ? "clientes" : "resumen")]);
   const [avisosAbiertos, setAvisosAbiertos] = useState(false);
   const [avisosDatos, setAvisosDatos] = useState<{texto:string; destino:Seccion}[]>([]);
-  const [temaVisual, setTemaVisual] = useState(() => localStorage.getItem("factpos:tema") || "auto");
+  const [temaVisual, setTemaVisual] = useState(() => localStorage.getItem("facthome:tema") || "auto");
   const [error, setError] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [cambiarClave, setCambiarClave] = useState(false);
   const [, setRefresco] = useState(0);
 
-  useEffect(() => { localStorage.setItem("factpos:nav-compacta", compacto ? "1" : "0"); }, [compacto]);
-  useEffect(() => { localStorage.setItem("factpos:favoritos", JSON.stringify(favoritos)); }, [favoritos]);
+  useEffect(() => { localStorage.setItem("facthome:nav-compacta", compacto ? "1" : "0"); }, [compacto]);
+  useEffect(() => { localStorage.setItem("facthome:favoritos", JSON.stringify(favoritos)); }, [favoritos]);
   useEffect(() => {
-    localStorage.setItem("factpos:tema", temaVisual);
+    localStorage.setItem("facthome:tema", temaVisual);
     document.documentElement.dataset.theme = temaVisual;
   }, [temaVisual]);
   useEffect(() => {
@@ -98,8 +98,8 @@ export function App() {
   const salir = () => { fijarSesion(null); setSesion(null); setCatalogo(null); };
   useEffect(() => {
     const f = () => { salir(); setError("Su sesión terminó: entre de nuevo"); };
-    window.addEventListener("factpos:sesion-vencida", f);
-    return () => window.removeEventListener("factpos:sesion-vencida", f);
+    window.addEventListener("facthome:sesion-vencida", f);
+    return () => window.removeEventListener("facthome:sesion-vencida", f);
   }, []);
 
   useEffect(() => {
@@ -172,7 +172,7 @@ export function App() {
     <CatalogoCtx.Provider value={catalogo}>
       <div className={"app app-nueva" + (compacto ? " compacta" : "")}>
         <aside className={"lateral" + (menu ? " abierto" : "")}>
-          <div className="marca con-icono nav-marca"><SimboloFactPOS tamano={32} /><span className="texto"><span className="nombre">Fact<b>POS</b></span><small>Administración</small></span></div>
+          <div className="marca con-icono nav-marca"><SimboloFactHome tamano={32} /><span className="texto"><span className="nombre">Fact<b>Home</b></span><small>Administración</small></span></div>
           <nav aria-label="Módulos de Administración">
             {favoritos.some(id => visibles.some(s => s.id === id)) && <div className="grupo"><span className="grupo-titulo">Favoritos</span>{visibles.filter(s => favoritos.includes(s.id)).map(s => <button key={"fav-"+s.id} title={s.titulo} className={actualId === s.id ? "activo" : ""} onClick={() => navegar(s.id)}><span className="nav-icono">★</span><span className="nav-etiqueta">{s.titulo}</span></button>)}</div>}
             {grupos.map(g => <div key={g} className="grupo"><span className="grupo-titulo">{g}</span>{visibles.filter(s => s.grupo === g).map(s => <div className="nav-fila" key={s.id}><button title={s.titulo} className={actualId === s.id ? "activo" : ""} onClick={() => navegar(s.id)}><span className="nav-icono">{iconos[s.id] || "•"}</span><span className="nav-etiqueta">{s.titulo}</span></button><button className="nav-fav" title={favoritos.includes(s.id) ? "Quitar favorito" : "Agregar favorito"} aria-label={favoritos.includes(s.id) ? "Quitar favorito" : "Agregar favorito"} onClick={() => alternarFavorito(s.id)}>{favoritos.includes(s.id) ? "★" : "☆"}</button></div>)}</div>)}
@@ -203,7 +203,7 @@ export function App() {
 /**
  * Dirección de la central por defecto:
  * - en Vercel: la variable VITE_CENTRAL_URL (la API publicada en otro proyecto);
- * - servida por el servidor FactPOS (/admin/): ese mismo servidor;
+ * - servida por el servidor FactHome (/admin/): ese mismo servidor;
  * - en desarrollo: el servidor local en el puerto 3000.
  */
 function centralPredeterminada() {
@@ -251,8 +251,8 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
   return (
     <div className="entrar">
       <form className="tarjeta-entrar" onSubmit={entrar}>
-        <span className="icono-entrar"><SimboloFactPOS tamano={84} fondo /></span>
-        <div className="marca grande">Fact<span>POS</span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></div>
+        <span className="icono-entrar"><SimboloFactHome tamano={84} fondo /></span>
+        <div className="marca grande">Fact<span>Home</span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></div>
         <label className="campo"><span>Usuario</span><input autoFocus value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" /></label>
         <label className="campo"><span>Contraseña</span><input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="current-password" /></label>
         {pedirRnc && <label className="campo"><span>RNC de la empresa</span><input value={rnc} onChange={(e) => setRnc(e.target.value)} inputMode="numeric" /></label>}
@@ -284,7 +284,7 @@ function PrimerUso({ servidor, pideClave, onListo }: { servidor: string; pideCla
   return (
     <div className="entrar">
       <form className="tarjeta-entrar ancha" onSubmit={crear}>
-        <div className="marca grande">Fact<span>POS</span><small>Configuración inicial</small></div>
+        <div className="marca grande">Fact<span>Home</span><small>Configuración inicial</small></div>
         <p className="suave">Esta instalación está nueva. Registre la empresa y el usuario administrador; después podrá crear sucursales, usuarios y productos.</p>
         {pideClave && <label className="campo"><span>Clave de acceso de la instalación (CLAVE_ACCESO de Vercel)</span><input type="password" value={d.claveAcceso} onChange={(e) => set("claveAcceso", e.target.value)} /></label>}
         <div className="dos-col">

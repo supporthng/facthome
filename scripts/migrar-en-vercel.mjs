@@ -1,6 +1,6 @@
 // En cada despliegue de Vercel (portal o nube de un cliente) se aplican las
 // migraciones nuevas a SU base de datos antes de publicar el código nuevo.
-// Así, al actualizar FactPOS, cada cliente queda con su base al día solo.
+// Así, al actualizar FactHome, cada cliente queda con su base al día solo.
 // Si falla, el despliegue no se publica (el sistema sigue con la versión anterior).
 import { execSync } from "node:child_process";
 

@@ -1,13 +1,11 @@
 name: Cobrador Android
-# Compila FactPOS-Cobrador.apk (ruta de cobro de la mueblería) y lo publica en Releases › «cobrador-android».
+# Compila FactHome-Cobrador.apk (ruta de cobro de la mueblería) y lo publica en Releases › «cobrador-android».
 # Firma: secretos ANDROID_KEYSTORE_B64 y ANDROID_KEYSTORE_PASSWORD (Settings › Secrets and variables › Actions).
 # Con ellos, cada APK nuevo se instala ENCIMA del anterior. Sin ellos se firma con una llave de prueba:
 # el APK se instala igual, pero para actualizar hay que desinstalar el anterior.
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/cobrador-android/**", ".github/workflows/cobrador-android.yml"]
   pull_request:
     paths: ["apps/cobrador-android/**", ".github/workflows/cobrador-android.yml"]
 permissions:
@@ -41,19 +39,19 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_PATH" ]; then
             gradle --no-daemon assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk ../../FactPOS-Cobrador.apk
+            cp app/build/outputs/apk/release/app-release.apk ../../FactHome-Cobrador.apk
           else
             gradle --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk ../../FactPOS-Cobrador.apk
+            cp app/build/outputs/apk/debug/app-debug.apk ../../FactHome-Cobrador.apk
           fi
       - uses: actions/upload-artifact@v4
-        with: { name: FactPOS-Cobrador-Android, path: FactPOS-Cobrador.apk }
+        with: { name: FactHome-Cobrador-Android, path: FactHome-Cobrador.apk }
       - name: Publicar en Releases
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view cobrador-android >/dev/null 2>&1 || gh release create cobrador-android --title "FactPOS Cobrador para Android" --notes "Descargue FactPOS-Cobrador.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez)." --latest=false
-          gh release upload cobrador-android FactPOS-Cobrador.apk --clobber
+          gh release view cobrador-android >/dev/null 2>&1 || gh release create cobrador-android --title "FactHome Cobrador para Android" --notes "Descargue FactHome-Cobrador.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez)." --latest=false
+          gh release upload cobrador-android FactHome-Cobrador.apk --clobber
           # Número de compilación vigente: lo leen las apps para actualizarse solas
-          gh release edit cobrador-android --notes "Descargue FactPOS-Cobrador.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez). build=${{ github.run_number }}"
+          gh release edit cobrador-android --notes "Descargue FactHome-Cobrador.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez). build=${{ github.run_number }}"

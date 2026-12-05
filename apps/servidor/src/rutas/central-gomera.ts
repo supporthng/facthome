@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { tieneModulo, leerMedida, vencimientoDot, ANIOS_DOT, TIPOS_NEUMATICO } from "@factpos/compartido";
+import { tieneModulo, leerMedida, vencimientoDot, ANIOS_DOT, TIPOS_NEUMATICO } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 

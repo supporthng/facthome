@@ -46,7 +46,7 @@ const id = (n: string) => `"${n.replaceAll('"', '""')}"`;
 
 /** Marca la transacción como sincronización: se conservan las fechas de cambio originales. */
 export async function modoSincronizacion(c: Cliente) {
-  await c.query("SELECT set_config('factpos.sincronizando', 'si', true)");
+  await c.query("SELECT set_config('facthome.sincronizando', 'si', true)");
 }
 
 export async function aplicarFilas(

@@ -33,7 +33,7 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const versionApp = () => {
   try { return JSON.parse(readFileSync(path.join(raiz, "package.json"), "utf8")).version as string; } catch { return undefined; }
 };
-const archivoEnv = () => process.env.FACTPOS_ENV ?? path.join(raiz, ".env");
+const archivoEnv = () => process.env.FACTHOME_ENV ?? path.join(raiz, ".env");
 
 /** Cambia (o agrega) variables del .env sin tocar las demás líneas. */
 export function guardarEnEnv(valores: Record<string, string>) {
@@ -149,12 +149,12 @@ const pagina = (e: Estado) => {
         ? `<p class="ojo">No se pudo pedir el código a la nube (${e.error}). Revise el internet; se reintenta solo.</p>`
         : `<p>Este servidor trabaja solo (sin Administración en la nube).</p>`;
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Alta del servidor · FactPOS</title>${e.estado === "ENLAZADO" ? "" : '<meta http-equiv="refresh" content="5">'}
+<title>Alta del servidor · FactHome</title>${e.estado === "ENLAZADO" ? "" : '<meta http-equiv="refresh" content="5">'}
 <style>body{font:16px/1.5 system-ui,sans-serif;background:#f4f6f8;color:#1d2733;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}
 main{background:#fff;border-radius:14px;padding:32px 36px;max-width:520px;box-shadow:0 2px 12px rgba(20,40,60,.08)}
 h1{font-size:20px;margin:0 0 16px}.codigo{font:700 44px/1.1 ui-monospace,Consolas,monospace;letter-spacing:.08em;background:#eef4ff;color:#0b3d91;border-radius:10px;padding:16px;text-align:center;margin:8px 0 20px}
 .ok{font-size:28px;font-weight:700;color:#147a3d;margin-bottom:8px}.ojo{color:#9a5b00}ol{padding-left:20px}</style></head>
-<body><main><h1>FactPOS · Alta del servidor (${hostname()})</h1>${cuerpo}</main></body></html>`;
+<body><main><h1>FactHome · Alta del servidor (${hostname()})</h1>${cuerpo}</main></body></html>`;
 };
 
 /** En el servidor de la tienda: http://<servidor>:3000/alta (página) y /alta.json (para el instalador). */

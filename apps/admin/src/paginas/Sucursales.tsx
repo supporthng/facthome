@@ -57,7 +57,7 @@ export function Sucursales() {
     try {
       const r = await api<{ liberada: boolean }>(`/central/terminales/${t.id}/liberar-equipo`, { metodo: "POST", cuerpo: {} });
       setMsg(r?.liberada
-        ? { t: `${t.nombre} liberada: la próxima PC que abra FactPOS en este servidor podrá tomarla.`, tipo: "ok" }
+        ? { t: `${t.nombre} liberada: la próxima PC que abra FactHome en este servidor podrá tomarla.`, tipo: "ok" }
         : { t: `${t.nombre} no tenía ninguna PC ligada en ESTE servidor. La liga se guarda en el servidor al que se conecta la PC: si la PC está en otro servidor, libérela desde la administración de ese servidor.`, tipo: "error" });
       recargar();
     } catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
@@ -345,7 +345,7 @@ function Conexion({ sucursalId }: { sucursalId: string }) {
   const central = sesionActual().servidor || location.origin;
   return (
     <div className="aviso-linea info" style={{ marginTop: 10 }}>
-      <div>Lo normal es <b>Dar de alta un servidor</b> con su código. Si prefiere hacerlo a mano, ponga estos datos en <span className="mono">C:\FactPOS\.env</span> del servidor (además del PIN_SECRETO):</div>
+      <div>Lo normal es <b>Dar de alta un servidor</b> con su código. Si prefiere hacerlo a mano, ponga estos datos en <span className="mono">C:\FactHome\.env</span> del servidor (además del PIN_SECRETO):</div>
       <pre className="mono" style={{ margin: "8px 0", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{`CENTRAL_URL=${central}
 SUCURSAL_ID=${sucursalId}
 CENTRAL_CLAVE=${clave ?? "(pulse «Generar clave de conexión»)"}`}</pre>

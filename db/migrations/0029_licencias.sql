@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0029 · Licencias de FactPOS
+-- 0029 · Licencias de FactHome
 --   * licencia: en la nube de CADA CLIENTE (y copiada a sus sucursales).
 --     Guarda la licencia firmada por el proveedor y el inicio de la prueba.
 --   * portal_*: solo en el PORTAL del proveedor (MODO=portal). Clientes,

@@ -1,10 +1,8 @@
 name: Admin Windows
-# Compila Instalador_Admin_FactPOS.exe (administración remota) y lo publica en Releases › «admin-windows».
+# Compila Instalador_Admin_FactHome.exe (administración remota) y lo publica en Releases › «admin-windows».
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/admin-windows/**", ".github/workflows/admin-windows.yml"]
   pull_request:
     paths: ["apps/admin-windows/**", ".github/workflows/admin-windows.yml"]
 permissions:
@@ -37,16 +35,16 @@ jobs:
       - name: Construir instalador
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION_APP" "apps\admin-windows\FactPOSAdmin.iss"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION_APP" "apps\admin-windows\FactHomeAdmin.iss"
       - uses: actions/upload-artifact@v4
-        with: { name: FactPOS-Admin-Windows, path: dist_instalador/Instalador_Admin_FactPOS.exe }
+        with: { name: FactHome-Admin-Windows, path: dist_instalador/Instalador_Admin_FactHome.exe }
       - name: Publicar en Releases
         if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view admin-windows >/dev/null 2>&1 || gh release create admin-windows --title "FactPOS Admin para Windows" --notes "Descargue Instalador_Admin_FactPOS.exe y ejecútelo en la PC." --latest=false
-          gh release upload admin-windows dist_instalador/Instalador_Admin_FactPOS.exe --clobber
+          gh release view admin-windows >/dev/null 2>&1 || gh release create admin-windows --title "FactHome Admin para Windows" --notes "Descargue Instalador_Admin_FactHome.exe y ejecútelo en la PC." --latest=false
+          gh release upload admin-windows dist_instalador/Instalador_Admin_FactHome.exe --clobber
           # Número de compilación vigente: lo leen las apps para actualizarse solas
-          gh release edit admin-windows --notes "Descargue Instalador_Admin_FactPOS.exe y ejecútelo en la PC. build=${{ github.run_number }}"
+          gh release edit admin-windows --notes "Descargue Instalador_Admin_FactHome.exe y ejecútelo en la PC. build=${{ github.run_number }}"

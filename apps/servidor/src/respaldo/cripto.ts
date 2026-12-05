@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 
 /**
  * Cifrado de los respaldos que salen a la nube: AES-256-GCM. La clave la tiene solo el cliente
- * (clave de recuperación); FactPOS y el proveedor de almacenamiento guardan archivos ilegibles.
+ * (clave de recuperación); FactHome y el proveedor de almacenamiento guardan archivos ilegibles.
  * Formato: "FPBK1\0" (6) + iv (12) + datos cifrados + etiqueta de autenticación (16).
  */
 const MARCA = Buffer.from("FPBK1\0");
@@ -44,7 +44,7 @@ export async function descifrarArchivo(origen: string, destino: string, claveHex
     cab = Buffer.alloc(MARCA.length + IV); readSync(fd, cab, 0, cab.length, 0);
     etiqueta = Buffer.alloc(ETIQUETA); readSync(fd, etiqueta, 0, ETIQUETA, tam - ETIQUETA);
   } finally { closeSync(fd); }
-  if (!cab.subarray(0, MARCA.length).equals(MARCA)) throw new Error("El archivo no es un respaldo cifrado de FactPOS");
+  if (!cab.subarray(0, MARCA.length).equals(MARCA)) throw new Error("El archivo no es un respaldo cifrado de FactHome");
   const dec = createDecipheriv("aes-256-gcm", llave(claveHex), cab.subarray(MARCA.length));
   dec.setAuthTag(etiqueta);
   try {

@@ -9,16 +9,16 @@ import { pool } from "./db.js";
  * El servidor de la sucursal se anuncia en la red local para que las cajas
  * lo encuentren solas, sin escribir direcciones:
  *
- *  1. mDNS: responde al nombre  factpos.local  (Windows 10/11, macOS, Android
- *     e iOS lo resuelven solos) y anuncia el servicio _factpos._tcp.
- *  2. UDP 41234: el instalador de la caja manda "FACTPOS?" a toda la red
+ *  1. mDNS: responde al nombre  facthome.local  (Windows 10/11, macOS, Android
+ *     e iOS lo resuelven solos) y anuncia el servicio _facthome._tcp.
+ *  2. UDP 41234: el instalador de la caja manda "FACTHOME?" a toda la red
  *     (broadcast) y el servidor contesta con su dirección.
  *
  * Si hay más de un servidor en la misma red (dos sucursales en un mismo
- * local), cada uno usa su propio NOMBRE_RED: factpos-norte.local, etc.
+ * local), cada uno usa su propio NOMBRE_RED: facthome-norte.local, etc.
  */
 export const PUERTO_DESCUBRIMIENTO = Number(process.env.DESCUBRIMIENTO_PUERTO ?? 41234);
-export const nombreRed = () => (process.env.NOMBRE_RED ?? "factpos").toLowerCase().replace(/[^a-z0-9-]/g, "") || "factpos";
+export const nombreRed = () => (process.env.NOMBRE_RED ?? "facthome").toLowerCase().replace(/[^a-z0-9-]/g, "") || "facthome";
 
 /** Direcciones IPv4 de la red local (sin la de este mismo equipo, 127.0.0.1). */
 export function direccionesLocales(): string[] {
@@ -48,7 +48,7 @@ export async function datosDescubrimiento(puerto: number) {
   } catch { /* la base aún no responde: se anuncia igual */ }
   const nombre = nombreRed();
   return {
-    producto: "FactPOS",
+    producto: "FactHome",
     nombreRed: `${nombre}.local`,
     equipo: hostname(),
     puerto,
@@ -62,8 +62,8 @@ export function iniciarAnuncioEnRed(puerto: number, log: (m: string) => void) {
   if (process.env.ANUNCIO_RED === "no") return;
   const nombre = nombreRed();
   const host = `${nombre}.local`;
-  const servicio = "_factpos._tcp.local";
-  const instancia = `FactPOS ${hostname()}.${servicio}`;
+  const servicio = "_facthome._tcp.local";
+  const instancia = `FactHome ${hostname()}.${servicio}`;
 
   // ---- mDNS ----
   try {
@@ -97,7 +97,7 @@ export function iniciarAnuncioEnRed(puerto: number, log: (m: string) => void) {
   // ---- Respuesta a la búsqueda por broadcast ----
   const udp = createSocket({ type: "udp4", reuseAddr: true });
   udp.on("message", async (msg, quien) => {
-    if (msg.toString().trim() !== "FACTPOS?") return;
+    if (msg.toString().trim() !== "FACTHOME?") return;
     const datos = JSON.stringify(await datosDescubrimiento(puerto));
     udp.send(datos, quien.port, quien.address);
   });
@@ -116,13 +116,13 @@ export function iniciarAnuncioEnRed(puerto: number, log: (m: string) => void) {
  */
 export function asegurarFirewall(puerto: number, log: (m: string) => void) {
   if (process.platform !== "win32" || process.env.ASEGURAR_FIREWALL === "no") return;
-  const nombre = `FactPOS servidor (TCP ${puerto})`;
+  const nombre = `FactHome servidor (TCP ${puerto})`;
   const remoto = "LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16";
   const cmd = `$n='${nombre}'; $r = Get-NetFirewallRule -DisplayName $n -ErrorAction SilentlyContinue; ` +
     `if ($r) { Set-NetFirewallRule -DisplayName $n -Enabled True -Action Allow -Profile Any; Set-NetFirewallRule -DisplayName $n -RemoteAddress ${remoto} } ` +
     `else { New-NetFirewallRule -DisplayName $n -Direction Inbound -Action Allow -Protocol TCP -LocalPort ${puerto} -RemoteAddress ${remoto} -Profile Any | Out-Null }; ` +
     // Respuestas de los equipos a «Equipos en la red» (UDP 41238, solo red local)
-    `$u='FactPOS equipos en la red (UDP 41238)'; if (-not (Get-NetFirewallRule -DisplayName $u -ErrorAction SilentlyContinue)) { ` +
+    `$u='FactHome equipos en la red (UDP 41238)'; if (-not (Get-NetFirewallRule -DisplayName $u -ErrorAction SilentlyContinue)) { ` +
     `New-NetFirewallRule -DisplayName $u -Direction Inbound -Action Allow -Protocol UDP -LocalPort 41238 -RemoteAddress ${remoto} -Profile Any | Out-Null }`;
   execFile("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", cmd], { timeout: 30_000, windowsHide: true }, (err) => {
     log(err ? `[firewall] no se pudo comprobar la regla: ${err.message}` : `[firewall] puerto ${puerto} abierto a la red local`);

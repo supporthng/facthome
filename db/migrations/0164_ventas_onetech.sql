@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 0164 · Ventas desde Onetech (www.onetechrd.com)
---   Cuando alguien paga FactPOS en la web de Onetech, Onetech llama a POST /licencias/onetech/venta y aquí se
+--   Cuando alguien paga FactHome en la web de Onetech, Onetech llama a POST /licencias/onetech/venta y aquí se
 --   crea el cliente con su licencia (o se renueva). onetech_ref guarda la orden o la suscripción de PayPal
 --   para no crear dos veces la misma licencia y para encontrarla en cada cobro de renovación.
 -- =====================================================================

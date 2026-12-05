@@ -1,5 +1,5 @@
 -- Historial de ventas traído de otro sistema (p. ej. WilPOS): SOLO consulta y reportes.
--- No son facturas de FactPOS: no tienen e-NCF, no mueven existencias, caja ni cuentas por cobrar y no entran en los reportes fiscales.
+-- No son facturas de FactHome: no tienen e-NCF, no mueven existencias, caja ni cuentas por cobrar y no entran en los reportes fiscales.
 CREATE TABLE ventas_historicas (
     id           UUID PRIMARY KEY,
     empresa_id   UUID NOT NULL REFERENCES empresas(id),

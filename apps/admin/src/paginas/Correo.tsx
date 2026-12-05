@@ -30,7 +30,7 @@ const PASOS_CLAVE: Record<string, string[]> = {
   gmail: [
     "Abra myaccount.google.com/apppasswords con la cuenta que enviará los correos (es la vía más directa: en el buscador de la cuenta la opción a veces no aparece).",
     "Requiere la «Verificación en 2 pasos» activa. Si no la tiene: Seguridad › «Verificación en 2 pasos» (pide su teléfono) y vuelva a abrir el enlace.",
-    "Si Google pide su contraseña, escríbala. Ponga el nombre «FactPOS» y pulse «Crear».",
+    "Si Google pide su contraseña, escríbala. Ponga el nombre «FactHome» y pulse «Crear».",
     "Google muestra una clave de 16 letras. Cópiela ahora: no se vuelve a mostrar.",
     "Aquí: servidor smtp.gmail.com, usuario su correo completo, y en «Contraseña» pegue la clave de 16 letras (no su contraseña normal).",
     "Pulse «Guardar cuenta», luego «Probar conexión» y «Enviar prueba».",
@@ -38,7 +38,7 @@ const PASOS_CLAVE: Record<string, string[]> = {
   ],
   zoho: [
     "Entre a accounts.zoho.com › Seguridad › Contraseñas específicas de aplicación.",
-    "Pulse «Generar nueva contraseña», nómbrela «FactPOS» y créela.",
+    "Pulse «Generar nueva contraseña», nómbrela «FactHome» y créela.",
     "Copie la clave y péguela en el campo «Contraseña» de aquí.",
     "Pulse «Guardar cuenta» y luego «Enviar prueba».",
   ],
@@ -60,7 +60,7 @@ const PASOS_CLAVE: Record<string, string[]> = {
   resend: [
     "Cree una cuenta en resend.com y entre.",
     "En «Domains» pulse «Add Domain», escriba su dominio y agregue en su DNS los registros que Resend muestra (SPF y DKIM). Espere a que diga «Verified».",
-    "En «API Keys» pulse «Create API Key», nombre «FactPOS», permiso «Sending access».",
+    "En «API Keys» pulse «Create API Key», nombre «FactHome», permiso «Sending access».",
     "Copie la clave (empieza con re_) y péguela en el campo «Clave de Resend (API key)». Se muestra una sola vez.",
     "El «Correo que envía» debe ser de su dominio verificado, por ejemplo reportes@sudominio.com.",
     "Pulse «Guardar cuenta» y luego «Enviar prueba».",

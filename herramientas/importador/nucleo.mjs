@@ -77,12 +77,12 @@ const resultado = { creados: { categorias: 0, proveedores: 0, clientes: 0, produ
 if (aplicar) {
   const servidor = String(o.servidor ?? "").replace(/\/$/, "");
   if (!servidor || !o.usuario || !o.clave) { throw new Error("Para --aplicar hacen falta --servidor, --usuario y --clave."); }
-  // Antes de entrar: ¿ahí hay de verdad un servidor FactPOS? (evita esperar minutos a una dirección equivocada)
+  // Antes de entrar: ¿ahí hay de verdad un servidor FactHome? (evita esperar minutos a una dirección equivocada)
   try {
     const d = await (await fetch(servidor + "/descubrir", { signal: AbortSignal.timeout(8000) })).json();
-    if (d?.producto !== "FactPOS") throw new Error("no es FactPOS");
+    if (d?.producto !== "FactHome") throw new Error("no es FactHome");
   } catch {
-    throw new Error(`No encontré un servidor FactPOS en ${servidor}. Revise la dirección: es la de la PC donde está instalado FactPOS Servidor (en ella: ipconfig › Dirección IPv4, con :3000 al final). Si el importador corre en esa misma PC, use http://127.0.0.1:3000.`);
+    throw new Error(`No encontré un servidor FactHome en ${servidor}. Revise la dirección: es la de la PC donde está instalado FactHome Servidor (en ella: ipconfig › Dirección IPv4, con :3000 al final). Si el importador corre en esa misma PC, use http://127.0.0.1:3000.`);
   }
   const disp = o.dispositivo ? { "x-dispositivo": String(o.dispositivo) } : {};
   let token = "";
@@ -136,14 +136,14 @@ if (aplicar) {
   let previos = { productos: [], clientes: [] };
   if (o.reemplazar) {
     previos = await api(`/central/importacion/existentes?prefijo=${encodeURIComponent(prefijo)}&sucursalId=${idSuc(suc)}`);
-    log(`Reemplazo: en FactPOS hay ${previos.productos.length} productos y ${previos.clientes.length} clientes de importaciones anteriores.`);
+    log(`Reemplazo: en FactHome hay ${previos.productos.length} productos y ${previos.clientes.length} clientes de importaciones anteriores.`);
   }
   const clientePrevio = new Map(previos.clientes.map((c) => [String(c.documento), c]));
   const claveNombre = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  // Lo que ya hay en FactPOS: para no duplicar al volver a correr y para ligar cada cliente anterior con el suyo (saldos de cuentas por cobrar)
-  const enFactPOS = await api("/central/importacion/clientes");
-  const idPorDocumento = new Map(enFactPOS.filter((x) => x.documento).map((x) => [String(x.documento), x.id]));
-  const idPorNombreSinDoc = new Map(enFactPOS.filter((x) => !x.documento).map((x) => [claveNombre(x.nombre), x.id]));
+  // Lo que ya hay en FactHome: para no duplicar al volver a correr y para ligar cada cliente anterior con el suyo (saldos de cuentas por cobrar)
+  const enFactHome = await api("/central/importacion/clientes");
+  const idPorDocumento = new Map(enFactHome.filter((x) => x.documento).map((x) => [String(x.documento), x.id]));
+  const idPorNombreSinDoc = new Map(enFactHome.filter((x) => !x.documento).map((x) => [claveNombre(x.nombre), x.id]));
   const clienteIdPorOrigen = new Map();
   const clientesVistos = new Set();
   resultado.actualizados = { productos: 0, clientes: 0 };
@@ -274,12 +274,12 @@ if (aplicar) {
     const items = [];
     for (const x of datos.cuentasCobrar) {
       const clienteId = clienteIdPorOrigen.get(x.clienteOrigenId);
-      if (!clienteId) { resultado.saldos.sinCliente++; problemas.push(["saldo", x.referencia, x.cliente, `No se cargó el saldo ${x.saldo} (${x.documento}): el cliente no está en FactPOS`]); continue; }
+      if (!clienteId) { resultado.saldos.sinCliente++; problemas.push(["saldo", x.referencia, x.cliente, `No se cargó el saldo ${x.saldo} (${x.documento}): el cliente no está en FactHome`]); continue; }
       items.push({ clienteId, monto: x.saldo.toFixed(2), fecha: x.fecha ? `${x.fecha}T12:00:00-04:00` : null, referencia: x.referencia, notas: `Saldo inicial de ${fuente.nombre}: ${x.documento}${x.nota ? " · " + x.nota : ""}`.slice(0, 200) });
     }
     for (const x of datos.creditosAFavor) {
       const clienteId = clienteIdPorOrigen.get(x.clienteOrigenId);
-      if (!clienteId) { resultado.saldos.sinCliente++; problemas.push(["saldo", x.referencia, x.cliente, `No se cargó el crédito a favor ${x.monto}: el cliente no está en FactPOS`]); continue; }
+      if (!clienteId) { resultado.saldos.sinCliente++; problemas.push(["saldo", x.referencia, x.cliente, `No se cargó el crédito a favor ${x.monto}: el cliente no está en FactHome`]); continue; }
       items.push({ clienteId, monto: (-x.monto).toFixed(2), fecha: x.fecha ? `${x.fecha}T12:00:00-04:00` : null, referencia: x.referencia, notas: `Crédito a favor de ${fuente.nombre}${x.nota ? ": " + x.nota : ""}`.slice(0, 200) });
     }
     for (let i = 0; i < items.length; i += 300) {
@@ -291,7 +291,7 @@ if (aplicar) {
     }
     log(`Cuentas por cobrar: ${resultado.saldos.nuevos} movimientos cargados, ${resultado.saldos.existentes} ya estaban${resultado.saldos.sinCliente ? `, ${resultado.saldos.sinCliente} sin cliente (ver problemas.csv)` : ""}.`);
   }
-  // historial de ventas: solo consulta y reportes (no son facturas de FactPOS: sin e-NCF, sin tocar existencias, caja ni CxC)
+  // historial de ventas: solo consulta y reportes (no son facturas de FactHome: sin e-NCF, sin tocar existencias, caja ni CxC)
   if (!o.sinHistorial && datos.historialVentas.length) {
     log(`Cargando ${datos.historialVentas.length} ventas del historial (solo consulta y reportes)…`);
     resultado.historial = { nuevas: 0, existentes: 0 };

@@ -1,5 +1,5 @@
 'use strict';
-// Arranque de FactPOS Escritorio. Su único trabajo es decidir qué código ejecutar:
+// Arranque de FactHome Escritorio. Su único trabajo es decidir qué código ejecutar:
 //  · el que viene dentro del programa (app.cjs), o
 //  · uno más nuevo que el servidor de la sucursal le dio a esta caja (carpeta «codigo»), si pasa la revisión de integridad.
 // Así la ventana de escritorio se actualiza sola junto con el servidor, sin reinstalar. Si el código nuevo falla al arrancar
@@ -37,16 +37,16 @@ if (meta && meta.archivos && mayor(meta.version, versionEmpaquetada) && (meta.ar
 }
 if (!usaCache && meta && (meta.arranques || 0) >= 3) { try { fs.rmSync(carpeta, { recursive: true, force: true }); } catch {} }
 
-global.__factposBase = BASE;            // íconos y demás archivos que solo vienen con el programa
-global.__factposCarpetaCodigo = carpeta;
-global.__factposVersionCodigo = versionEnUso;
+global.__facthomeBase = BASE;            // íconos y demás archivos que solo vienen con el programa
+global.__facthomeCarpetaCodigo = carpeta;
+global.__facthomeVersionCodigo = versionEnUso;
 // app.cjs avisa cuando ya mostró la ventana: el código nuevo se da por bueno
-global.__factposListo = () => { if (!usaCache) return; try { const m = leerJson(metaRuta); if (m) { m.arranques = 0; fs.writeFileSync(metaRuta, JSON.stringify(m)); } } catch {} };
+global.__facthomeListo = () => { if (!usaCache) return; try { const m = leerJson(metaRuta); if (m) { m.arranques = 0; fs.writeFileSync(metaRuta, JSON.stringify(m)); } } catch {} };
 
 try { require(destino); }
 catch (e) {
   if (!usaCache) throw e;
   try { fs.rmSync(carpeta, { recursive: true, force: true }); } catch {}
-  global.__factposVersionCodigo = versionEmpaquetada;
+  global.__facthomeVersionCodigo = versionEmpaquetada;
   require(path.join(BASE, 'app.cjs'));
 }

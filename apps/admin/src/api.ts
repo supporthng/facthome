@@ -4,10 +4,10 @@
  * Configuración que pone el PORTAL al servir esta página:
  *   /             → { modo: "portal" }                      (clientes y licencias)
  *   /<cliente>/   → { modo: "cliente", slug, cliente, api } (la administración de ESE cliente)
- * Sin ella (servida por un servidor FactPOS o en desarrollo) funciona como siempre.
+ * Sin ella (servida por un servidor FactHome o en desarrollo) funciona como siempre.
  */
 export const CONFIG: { modo?: "portal" | "cliente"; slug?: string; codigo?: string; cliente?: string; api?: string } =
-  (window as unknown as { __FACTPOS__?: typeof CONFIG }).__FACTPOS__ ?? {};
+  (window as unknown as { __FACTHOME__?: typeof CONFIG }).__FACTHOME__ ?? {};
 export const enPortal = CONFIG.modo === "portal";
 /** "sucursal" = administración LOCAL en el servidor de una tienda (sin internet); lo dice /central/sesion */
 let modo: string | null = null;
@@ -18,14 +18,14 @@ let sucursalPropiaId: string | null = null;
 export const fijarSucursalPropia = (id: string | null) => { sucursalPropiaId = id; };
 export const sucursalPropia = () => sucursalPropiaId;
 // Cada cliente guarda su sesión aparte (todas las páginas comparten el dominio del portal)
-const CLAVE = CONFIG.slug ? `factpos.admin:${CONFIG.slug}` : enPortal ? "factpos.admin:portal" : "factpos.admin";
+const CLAVE = CONFIG.slug ? `facthome.admin:${CONFIG.slug}` : enPortal ? "facthome.admin:portal" : "facthome.admin";
 
 // Credencial de este equipo para entrar por internet (la entrega el servidor al pedir acceso; ver SolicitarDispositivo)
-const CLAVE_DISP = CONFIG.slug ? `factpos.dispositivo:${CONFIG.slug}` : "factpos.dispositivo";
+const CLAVE_DISP = CONFIG.slug ? `facthome.dispositivo:${CONFIG.slug}` : "facthome.dispositivo";
 // La credencial se guarda en varios sitios a la vez (memoria, localStorage, sessionStorage y cookie): si el navegador del celular
 // borra o bloquea uno (pestaña privada, límites de Safari), los otros la conservan y el equipo no vuelve a pedir acceso.
 let dispEnMemoria: string | null = null;
-const COOKIE_DISP = "factpos_disp" + (CONFIG.slug ? "_" + CONFIG.slug : "");
+const COOKIE_DISP = "facthome_disp" + (CONFIG.slug ? "_" + CONFIG.slug : "");
 const rutaCookie = CONFIG.slug ? "/" + CONFIG.slug : "/";
 const leerCookie = (): string | null => { try { const m = document.cookie.split("; ").find((c) => c.startsWith(COOKIE_DISP + "=")); return m ? decodeURIComponent(m.slice(COOKIE_DISP.length + 1)) : null; } catch { return null; } };
 export const leerDispositivo = (): string | null => {
@@ -100,8 +100,8 @@ export async function api<T = any>(ruta: string, opciones: { metodo?: string; cu
   }
   const datos = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 403 && datos.dispositivo) window.dispatchEvent(new CustomEvent("factpos:dispositivo", { detail: { estado: datos.dispositivo, servidor: base, ruta, credencial: !!leerDispositivo() } }));
-    if (r.status === 401 && datos.sesion) window.dispatchEvent(new Event("factpos:sesion-vencida"));
+    if (r.status === 403 && datos.dispositivo) window.dispatchEvent(new CustomEvent("facthome:dispositivo", { detail: { estado: datos.dispositivo, servidor: base, ruta, credencial: !!leerDispositivo() } }));
+    if (r.status === 401 && datos.sesion) window.dispatchEvent(new Event("facthome:sesion-vencida"));
     throw new Error(datos.error ?? `Error ${r.status}`);
   }
   return datos as T;

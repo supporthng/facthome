@@ -49,15 +49,15 @@ const opciones: Record<string, Parameters<typeof aplicarFilas>[4]> = {
 
 /**
  * El MASTER del negocio está detrás de un túnel cuya dirección cambia. Si no
- * responde, se le pregunta al portal de FactPOS la dirección actual por el
- * nombre corto de la empresa (FACTPOS_EMPRESA) y se guarda en el .env.
+ * responde, se le pregunta al portal de FactHome la dirección actual por el
+ * nombre corto de la empresa (FACTHOME_EMPRESA) y se guarda en el .env.
  */
 let ultimaResolucion = 0;
 export async function resolverCentral(log?: (m: string) => void): Promise<boolean> {
-  const empresa = (process.env.FACTPOS_EMPRESA ?? "").trim().toLowerCase();
+  const empresa = (process.env.FACTHOME_EMPRESA ?? "").trim().toLowerCase();
   if (!empresa || Date.now() - ultimaResolucion < 60_000) return false;
   ultimaResolucion = Date.now();
-  const portal = (process.env.FACTPOS_PORTAL_URL || "https://factpos.app").replace(/\/+$/, "");
+  const portal = (process.env.FACTHOME_PORTAL_URL || "https://facthome.app").replace(/\/+$/, "");
   try {
     const r = await fetch(`${portal}/licencias/cliente/${encodeURIComponent(empresa)}`, { signal: AbortSignal.timeout(15_000) });
     if (!r.ok) return false;
@@ -196,7 +196,7 @@ export interface Cambios {
   certificado?: string | null;
   /** Licencia de la empresa (firmada por el proveedor) */
   licencia?: { token: string | null; instalacionId: string; pruebaDesde: string };
-  /** Versión de FactPOS del servidor principal (las sucursales lo siguen) */
+  /** Versión de FactHome del servidor principal (las sucursales lo siguen) */
   versionPrincipal?: string;
 }
 

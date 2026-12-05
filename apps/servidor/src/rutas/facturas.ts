@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { contextoCaja } from "../contexto.js";
 import { autorizarConPin, autorizacionDirecta, verificarAutorizacion } from "../autorizacion.js";
@@ -160,7 +160,7 @@ export async function rutasFacturas(app: FastifyInstance) {
   app.post("/cajas/:cajaId/autorizar", async (req) => {
     const { cajaId } = z.object({ cajaId: uuid }).parse(req.params);
     const b = z.object({ pin: z.string().regex(/^\d{4,8}$/, "PIN de 4 a 8 dígitos"), permiso: z.enum(["venta.descuento", "venta.precio", "venta.anular", "venta.corregir", "cliente.precio", "caja.retiro", "caja.gasto", "caja.salir", "caja.cambiar_servidor", "venta.credito"]) }).parse(req.body);
-    // Sin sesión de cajero (cerrar FactPOS desde la pantalla del PIN) se limitan los intentos, igual que al entrar
+    // Sin sesión de cajero (cerrar FactHome desde la pantalla del PIN) se limitan los intentos, igual que al entrar
     const sinSesion = !(req as typeof req & { sesionCaja?: unknown }).sesionCaja;
     const llave = `autorizar:${cajaId}`;
     if (sinSesion) frenar(llave);

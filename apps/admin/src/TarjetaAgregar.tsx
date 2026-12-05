@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 
 /**
- * Tarjeta del inicio para el celular: «Agrega FactPOS a tu inicio» con un botón «Agregar».
+ * Tarjeta del inicio para el celular: «Agrega FactHome a tu inicio» con un botón «Agregar».
  * En Android con instalación directa abre el aviso del sistema; si no (iPhone, u otro navegador) muestra los pasos.
  * No sale en el computador ni cuando la app ya está puesta en la pantalla de inicio. «Ahora no» la oculta 14 días.
  */
 interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }>; }
 
-const CLAVE = "factpos.agregar-inicio.hasta";
+const CLAVE = "facthome.agregar-inicio.hasta";
 const hastaCuando = () => { try { return Number(localStorage.getItem(CLAVE) ?? 0); } catch { return 0; } };
 const posponer = () => { try { localStorage.setItem(CLAVE, String(Date.now() + 14 * 86400e3)); } catch { /* sin almacenamiento: vuelve a salir */ } };
 
@@ -35,11 +35,11 @@ export function TarjetaAgregar() {
     setPasos((v) => !v);
   };
   return (
-    <section className="tarjeta-agregar" role="note" aria-label="Agregar FactPOS a la pantalla de inicio">
+    <section className="tarjeta-agregar" role="note" aria-label="Agregar FactHome a la pantalla de inicio">
       <div className="tarjeta-agregar-fila">
-        <img src="./iconos/factpos-192.png" alt="" width={48} height={48} />
+        <img src="./iconos/facthome-192.png" alt="" width={48} height={48} />
         <div className="tarjeta-agregar-texto">
-          <b>Agrega FactPOS a tu inicio</b>
+          <b>Agrega FactHome a tu inicio</b>
           <span>Ábrelo como una app, a pantalla completa y sin escribir la dirección.</span>
         </div>
         <div className="tarjeta-agregar-botones">

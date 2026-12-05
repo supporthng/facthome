@@ -59,7 +59,7 @@ export async function contextoCaja(cajaId: string, c: Pick<PoolClient, "query"> 
   );
   if (!r.rowCount) throw new ErrorNegocio("Caja no encontrada o inactiva", 404);
   const propia = sucursalPropia();
-  if (propia && r.rows[0].sucursalId !== propia) throw new ErrorNegocio("Esa caja es de otra sucursal: esta PC está conectada al servidor equivocado. Cierre FactPOS y ábralo de nuevo para que busque el servidor de su sucursal.", 409);
+  if (propia && r.rows[0].sucursalId !== propia) throw new ErrorNegocio("Esa caja es de otra sucursal: esta PC está conectada al servidor equivocado. Cierre FactHome y ábralo de nuevo para que busque el servidor de su sucursal.", 409);
   return r.rows[0];
 }
 

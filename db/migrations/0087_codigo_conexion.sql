@@ -1,7 +1,7 @@
--- Código de conexión corto de cada empresa (p. ej. FP-K7M4QX): se escribe en las apps FactPOS Admin
+-- Código de conexión corto de cada empresa (p. ej. FH-K7M4QX): se escribe en las apps FactHome Admin
 -- en lugar del nombre corto o la dirección. Sin 0/O/1/I/L para que no se confunda al dictarlo.
 CREATE OR REPLACE FUNCTION codigo_conexion() RETURNS TEXT LANGUAGE sql VOLATILE AS $$
-  SELECT 'FP-' || string_agg(substr('23456789ABCDEFGHJKMNPQRSTUVWXYZ', 1 + floor(random() * 31)::int, 1), '')
+  SELECT 'FH-' || string_agg(substr('23456789ABCDEFGHJKMNPQRSTUVWXYZ', 1 + floor(random() * 31)::int, 1), '')
     FROM generate_series(1, 6)
 $$;
 
@@ -18,4 +18,4 @@ END $$;
 ALTER TABLE portal_clientes ALTER COLUMN codigo SET DEFAULT codigo_conexion();
 ALTER TABLE portal_clientes ALTER COLUMN codigo SET NOT NULL;
 ALTER TABLE portal_clientes ADD CONSTRAINT portal_clientes_codigo_uq UNIQUE (codigo);
-ALTER TABLE portal_clientes ADD CONSTRAINT portal_clientes_codigo_formato CHECK (codigo ~ '^FP-[2-9A-HJKMNP-Z]{6}$');
+ALTER TABLE portal_clientes ADD CONSTRAINT portal_clientes_codigo_formato CHECK (codigo ~ '^FH-[2-9A-HJKMNP-Z]{6}$');

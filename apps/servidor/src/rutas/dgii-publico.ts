@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool } from "../db.js";
 import { descifrar } from "../fiscal/certificado-guardado.js";
 import { certificado, firmarXml, leerP12, type Certificado } from "../fiscal/firma.js";

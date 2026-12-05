@@ -1,13 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { documento } from "./sitio-web.js";
 import { desgloseOnetech, type Inversion } from "./precios-onetech.js";
 import { BASE_COMUN, PASOS, PROPUESTAS, propuestaPorId, propuestaPorSlug, type PropuestaTipo, type TarjetaProp } from "./propuestas-contenido.js";
 
 /**
- * Propuestas del portal: el proveedor elige el tipo de sistema (FactPOS estándar o una edición), escribe a quién va dirigida
+ * Propuestas del portal: el proveedor elige el tipo de sistema (FactHome estándar o una edición), escribe a quién va dirigida
  * y manda por WhatsApp un enlace propio a una página con sus características y funciones. Queda registrado si la abrió
  * y si pidió hablar con ventas.
  */
@@ -25,8 +25,8 @@ const baseUrl = (h: Record<string, unknown>) => {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Material de ventas que acompaña cada propuesta: video, presentación y la web de Onetech con los demás productos. */
-const VIDEO = "https://www.onetechrd.com/materiales/factpos-promo.mp4";
-const PRESENTACION = "https://www.onetechrd.com/materiales/presentacion-factpos.pdf";
+const VIDEO = "https://www.onetechrd.com/materiales/facthome-promo.mp4";
+const PRESENTACION = "https://www.onetechrd.com/materiales/presentacion-facthome.pdf";
 const WEB = "https://www.onetechrd.com/#productos";
 
 const plantilla = (p: PropuestaTipo) => `¡Hola {nombre}! 👋 Le saluda {contacto}, de Onetech.
@@ -149,11 +149,11 @@ export async function rutasPropuestas(app: FastifyInstance) {
     const destino = a === "video" ? VIDEO : PRESENTACION;
     // La vista previa de WhatsApp (y otros) recibe una tarjeta con imagen y título, no el archivo: así el chat muestra la portada.
     if (BOT.test(String(req.headers["user-agent"] ?? ""))) {
-      const t = a === "video" ? "FactPOS · Video promocional (1 minuto)" : "FactPOS · Presentación con planes y precios";
+      const t = a === "video" ? "FactHome · Video promocional (1 minuto)" : "FactHome · Presentación con planes y precios";
       const d = "Punto de venta y facturación electrónica e-CF. Pruébalo gratis por 15 días.";
-      const img = a === "video" ? "https://www.onetechrd.com/materiales/factpos-video.jpg" : "https://www.onetechrd.com/materiales/presentacion-factpos.jpg";
+      const img = a === "video" ? "https://www.onetechrd.com/materiales/facthome-video.jpg" : "https://www.onetechrd.com/materiales/presentacion-facthome.jpg";
       return rep.type("text/html; charset=utf-8").send(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(t)}</title>
-<meta property="og:type" content="website"><meta property="og:site_name" content="FactPOS by Onetech"><meta property="og:title" content="${esc(t)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="FactHome by Onetech"><meta property="og:title" content="${esc(t)}">
 <meta property="og:description" content="${esc(d)}"><meta property="og:image" content="${img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta http-equiv="refresh" content="0;url=${destino}"></head><body><a href="${destino}">${esc(t)}</a></body></html>`);
     }
@@ -168,7 +168,7 @@ export async function rutasPropuestas(app: FastifyInstance) {
   app.get("/propuesta/contactar", async (req, rep) => {
     const q = z.object({ i: uuid.optional(), e: z.string().max(30).optional() }).safeParse(req.query);
     const i = q.success ? q.data.i : undefined;
-    let nombrePropuesta = "FactPOS";
+    let nombrePropuesta = "FactHome";
     if (i) {
       const f = (await pool.query<{ edicion: string; nombre: string }>(
         "UPDATE portal_propuestas SET contactos = contactos + 1, ultimo_contacto = now() WHERE id = $1 RETURNING edicion, nombre", [i]).catch(() => ({ rows: [] as { edicion: string; nombre: string }[] }))).rows[0];
@@ -215,17 +215,17 @@ function paginaPropuesta(p: PropuestaTipo, para: string | null, id: string | nul
 </div></div>
 <section><div class="cont"><div class="tit"><small>Para su negocio</small><h2>Problemas del día a día que resuelve</h2></div>
   <div class="rejilla">${p.retos.map((r) => `<div class="tarj"><h3>${esc(r.t)}</h3><p>${esc(r.d)}</p></div>`).join("")}</div></div></section>
-<div class="indice"><div class="cont">${p.areas.map((a, n) => `<a href="#a${n}">${esc(a.nombre)}</a>`).join("")}${inversion ? '<a href="#inversion">Su inversión</a>' : ""}<a href="#incluye">Incluido en todo FactPOS</a></div></div>
+<div class="indice"><div class="cont">${p.areas.map((a, n) => `<a href="#a${n}">${esc(a.nombre)}</a>`).join("")}${inversion ? '<a href="#inversion">Su inversión</a>' : ""}<a href="#incluye">Incluido en todo FactHome</a></div></div>
 ${areas}
 ${inversion ? seccionInversion(inversion) : ""}
-<section class="area" id="incluye"><div class="cont"><div class="tit"><small>Incluido en todo FactPOS</small><h2>Lo que trae cualquier edición</h2><p>La base común del sistema, sin costo aparte.</p></div>
+<section class="area" id="incluye"><div class="cont"><div class="tit"><small>Incluido en todo FactHome</small><h2>Lo que trae cualquier edición</h2><p>La base común del sistema, sin costo aparte.</p></div>
   <div class="rejilla">${BASE_COMUN.map(tarjeta).join("")}</div></div></section>
 <section id="empezar"><div class="cont"><div class="tit"><small>Cómo empezamos</small><h2>De la propuesta a vender en su negocio</h2></div>
   <div class="pasos" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${PASOS.map((x) => `<div class="paso"><h3>${esc(x.t)}</h3><p>${esc(x.d)}</p></div>`).join("")}</div></div></section>
 <section><div class="cont"><div class="cta">
   <h2>¿Lo vemos funcionando en su negocio?</h2>
   <p>Pruébelo 15 días gratis, sin pagar y sin tarjeta. Si le gusta, activamos su licencia y sigue con todo ya cargado.</p>
-  <div class="acc">${contactar}<a class="btn s" href="https://www.onetechrd.com/factpos#descargas">Descargar y probar 15 días</a><a class="btn s" href="https://www.onetechrd.com/factpos#precios">Planes y precios</a><a class="btn s" href="/demo">Ver la demo</a></div>
+  <div class="acc">${contactar}<a class="btn s" href="https://www.onetechrd.com/facthome#descargas">Descargar y probar 15 días</a><a class="btn s" href="https://www.onetechrd.com/facthome#precios">Planes y precios</a><a class="btn s" href="/demo">Ver la demo</a></div>
 </div></div></section>`;
   return documento({
     ruta: "/propuesta", activa: "", titulo: `${p.nombre} · Propuesta`, descripcion: esc(p.resumen), cuerpo,
@@ -236,14 +236,14 @@ ${inversion ? seccionInversion(inversion) : ""}
 function paginaIndice(): string {
   const cuerpo = `
 <div class="ph"><div class="cont">
-  <span class="etq"><i></i>Propuestas FactPOS</span>
-  <h1>Un FactPOS para cada tipo de negocio</h1>
+  <span class="etq"><i></i>Propuestas FactHome</span>
+  <h1>Un FactHome para cada tipo de negocio</h1>
   <p>Elija el que se parece al suyo para ver sus características y funciones.</p>
 </div></div>
 <section><div class="cont"><div class="rejilla">${PROPUESTAS.map((p) =>
     `<a class="tarj" href="/propuesta?e=${p.slug}" style="text-decoration:none;color:inherit"><h3>${esc(p.nombre)}</h3><p>${esc(p.para)}</p><p style="margin-top:8px">${esc(p.resumen)}</p></a>`).join("")}</div></div></section>`;
   return documento({
-    ruta: "/propuesta", activa: "", titulo: "Propuestas · FactPOS", descripcion: "Propuestas de FactPOS por tipo de negocio.", cuerpo,
+    ruta: "/propuesta", activa: "", titulo: "Propuestas · FactHome", descripcion: "Propuestas de FactHome por tipo de negocio.", cuerpo,
     extraHead: '<meta name="robots" content="noindex,nofollow">\n',
   });
 }

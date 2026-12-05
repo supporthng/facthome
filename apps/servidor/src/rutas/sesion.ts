@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { config } from "../config.js";
 import { z } from "zod";
 import { randomBytes, createHash } from "node:crypto";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { hashPin } from "../autorizacion.js";
 import { esCodigoRecuperacion, huellaRecuperacion, nuevoSecreto, nuevosCodigosRecuperacion, uriOtp, verificarCodigo } from "../doble-factor.js";
@@ -180,8 +180,8 @@ export async function rutasSesionCentral(app: FastifyInstance) {
     await pool.query(
       `INSERT INTO usuarios_2fa (usuario_id, secreto, activo) VALUES ($1,$2,FALSE)
        ON CONFLICT (usuario_id) DO UPDATE SET secreto = $2, activo = FALSE, recuperacion = '{}', ultimo_paso = 0, creado_en = now()`, [s.u, secreto]);
-    const emp = (await pool.query<{ n: string }>("SELECT COALESCE(nombre_comercial, 'FactPOS') AS n FROM empresas WHERE id = $1", [s.e])).rows[0]?.n ?? "FactPOS";
-    return { secreto, uri: uriOtp(secreto, s.n, `FactPOS ${emp}`.slice(0, 40)) };
+    const emp = (await pool.query<{ n: string }>("SELECT COALESCE(nombre_comercial, 'FactHome') AS n FROM empresas WHERE id = $1", [s.e])).rows[0]?.n ?? "FactHome";
+    return { secreto, uri: uriOtp(secreto, s.n, `FactHome ${emp}`.slice(0, 40)) };
   });
   /** Paso 2: confirma con un código de la app. Entrega los códigos de recuperación (se ven una sola vez). */
   app.post("/central/sesion/2fa/activar", async (req) => {

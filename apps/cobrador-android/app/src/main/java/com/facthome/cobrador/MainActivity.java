@@ -1,4 +1,4 @@
-package com.factpos.cobrador;
+package com.facthome.cobrador;
 
 import android.app.Activity;
 import android.content.Context;
@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
- * FactPOS Cobrador: la ruta de cobro del día en el celular. La pantalla (cobrador.html) viaja dentro de la app, así que abre y
+ * FactHome Cobrador: la ruta de cobro del día en el celular. La pantalla (cobrador.html) viaja dentro de la app, así que abre y
  * funciona sin internet; lo que se cobra o se visita se guarda en el teléfono y se envía al servidor cuando hay conexión.
  * Esta clase solo presta lo que la pantalla no puede hacer sola: hablar con el servidor (sin las restricciones del navegador),
  * encontrarlo en la red Wi-Fi y abrir WhatsApp, el teléfono o el mapa.
@@ -176,9 +176,9 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
-    private static boolean esFactpos(String base, int espera) {
+    private static boolean esFacthome(String base, int espera) {
         String r = leer(base + "/descubrir", espera);
-        try { return r != null && "FactPOS".equals(new JSONObject(r).optString("producto")); } catch (Exception e) { return false; }
+        try { return r != null && "FactHome".equals(new JSONObject(r).optString("producto")); } catch (Exception e) { return false; }
     }
 
     private List<String> porAviso() {
@@ -186,7 +186,7 @@ public class MainActivity extends Activity {
         try (DatagramSocket s = new DatagramSocket()) {
             s.setBroadcast(true);
             s.setSoTimeout(400);
-            byte[] msg = "FACTPOS?".getBytes("UTF-8");
+            byte[] msg = "FACTHOME?".getBytes("UTF-8");
             List<InetAddress> destinos = new ArrayList<>();
             destinos.add(InetAddress.getByName("255.255.255.255"));
             try {
@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
                 try { s.receive(p); } catch (SocketTimeoutException t) { continue; }
                 try {
                     JSONObject j = new JSONObject(new String(p.getData(), 0, p.getLength(), "UTF-8"));
-                    if (!"FactPOS".equals(j.optString("producto"))) continue;
+                    if (!"FactHome".equals(j.optString("producto"))) continue;
                     JSONArray ds = j.optJSONArray("direcciones");
                     if (ds != null) for (int i = 0; i < ds.length(); i++) res.add(ds.getString(i));
                     else res.add("http://" + p.getAddress().getHostAddress() + ":" + j.optInt("puerto", PUERTO));
@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
             List<Future<String>> fs = new ArrayList<>();
             for (int n = 1; n < 255; n++) {
                 final String base = "http://" + prefijo + "." + n + ":" + PUERTO;
-                fs.add(ex.submit((Callable<String>) () -> esFactpos(base, 800) ? base : null));
+                fs.add(ex.submit((Callable<String>) () -> esFacthome(base, 800) ? base : null));
             }
             String hallado = null;
             for (Future<String> f : fs) { String r = f.get(); if (r != null && hallado == null) hallado = r; }
@@ -233,9 +233,9 @@ public class MainActivity extends Activity {
     }
 
     private String encontrarServidor() {
-        for (String d : porAviso()) { String b = normalizar(d); if (b != null && esFactpos(b, 1500)) return b; }
-        String local = "http://factpos.local:" + PUERTO;
-        if (esFactpos(local, 2500)) return local;
+        for (String d : porAviso()) { String b = normalizar(d); if (b != null && esFacthome(b, 1500)) return b; }
+        String local = "http://facthome.local:" + PUERTO;
+        if (esFacthome(local, 2500)) return local;
         return barrido();
     }
 

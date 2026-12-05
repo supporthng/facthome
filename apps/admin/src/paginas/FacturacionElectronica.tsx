@@ -3,7 +3,7 @@ import { api } from "../api";
 import { Aviso, Encabezado, Kpi, Tabla, useDatos } from "../ui";
 
 /**
- * Portal de FactPOS: la facturación electrónica como complemento por cliente.
+ * Portal de FactHome: la facturación electrónica como complemento por cliente.
  * Rangos de comprobantes/mes (costo del proveedor vs. precio al cliente, en USD), plan de cada cliente,
  * uso del mes (lo reporta la nube de cada cliente sola) y margen. El cliente no configura nada.
  */

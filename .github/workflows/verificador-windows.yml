@@ -1,10 +1,8 @@
 name: Verificador Windows
-# Compila Instalador_Verificador_FactPOS.exe (quiosco de consulta de precios) y lo publica en Releases › «verificador-windows».
+# Compila Instalador_Verificador_FactHome.exe (quiosco de consulta de precios) y lo publica en Releases › «verificador-windows».
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/verificador-windows/**", ".github/workflows/verificador-windows.yml"]
   pull_request:
     paths: ["apps/verificador-windows/**", ".github/workflows/verificador-windows.yml"]
 permissions:
@@ -42,16 +40,16 @@ jobs:
       - name: Construir instalador
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION_APP" "apps\verificador-windows\FactPOSVerificador.iss"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION_APP" "apps\verificador-windows\FactHomeVerificador.iss"
       - uses: actions/upload-artifact@v4
-        with: { name: FactPOS-Verificador-Windows, path: dist_instalador/Instalador_Verificador_FactPOS.exe }
+        with: { name: FactHome-Verificador-Windows, path: dist_instalador/Instalador_Verificador_FactHome.exe }
       - name: Publicar en Releases
         if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view verificador-windows >/dev/null 2>&1 || gh release create verificador-windows --title "Verificador FactPOS para Windows" --notes "Descargue Instalador_Verificador_FactPOS.exe y ejecútelo en la PC del verificador." --latest=false
-          gh release upload verificador-windows dist_instalador/Instalador_Verificador_FactPOS.exe --clobber
+          gh release view verificador-windows >/dev/null 2>&1 || gh release create verificador-windows --title "Verificador FactHome para Windows" --notes "Descargue Instalador_Verificador_FactHome.exe y ejecútelo en la PC del verificador." --latest=false
+          gh release upload verificador-windows dist_instalador/Instalador_Verificador_FactHome.exe --clobber
           # Número de compilación vigente: lo leen las apps para actualizarse solas
-          gh release edit verificador-windows --notes "Descargue Instalador_Verificador_FactPOS.exe y ejecútelo en la PC del verificador. build=${{ github.run_number }}"
+          gh release edit verificador-windows --notes "Descargue Instalador_Verificador_FactHome.exe y ejecútelo en la PC del verificador. build=${{ github.run_number }}"

@@ -8,13 +8,13 @@ const crypto = require('node:crypto');
 const os = require('node:os');
 const dgram = require('node:dgram');
 
-const ICON = path.join(global.__factposBase || __dirname, 'factpos.ico');
+const ICON = path.join(global.__facthomeBase || __dirname, 'facthome.ico');
 // La Caja guarda sus datos aparte de la Administración: así cada una puede tener una sola ventana abierta
 if (process.argv.some(x => x === '--modo=caja')) app.setPath('userData', path.join(app.getPath('userData'), 'caja'));
 const unica = app.requestSingleInstanceLock();
 if (!unica) app.quit();
 app.on('second-instance', () => { if (mainWindow && !mainWindow.isDestroyed()) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
-if (process.platform === 'win32') app.setAppUserModelId('com.factpos.escritorio');
+if (process.platform === 'win32') app.setAppUserModelId('com.facthome.escritorio');
 const args = process.argv.slice(1);
 const modeArg = args.find(x => x.startsWith('--modo='));
 const mode = modeArg ? modeArg.split('=')[1] : 'admin';
@@ -24,7 +24,7 @@ const configPath = path.join(app.getPath('userData'), 'conexion.json');
 let config = {};
 try { config = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch {}
 const urlArg = args.find(x => x.startsWith('--servidor='));
-const PORTAL = (process.env.FACTPOS_PORTAL_URL || 'https://factpos.app').replace(/\/+$/, '');
+const PORTAL = (process.env.FACTHOME_PORTAL_URL || 'https://facthome.app').replace(/\/+$/, '');
 // config.apuntado: dirección que Administración le ordenó usar (gana sobre la del acceso directo)
 // Una dirección guardada a medias (sin http://, con espacios o barras de más) no debe impedir abrir la app
 function urlValida(u) {
@@ -34,7 +34,7 @@ function urlValida(u) {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) t = 'http://' + t;
   try { const x = new URL(t); return ['http:', 'https:'].includes(x.protocol) && !x.username && !x.password && x.hostname ? t : ''; } catch { return ''; }
 }
-let localUrl = [config.apuntado, urlArg ? urlArg.slice('--servidor='.length) : '', process.env.FACTPOS_SERVIDOR, config.servidor].map(urlValida).find(Boolean) || 'http://127.0.0.1:3000';
+let localUrl = [config.apuntado, urlArg ? urlArg.slice('--servidor='.length) : '', process.env.FACTHOME_SERVIDOR, config.servidor].map(urlValida).find(Boolean) || 'http://127.0.0.1:3000';
 let server;
 let endpoint;
 function saveConfig() { try { fs.mkdirSync(path.dirname(configPath), { recursive: true }); fs.writeFileSync(configPath, JSON.stringify(config, null, 2)); } catch {} }
@@ -50,26 +50,26 @@ function resolveTarget() {
       endpoint = new URL(selected === 'admin' ? '/admin/' : '/terminal/', server);
     }
     return true;
-  } catch { dialog.showErrorBox('FactPOS', 'La dirección del servidor no es válida.'); return false; }
+  } catch { dialog.showErrorBox('FactHome', 'La dirección del servidor no es válida.'); return false; }
 }
 function askCompany() {
   return new Promise(resolve => {
     let done = false;
-    const finish = v => { if (done) return; done = true; ipcMain.removeAllListeners('factpos:empresa'); if (!w.isDestroyed()) w.destroy(); resolve(v); };
-    const w = new BrowserWindow({ icon: ICON, width: 460, height: 250, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, title: 'FactPOS · Su empresa', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    const finish = v => { if (done) return; done = true; ipcMain.removeAllListeners('facthome:empresa'); if (!w.isDestroyed()) w.destroy(); resolve(v); };
+    const w = new BrowserWindow({ icon: ICON, width: 460, height: 250, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, title: 'FactHome · Su empresa', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
     w.removeMenu();
-    ipcMain.on('factpos:empresa', (_e, v) => finish(typeof v === 'string' ? v.trim().toLowerCase() : null));
+    ipcMain.on('facthome:empresa', (_e, v) => finish(typeof v === 'string' ? v.trim().toLowerCase() : null));
     w.on('closed', () => finish(null));
     const html = `<!doctype html><meta charset="utf-8"><body style="font:14px Segoe UI,sans-serif;margin:24px;color:#102b3a">
 <h3 style="margin:0 0 8px">Administración en la nube</h3>
-<p style="margin:0 0 12px">Escriba el nombre corto de su empresa (ej. royalliquorstore).</p>
+<p style="margin:0 0 12px">Escriba el nombre corto de su empresa (ej. mitienda).</p>
 <input id="e" autofocus style="width:100%;box-sizing:border-box;padding:8px;font-size:15px">
 <p id="m" style="color:#b00020;height:18px;margin:6px 0"></p>
 <button id="ok" style="padding:8px 18px">Continuar</button> <button id="no" style="padding:8px 18px">Cancelar</button>
 <script>
 const e=document.getElementById('e'),m=document.getElementById('m');
-const go=()=>{const v=e.value.trim().toLowerCase();if(!/^[a-z0-9][a-z0-9-]{1,40}$/.test(v)){m.textContent='Nombre no válido (letras, números y guiones).';return;}window.factpos.empresa(v)};
-document.getElementById('ok').onclick=go;document.getElementById('no').onclick=()=>window.factpos.empresa(null);
+const go=()=>{const v=e.value.trim().toLowerCase();if(!/^[a-z0-9][a-z0-9-]{1,40}$/.test(v)){m.textContent='Nombre no válido (letras, números y guiones).';return;}window.facthome.empresa(v)};
+document.getElementById('ok').onclick=go;document.getElementById('no').onclick=()=>window.facthome.empresa(null);
 e.addEventListener('keydown',ev=>{if(ev.key==='Enter')go()});
 </script>`;
     w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
@@ -109,7 +109,7 @@ function difusion(i) { // dirección de broadcast de la red de esa tarjeta
   return ip.map((b, k) => (b | (255 ^ m[k]))).join('.');
 }
 const hallado = (d, url) => ({ url, empresa: d.empresa ?? null, sucursales: Array.isArray(d.sucursales) ? d.sucursales : [], equipo: d.equipo ?? '' });
-// El servidor contesta «FACTPOS?» en el puerto UDP 41234 con sus datos (igual que el instalador de la caja)
+// El servidor contesta «FACTHOME?» en el puerto UDP 41234 con sus datos (igual que el instalador de la caja)
 function buscarPorUdp(ms = 1500) {
   return new Promise(resolve => {
     const hallados = new Map();
@@ -121,12 +121,12 @@ function buscarPorUdp(ms = 1500) {
     s.on('message', (msg, r) => {
       try {
         const d = JSON.parse(msg.toString());
-        if (d && d.producto === 'FactPOS') { const url = `http://${r.address}:${d.puerto || 3000}`; hallados.set(url, hallado(d, url)); }
+        if (d && d.producto === 'FactHome') { const url = `http://${r.address}:${d.puerto || 3000}`; hallados.set(url, hallado(d, url)); }
       } catch {}
     });
     s.bind(0, () => {
       try { s.setBroadcast(true); } catch {}
-      const pregunta = Buffer.from('FACTPOS?');
+      const pregunta = Buffer.from('FACTHOME?');
       for (const dest of new Set(['255.255.255.255', ...redesLocales().map(difusion)])) { try { s.send(pregunta, 41234, dest); } catch {} }
     });
     setTimeout(fin, ms);
@@ -138,7 +138,7 @@ function probarHttp(url, ms) {
       if (r.statusCode !== 200) { r.resume(); return resolve(null); }
       let t = '';
       r.on('data', c => { t += c; if (t.length > 20000) req.destroy(); });
-      r.on('end', () => { try { const d = JSON.parse(t); resolve(d && d.producto === 'FactPOS' ? hallado(d, url) : null); } catch { resolve(null); } });
+      r.on('end', () => { try { const d = JSON.parse(t); resolve(d && d.producto === 'FactHome' ? hallado(d, url) : null); } catch { resolve(null); } });
     });
     req.on('error', () => resolve(null));
     req.on('timeout', () => { req.destroy(); resolve(null); });
@@ -348,14 +348,14 @@ const CODIGO_ARCHIVOS = ['app.cjs', 'preload.cjs', 'actualizando.html'];
 const versionMayor = (a, b) => { const x = String(a || '0').split('.').map(n => parseInt(n, 10) || 0), y = String(b || '0').split('.').map(n => parseInt(n, 10) || 0); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 let sincronizandoCodigo = false;
 async function syncCodigo() {
-  if (sincronizandoCodigo || !server || !global.__factposCarpetaCodigo || !deMiRed(server.origin)) return;
+  if (sincronizandoCodigo || !server || !global.__facthomeCarpetaCodigo || !deMiRed(server.origin)) return;
   sincronizandoCodigo = true;
   try {
     const base = new URL('/escritorio-codigo/', server);
     const man = JSON.parse((await fetchBuf(new URL('manifest.json', base))).toString('utf8'));
-    if (!man || !man.version || !versionMayor(man.version, global.__factposVersionCodigo)) return;
+    if (!man || !man.version || !versionMayor(man.version, global.__facthomeVersionCodigo)) return;
     if (!man.archivos || CODIGO_ARCHIVOS.some(n => !/^[0-9a-f]{64}$/.test(man.archivos[n] || ''))) return;
-    const carpeta = global.__factposCarpetaCodigo, tmp = carpeta + '.nuevo';
+    const carpeta = global.__facthomeCarpetaCodigo, tmp = carpeta + '.nuevo';
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.mkdirSync(tmp, { recursive: true });
     const huellas = {};
@@ -431,11 +431,11 @@ function marca(etapa) {
 }
 function abrirSplash() {
   try {
-    splash = new BrowserWindow({ icon: ICON, width: 380, height: 190, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, closable: false, skipTaskbar: true, alwaysOnTop: true, center: true, backgroundColor: '#102b3a', title: 'FactPOS' });
+    splash = new BrowserWindow({ icon: ICON, width: 380, height: 190, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, closable: false, skipTaskbar: true, alwaysOnTop: true, center: true, backgroundColor: '#102b3a', title: 'FactHome' });
     splash.removeMenu();
     const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#102b3a;color:#fff;font:600 20px Segoe UI,sans-serif">
 <div style="width:34px;height:34px;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:g 1s linear infinite;margin-bottom:18px"></div>
-FactPOS<div style="font:400 14px Segoe UI,sans-serif;opacity:.8;margin-top:6px">Abriendo la caja…</div><style>@keyframes g{to{transform:rotate(360deg)}}</style>`;
+FactHome<div style="font:400 14px Segoe UI,sans-serif;opacity:.8;margin-top:6px">Abriendo la caja…</div><style>@keyframes g{to{transform:rotate(360deg)}}</style>`;
     splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   } catch { splash = null; }
 }
@@ -447,7 +447,7 @@ async function startCaja() {
   try { server = new URL(localUrl); } catch { server = null; }
   if (!await startUiServer()) {
     cerrarSplash();
-    dialog.showErrorBox('FactPOS Caja', `No se pudo iniciar la caja: el puerto ${UI_PORT} de este equipo está ocupado por otro programa.`);
+    dialog.showErrorBox('FactHome Caja', `No se pudo iniciar la caja: el puerto ${UI_PORT} de este equipo está ocupado por otro programa.`);
     app.quit(); return;
   }
   endpoint = new URL(`http://127.0.0.1:${UI_PORT}/`);
@@ -491,7 +491,7 @@ async function startCaja() {
 // ¿La dirección está en la red de ESTE equipo? (o es el propio equipo). Una dirección de internet, o de otra red, es de otra sucursal.
 function enMiRed(url) {
   let h; try { h = new URL(url).hostname; } catch { return false; }
-  if (['localhost', '127.0.0.1', '[::1]', 'factpos.local'].includes(h)) return true;
+  if (['localhost', '127.0.0.1', '[::1]', 'facthome.local'].includes(h)) return true;
   const ip = h.split('.').map(Number);
   if (ip.length !== 4 || ip.some(Number.isNaN)) return false;
   return redesLocales().some(i => { const a = i.address.split('.').map(Number), m = i.netmask.split('.').map(Number); return a.every((b, k) => (b & m[k]) === (ip[k] & m[k])); });
@@ -530,11 +530,11 @@ function localServer() {
   return ['localhost', '127.0.0.1', '[::1]'].includes(server.hostname);
 }
 function startInstalledServer() {
-  // Only start the task created by the FactPOS server installer, never an arbitrary command.
+  // Only start the task created by the FactHome server installer, never an arbitrary command.
   return new Promise(resolve => {
     if (process.platform !== 'win32' || !localServer()) return resolve(false);
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      "Start-ScheduledTask -TaskName 'FactPOS Servidor' -ErrorAction Stop"],
+      "Start-ScheduledTask -TaskName 'FactHome Servidor' -ErrorAction Stop"],
       { windowsHide: true, timeout: 10000 }, error => resolve(!error));
   });
 }
@@ -557,8 +557,8 @@ async function start() {
   while (!ok) {
     const nube = selected === 'admin';
     const buttons = nube ? ['Reintentar', 'Usar la nube de mi empresa', 'Cerrar'] : ['Reintentar', 'Cerrar'];
-    const r = dialog.showMessageBoxSync({ type: 'error', title: 'FactPOS', message: 'FactPOS · Servidor no disponible',
-      detail: `No se pudo conectar a ${endpoint.href}.\n\nSi este equipo no tiene FactPOS Servidor instalado, ${nube ? 'use la nube de su empresa.' : 'instale el servidor o indique la dirección del servidor de la tienda.'}`,
+    const r = dialog.showMessageBoxSync({ type: 'error', title: 'FactHome', message: 'FactHome · Servidor no disponible',
+      detail: `No se pudo conectar a ${endpoint.href}.\n\nSi este equipo no tiene FactHome Servidor instalado, ${nube ? 'use la nube de su empresa.' : 'instale el servidor o indique la dirección del servidor de la tienda.'}`,
       buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
     if (r === buttons.length - 1) { app.quit(); return; }
     if (nube && r === 1) {
@@ -598,7 +598,7 @@ function openCustomer() {
   const url = new URL(endpoint.toString());
   url.hash = '/cliente';
   customerWindow = new BrowserWindow({
-    icon: ICON, title: 'FactPOS · Pantalla del cliente', autoHideMenuBar: true, backgroundColor: '#0b1620',
+    icon: ICON, title: 'FactHome · Pantalla del cliente', autoHideMenuBar: true, backgroundColor: '#0b1620',
     ...(otra ? { x: area.x, y: area.y, width: area.width, height: area.height, fullscreen: true } : { width: 1100, height: 700, alwaysOnTop: true }),
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true },
   });
@@ -671,24 +671,24 @@ function imprimirVentana(wc, mm, impresora) {
 }
 function registrarImpresionIpc() {
   const deLaCaja = e => mainWindow && !mainWindow.isDestroyed() && e.sender === mainWindow.webContents;
-  ipcMain.handle('factpos:impresion-estado', async e => {
+  ipcMain.handle('facthome:impresion-estado', async e => {
     if (!deLaCaja(e)) return null;
     let lista = [];
     try { lista = (await mainWindow.webContents.getPrintersAsync()).map(p => ({ nombre: p.name, mostrar: p.displayName || p.name, descripcion: p.description || '', predeterminada: !!p.isDefault, estado: p.status })); } catch {}
     return { impresoras: lista, impresora: impCfg.impresora, ancho: impCfg.ancho, estaciones: impCfg.estaciones, registro: registroImp };
   });
-  ipcMain.handle('factpos:impresion-guardar', async (e, c) => {
+  ipcMain.handle('facthome:impresion-guardar', async (e, c) => {
     if (!deLaCaja(e) || !c) return false;
     impCfg = { impresora: typeof c.impresora === 'string' ? c.impresora.slice(0, 200) : '', ancho: c.ancho === 58 ? 58 : 80, estaciones: limpiarEstaciones(c.estaciones) };
     try { fs.writeFileSync(IMP_CFG, JSON.stringify(impCfg)); } catch {}
     return true;
   });
-  ipcMain.handle('factpos:impresion-prueba', async (e, elegida) => {
+  ipcMain.handle('facthome:impresion-prueba', async (e, elegida) => {
     if (!deLaCaja(e)) return { ok: false, motivo: 'no permitido' };
     const destino = typeof elegida === 'string' && elegida ? elegida.slice(0, 200) : impCfg.impresora;
     const w = new BrowserWindow({ show: false, width: 400, height: 600, webPreferences: { sandbox: true } });
     try {
-      const lineas = ['FactPOS · Prueba de impresión', new Date().toLocaleString('es-DO'), 'Impresora: ' + (destino || '(predeterminada)'), 'Papel: ' + impCfg.ancho + ' mm', '------------------------------', 'Si ve este texto completo y el papel', 'se corta justo debajo de la última línea,', 'la impresión está bien configurada.', '------------------------------', 'Fin de la prueba'];
+      const lineas = ['FactHome · Prueba de impresión', new Date().toLocaleString('es-DO'), 'Impresora: ' + (destino || '(predeterminada)'), 'Papel: ' + impCfg.ancho + ' mm', '------------------------------', 'Si ve este texto completo y el papel', 'se corta justo debajo de la última línea,', 'la impresión está bien configurada.', '------------------------------', 'Fin de la prueba'];
       const html = `<!doctype html><meta charset="utf-8"><body style="margin:0"><div id="ticket" style="width:${impCfg.ancho - 8}mm;padding:2mm 4mm;font:12px Consolas,monospace">${lineas.map(l => `<div>${l.replace(/[<&]/g, '')}</div>`).join('')}</div>`;
       await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
       const mm = await midoTicket(w.webContents);
@@ -702,14 +702,14 @@ function registrarImpresionIpc() {
 function openMain(onShown) {
   // Nunca dos ventanas principales: si ya hay una, esa es la que se usa
   if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); if (onShown) onShown(); return; }
-  const win = new BrowserWindow({ show: false, icon: ICON, width: 1280, height: 820, minWidth: 900, minHeight: 600, title: selected === 'admin' ? 'FactPOS Administración' : 'FactPOS Caja', autoHideMenuBar: true, backgroundColor: '#102b3a', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true } });
+  const win = new BrowserWindow({ show: false, icon: ICON, width: 1280, height: 820, minWidth: 900, minHeight: 600, title: selected === 'admin' ? 'FactHome Administración' : 'FactHome Caja', autoHideMenuBar: true, backgroundColor: '#102b3a', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true } });
   mainOpened = true;
   mainWindow = win;
   // La pantalla de entrada del admin es solo el cuadro pequeño; al entrar la ventana vuelve a su tamaño normal
   win.webContents.on('ipc-message', (_e, canal, modo) => {
-    if (canal === 'factpos:turno') { turnoAbierto = !!modo; return; }
-    if (canal === 'factpos:cerrar') { app.quit(); return; }
-    if (canal === 'factpos:imprimir') {
+    if (canal === 'facthome:turno') { turnoAbierto = !!modo; return; }
+    if (canal === 'facthome:cerrar') { app.quit(); return; }
+    if (canal === 'facthome:imprimir') {
       // Impresión directa por la impresora elegida en Configuración (o la predeterminada de Windows), sin el cuadro de imprimir.
       // Si no se pudo (sin impresora, apagada), se abre el cuadro normal para que el cajero elija otra en vez de perder el comprobante.
       // Se pide una página del largo exacto del ticket: el controlador suele traer un largo de papel fijo y sale papel en blanco de sobra.
@@ -737,8 +737,8 @@ function openMain(onShown) {
       })();
       return;
     }
-    if (canal === 'factpos:minimizar') { minimizarAutorizado = true; mostrarEscritorio(); try { win.setAlwaysOnTop(false); win.setKiosk(false); win.minimize(); } catch {} return; }
-    if (canal !== 'factpos:ventana' || selected !== 'admin' || win.isDestroyed() || win.isKiosk()) return;
+    if (canal === 'facthome:minimizar') { minimizarAutorizado = true; mostrarEscritorio(); try { win.setAlwaysOnTop(false); win.setKiosk(false); win.minimize(); } catch {} return; }
+    if (canal !== 'facthome:ventana' || selected !== 'admin' || win.isDestroyed() || win.isKiosk()) return;
     if (modo === 'entrar') {
       if (win.isMaximized()) win.unmaximize();
       win.setMinimumSize(420, 560); win.setResizable(false); win.setMaximizable(false); win.setSize(460, 620); win.center();
@@ -752,12 +752,12 @@ function openMain(onShown) {
   win.on('close', (e) => {
     if (selected !== 'caja' || !turnoAbierto || saliendo || updating || win.isDestroyed()) return;
     e.preventDefault();
-    try { win.webContents.send('factpos:intento-cierre'); } catch {}
+    try { win.webContents.send('facthome:intento-cierre'); } catch {}
   });
   // La ventana se muestra cuando la pantalla terminó de cargar y dejó de recargarse (tras una actualización la pantalla
   // detecta la versión nueva y se recarga una vez): así el sistema aparece listo para escribir, sin parpadeos.
   let shown = false, calma = null;
-  const mostrar = () => { if (shown || win.isDestroyed()) return; shown = true; clearTimeout(calma); clearTimeout(tope); win.show(); cerrarSplash(); marca('ventana mostrada'); try { global.__factposListo && global.__factposListo(); } catch {} if (kiosko) { win.setKiosk(true); ocultarEscritorio(); iniciarVigiaAnydesk(); } win.focus(); win.webContents.focus(); if (onShown) onShown();
+  const mostrar = () => { if (shown || win.isDestroyed()) return; shown = true; clearTimeout(calma); clearTimeout(tope); win.show(); cerrarSplash(); marca('ventana mostrada'); try { global.__facthomeListo && global.__facthomeListo(); } catch {} if (kiosko) { win.setKiosk(true); ocultarEscritorio(); iniciarVigiaAnydesk(); } win.focus(); win.webContents.focus(); if (onShown) onShown();
     // Con un segundo monitor, la pantalla del cliente se abre sola (se puede apagar con pantallaCliente:false en la configuración)
     if (selected === 'caja' && config.pantallaCliente !== false && screen.getAllDisplays().length > 1) setTimeout(() => { try { openCustomer(); win.focus(); } catch {} }, 1500);
   };
@@ -799,7 +799,7 @@ function openMain(onShown) {
   win.on('minimize', () => {
     if (!bloqueada()) return;
     if (minimizarAutorizado) { minimizarAutorizado = false; return; }
-    try { win.restore(); win.focus(); win.webContents.send('factpos:intento-minimizar'); } catch {}
+    try { win.restore(); win.focus(); win.webContents.send('facthome:intento-minimizar'); } catch {}
   });
   win.on('restore', () => { if (bloqueada()) { ocultarEscritorio(); setTimeout(fijar, 50); } });
   win.on('leave-full-screen', () => { if (bloqueada()) setTimeout(fijar, 50); });
@@ -808,11 +808,11 @@ function openMain(onShown) {
   win.webContents.on('before-input-event', (event, input) => {
     if (selected !== 'caja' || input.type !== 'keyDown') return;
     if (input.key === 'F11') { event.preventDefault(); if (!bloqueada()) win.setKiosk(!win.isKiosk()); }
-    else if (bloqueada() && ((input.alt && input.key === 'F4') || (input.control && input.key === 'w') || (input.control && input.key === 'W') || input.key === 'F12' || (input.control && input.shift && /^[ij]$/i.test(input.key)))) { event.preventDefault(); if (input.key === 'F4') { try { win.webContents.send('factpos:intento-cierre'); } catch {} } }
+    else if (bloqueada() && ((input.alt && input.key === 'F4') || (input.control && input.key === 'w') || (input.control && input.key === 'W') || input.key === 'F12' || (input.control && input.shift && /^[ij]$/i.test(input.key)))) { event.preventDefault(); if (input.key === 'F4') { try { win.webContents.send('facthome:intento-cierre'); } catch {} } }
     else if (input.control && input.shift && input.key.toLowerCase() === 'q') {
       event.preventDefault();
-      if (turnoAbierto) { try { win.webContents.send('factpos:intento-cierre'); } catch {} return; }
-      const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Cerrar la caja', 'Seguir vendiendo'], defaultId: 1, cancelId: 1, title: 'FactPOS Caja', message: '¿Cerrar FactPOS Caja?', detail: 'Las ventas guardadas se conservan en esta caja.', noLink: true });
+      if (turnoAbierto) { try { win.webContents.send('facthome:intento-cierre'); } catch {} return; }
+      const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Cerrar la caja', 'Seguir vendiendo'], defaultId: 1, cancelId: 1, title: 'FactHome Caja', message: '¿Cerrar FactHome Caja?', detail: 'Las ventas guardadas se conservan en esta caja.', noLink: true });
       if (r === 0) app.quit();
     }
   });
@@ -943,7 +943,7 @@ function mostrarEscritorio() {
   // abierto. Un ayudante aparte, que sigue vivo cuando la caja ya se cerró, revisa unos segundos después y lo vuelve a abrir si falta.
   // Se hace con un script de WScript (aplicación sin consola): un cmd.exe separado abría ventanas negras («ping», «find») al cerrar la caja.
   try {
-    const vbs = path.join(os.tmpdir(), 'factpos-explorador.vbs');
+    const vbs = path.join(os.tmpdir(), 'facthome-explorador.vbs');
     fs.writeFileSync(vbs, [
       'WScript.Sleep 4000',
       'Set w = GetObject("winmgmts:\\\\.\\root\\cimv2")',
@@ -979,8 +979,8 @@ function getJson(url) {
 function readStateFile() {
   const roots = [];
   if (process.env.PORTABLE_EXECUTABLE_DIR) roots.push(path.resolve(process.env.PORTABLE_EXECUTABLE_DIR, '..'));
-  roots.push(path.resolve(path.dirname(process.execPath), '..')); // instalada descomprimida: <instalación>\escritorio\FactPOS-Escritorio.exe
-  roots.push('C:\\FactPOS');
+  roots.push(path.resolve(path.dirname(process.execPath), '..')); // instalada descomprimida: <instalación>\escritorio\FactHome-Escritorio.exe
+  roots.push('C:\\FactHome');
   for (const r of roots) {
     try {
       const j = JSON.parse(fs.readFileSync(path.join(r, 'logs', 'actualizacion-estado.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -990,7 +990,7 @@ function readStateFile() {
   return null;
 }
 function openMini() {
-  miniWindow = new BrowserWindow({ icon: ICON, width: 440, height: 230, resizable: false, minimizable: false, maximizable: false, closable: false, alwaysOnTop: true, autoHideMenuBar: true, title: 'FactPOS · Actualizando', backgroundColor: '#102b3a', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  miniWindow = new BrowserWindow({ icon: ICON, width: 440, height: 230, resizable: false, minimizable: false, maximizable: false, closable: false, alwaysOnTop: true, autoHideMenuBar: true, title: 'FactHome · Actualizando', backgroundColor: '#102b3a', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   miniWindow.removeMenu();
   // La página se escribe directamente en el documento (about:blank): así no depende del tipo MIME que Windows asocie
   // a .html ni a data: URL, que en algunos equipos mostraba el código de la página como texto.
@@ -1002,7 +1002,7 @@ function openMini() {
   });
   miniWindow.loadURL('about:blank');
 }
-function sendMini(msg) { if (miniWindow && !miniWindow.isDestroyed()) miniWindow.webContents.send('factpos:actualizacion', msg); }
+function sendMini(msg) { if (miniWindow && !miniWindow.isDestroyed()) miniWindow.webContents.send('facthome:actualizacion', msg); }
 function beginUpdate(state) {
   updating = true; updateStartedAt = Date.now(); versionBefore = state.version;
   mostrarEscritorio();
@@ -1046,14 +1046,14 @@ function watchUpdates() {
           // La actualización terminó mientras no se miraba: se muestra el cuadro y se vuelve a abrir el sistema con lo nuevo
           beginUpdate({ version: versionConocida });
           updating = 'cerrando';
-          finishUpdate(true, `FactPOS ${String(st.version).replace(/\.0$/, '')} listo`);
+          finishUpdate(true, `FactHome ${String(st.version).replace(/\.0$/, '')} listo`);
         }
         if (st && st.version) versionConocida = st.version;
       } else if (st && !st.actualizando) {
         updating = 'cerrando';
         const changed = st.version !== versionBefore;
         const failed = st.resultado && st.resultado.estado === 'ERROR';
-        finishUpdate(!failed, failed ? 'No se pudo actualizar; se conservó la versión anterior.' : changed ? `FactPOS ${String(st.version).replace(/\.0$/, '')} listo` : 'Actualización terminada');
+        finishUpdate(!failed, failed ? 'No se pudo actualizar; se conservó la versión anterior.' : changed ? `FactHome ${String(st.version).replace(/\.0$/, '')} listo` : 'Actualización terminada');
       } else if (updating === true) {
         const f = st ? { paso: st.paso, porcentaje: st.porcentaje, destino: st.destino } : readStateFile();
         sendMini(st ? { paso: f.paso, porcentaje: f.porcentaje, destino: String(f.destino ?? '').replace(/\.0$/, '') } : f ? { paso: f.paso, porcentaje: f.porcentaje, destino: String(f.version ?? '').replace(/\.0$/, ''), reiniciando: !f.porcentaje } : { paso: 'Reiniciando el servidor…', porcentaje: null });
@@ -1068,7 +1068,7 @@ function watchUpdates() {
 // esto cubre las instalaciones anteriores y solo funciona si el programa tiene permisos de administrador (si no, no hace nada).
 function abrirFirewallEquipo() {
   if (process.platform !== 'win32') return;
-  const nombre = 'FactPOS equipo en la red';
+  const nombre = 'FactHome equipo en la red';
   try {
     execFile('netsh', ['advfirewall', 'firewall', 'show', 'rule', `name=${nombre}`], { windowsHide: true, timeout: 20000 }, (err) => {
       if (!err) return;
@@ -1088,15 +1088,15 @@ function responderEquipos() {
     const texto = msg.toString('utf8').trim();
     const enviar = o => { try { s.send(Buffer.from(JSON.stringify(o)), quien.port, quien.address); } catch {} };
     if (!privada(quien.address)) return;
-    if (texto === 'FACTPOS-EQUIPOS?') {
-      enviar({ producto: 'FactPOS-equipo', tipo: selected, id: config.id, nombre: os.hostname(), version: app.getVersion(), plataforma: process.platform === 'win32' ? 'Windows' : process.platform,
+    if (texto === 'FACTHOME-EQUIPOS?') {
+      enviar({ producto: 'FactHome-equipo', tipo: selected, id: config.id, nombre: os.hostname(), version: app.getVersion(), plataforma: process.platform === 'win32' ? 'Windows' : process.platform,
         servidor: config.empresa && selected === 'admin' ? PORTAL : (server ? server.origin : localUrl) });
-    } else if (texto.startsWith('FACTPOS-APUNTAR ')) {
+    } else if (texto.startsWith('FACTHOME-APUNTAR ')) {
       try {
         if (selected === 'admin' && config.empresa) return enviar({ ok: false, error: 'Esta Administración usa la nube de la empresa, no un servidor local' });
         const u = new URL(String(JSON.parse(texto.slice(16)).url));
         if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) return enviar({ ok: false, error: 'Orden no permitida' });
-        if (!(await probarHttp(u.origin, 2500))) return enviar({ ok: false, error: 'En esa dirección no responde un servidor FactPOS' });
+        if (!(await probarHttp(u.origin, 2500))) return enviar({ ok: false, error: 'En esa dirección no responde un servidor FactHome' });
         if (server && server.origin === u.origin) return enviar({ ok: true });
         config.servidor = u.origin; config.apuntado = u.origin; localUrl = u.origin; saveConfig();
         enviar({ ok: true });

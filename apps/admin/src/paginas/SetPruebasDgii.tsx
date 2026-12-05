@@ -47,7 +47,7 @@ interface Aprobacion { clave: string; fila: Record<string, string> }
 const ENCF_DE = (f: Record<string, string>) => Object.entries(f).find(([k]) => k.toLowerCase() === "encf")?.[1] ?? "";
 
 /** Los números de simulación no se pueden reutilizar en la DGII: se recuerda el último usado en este navegador y se propone el siguiente bloque libre. */
-const CLAVE_SIM = "factpos.certificacion.simulacion.ultimo";
+const CLAVE_SIM = "facthome.certificacion.simulacion.ultimo";
 const leerUltimo = () => { try { return Number(localStorage.getItem(CLAVE_SIM)) || 0; } catch { return 0; } };
 const guardarUltimo = (n: number) => { try { if (n > leerUltimo()) localStorage.setItem(CLAVE_SIM, String(n)); } catch { /* sin almacenamiento: no pasa nada */ } };
 const siguienteBloque = () => { const u = leerUltimo(); return u ? Math.floor(u / 100) * 100 + 101 : 101; };

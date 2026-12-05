@@ -12,8 +12,8 @@ import { config } from "./config.js";
  * router. Este módulo arranca `cloudflared` para que la administración web y
  * las sucursales lleguen a él desde internet sin abrir puertos:
  *
- *  - TÚNEL FIJO (lo normal): el portal de FactPOS crea para la empresa un túnel
- *    con nombre y su dirección <empresa>.factpos.app, y le entrega al master un
+ *  - TÚNEL FIJO (lo normal): el portal de FactHome crea para la empresa un túnel
+ *    con nombre y su dirección <empresa>.facthome.app, y le entrega al master un
  *    token (TUNEL_TOKEN). La dirección no cambia nunca.
  *  - TÚNEL RÁPIDO (respaldo): si el portal todavía no puede crear el fijo (sin
  *    licencia activada, o sin Cloudflare configurado), se abre uno temporal
@@ -125,7 +125,7 @@ async function credenciales() {
 }
 
 /**
- * Le pide al portal el túnel FIJO de la empresa (<empresa>.factpos.app). Si el
+ * Le pide al portal el túnel FIJO de la empresa (<empresa>.facthome.app). Si el
  * portal lo entrega, se guarda en el .env (TUNEL_TOKEN, TUNEL_URL) y se cambia.
  * Devuelve false si todavía no se puede (sigue el rápido).
  */

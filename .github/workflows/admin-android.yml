@@ -1,13 +1,11 @@
 name: Admin Android
-# Compila FactPOS-Admin.apk (administración remota) y lo publica en Releases › «admin-android».
+# Compila FactHome-Admin.apk (administración remota) y lo publica en Releases › «admin-android».
 # Firma: secretos ANDROID_KEYSTORE_B64 y ANDROID_KEYSTORE_PASSWORD (Settings › Secrets and variables › Actions).
 # Con ellos, cada APK nuevo se instala ENCIMA del anterior. Sin ellos se firma con una llave de prueba:
 # el APK se instala igual, pero para actualizar hay que desinstalar el anterior.
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/admin-android/**", ".github/workflows/admin-android.yml"]
   pull_request:
     paths: ["apps/admin-android/**", ".github/workflows/admin-android.yml"]
 permissions:
@@ -41,19 +39,19 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_PATH" ]; then
             gradle --no-daemon assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk ../../FactPOS-Admin.apk
+            cp app/build/outputs/apk/release/app-release.apk ../../FactHome-Admin.apk
           else
             gradle --no-daemon assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk ../../FactPOS-Admin.apk
+            cp app/build/outputs/apk/debug/app-debug.apk ../../FactHome-Admin.apk
           fi
       - uses: actions/upload-artifact@v4
-        with: { name: FactPOS-Admin-Android, path: FactPOS-Admin.apk }
+        with: { name: FactHome-Admin-Android, path: FactHome-Admin.apk }
       - name: Publicar en Releases
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view admin-android >/dev/null 2>&1 || gh release create admin-android --title "FactPOS Admin para Android" --notes "Descargue FactPOS-Admin.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez)." --latest=false
-          gh release upload admin-android FactPOS-Admin.apk --clobber
+          gh release view admin-android >/dev/null 2>&1 || gh release create admin-android --title "FactHome Admin para Android" --notes "Descargue FactHome-Admin.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez)." --latest=false
+          gh release upload admin-android FactHome-Admin.apk --clobber
           # Número de compilación vigente: lo leen las apps para actualizarse solas
-          gh release edit admin-android --notes "Descargue FactPOS-Admin.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez). build=${{ github.run_number }}"
+          gh release edit admin-android --notes "Descargue FactHome-Admin.apk en el celular o la tableta Android y ábralo para instalarlo (Android pide permitir «instalar apps desconocidas» una vez). build=${{ github.run_number }}"

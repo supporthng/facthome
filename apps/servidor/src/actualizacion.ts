@@ -22,9 +22,9 @@ import { PORTAL_URL, filaLicencia, politicaPortal } from "./licencia/cliente.js"
  *    versión más nueva, se actualizan solas en un momento sin ventas.
  */
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-/** Instancia propia (p. ej. Muebleria): convive con otro FactPOS en la misma PC, con sus tareas de Windows y su puerto. Vacía = la normal. */
+/** Instancia propia (p. ej. Muebleria): convive con otro FactHome en la misma PC, con sus tareas de Windows y su puerto. Vacía = la normal. */
 const INSTANCIA = (process.env.INSTANCIA ?? "").replace(/[^A-Za-z0-9]/g, "");
-const TAREA_ACTUALIZAR = INSTANCIA ? `FactPOS Actualizar ${INSTANCIA}` : "FactPOS Actualizar";
+const TAREA_ACTUALIZAR = INSTANCIA ? `FactHome Actualizar ${INSTANCIA}` : "FactHome Actualizar";
 export function versionActual(): string {
   try { return JSON.parse(readFileSync(path.join(raiz, "package.json"), "utf8")).version; } catch { return process.env.npm_package_version ?? "0.0.0"; }
 }
@@ -111,7 +111,7 @@ async function tokenLicencia() {
   return (await pool.query<{ token: string | null }>("SELECT token FROM licencia WHERE id = 1").catch(() => ({ rows: [] as { token: string | null }[] }))).rows[0]?.token ?? null;
 }
 
-/** Dirección temporal del instalador completo de FactPOS (para la pestaña Instaladores). Pide lo mismo que una actualización: licencia o prueba permitida. */
+/** Dirección temporal del instalador completo de FactHome (para la pestaña Instaladores). Pide lo mismo que una actualización: licencia o prueba permitida. */
 export async function urlInstaladorPrincipal(tipo: "setup" | "caja" = "setup") {
   const token = await tokenLicencia();
   const pruebaOk = !token && !!(await politicaPortal())?.pruebaActualiza;
@@ -163,7 +163,7 @@ export async function instalarVersion(version: string, log: (m: string) => void 
     const archivos = unzipSync(paquete);
     const totalDescomprimido = Object.values(archivos).reduce((total, archivo) => total + archivo.byteLength, 0);
     if (totalDescomprimido > 600 * 1024 * 1024) throw new Error("El paquete descomprimido supera 600 MB");
-    const destino = path.join(tmpdir(), `factpos-${version}-${Date.now()}`);
+    const destino = path.join(tmpdir(), `facthome-${version}-${Date.now()}`);
     for (const [nombre, datos] of Object.entries(archivos)) {
       if (nombre.endsWith("/")) continue;
       // Rechazar rutas absolutas o que salgan del directorio temporal.
@@ -179,7 +179,7 @@ export async function instalarVersion(version: string, log: (m: string) => void 
       mkdirSync(path.dirname(p), { recursive: true });
       writeFileSync(p, datos);
     }
-    const origen = existsSync(path.join(destino, "FactPOS")) ? path.join(destino, "FactPOS") : destino;
+    const origen = existsSync(path.join(destino, "FactHome")) ? path.join(destino, "FactHome") : destino;
     const script = path.join(origen, "instalador", "actualizar.ps1");
     if (!existsSync(script)) throw new Error("El paquete descargado no trae instalador\\actualizar.ps1");
     const manifiesto = path.join(origen, "package.json");

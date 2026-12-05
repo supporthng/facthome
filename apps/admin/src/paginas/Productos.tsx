@@ -1,5 +1,5 @@
 import { FarmaciaProducto } from "./Farmacia";
-import { funcionProductoDisponible } from "@factpos/compartido";
+import { funcionProductoDisponible } from "@facthome/compartido";
 import { useEffect, useRef, useState } from "react";
 import { api, rd, num, sesionActual, sucursalPropia } from "../api";
 import { ImportarProductos } from "./ImportarProductos";

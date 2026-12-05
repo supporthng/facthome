@@ -110,7 +110,7 @@ export function certificado(): Certificado {
   cert.serialNumber = "01";
   cert.validity.notBefore = new Date(Date.now() - 86400e3);
   cert.validity.notAfter = new Date(Date.now() + 365 * 86400e3);
-  const sujeto = [{ name: "commonName", value: "FactPOS CERTIFICADO DE PRUEBA" }, { name: "countryName", value: "DO" }];
+  const sujeto = [{ name: "commonName", value: "FactHome CERTIFICADO DE PRUEBA" }, { name: "countryName", value: "DO" }];
   cert.setSubject(sujeto);
   cert.setIssuer(sujeto);
   cert.sign(llave, forge.md.sha256.create());

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { tieneModulo, uuidv7, combinaciones, nombreVariante, codigoVariante, prefijoDeModelo, esCode128B } from "@factpos/compartido";
+import { tieneModulo, uuidv7, combinaciones, nombreVariante, codigoVariante, prefijoDeModelo, esCode128B } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { ProductoSchema, guardar } from "./central-productos.js";

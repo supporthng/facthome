@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7, rncValido, cedulaValida, formatoRD } from "@factpos/compartido";
+import { uuidv7, rncValido, cedulaValida, formatoRD } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { contextoCaja, sucursalPropia } from "../contexto.js";
 import { verificarAutorizacion } from "../autorizacion.js";
@@ -25,7 +25,7 @@ export async function rutasTurnos(app: FastifyInstance) {
   });
 
   /**
-   * Primera vez que una PC abre FactPOS: el servidor le asigna la primera caja libre y queda ligada a esa PC
+   * Primera vez que una PC abre FactHome: el servidor le asigna la primera caja libre y queda ligada a esa PC
    * de forma definitiva (si vuelve a preguntar, recibe la misma caja). El administrador puede liberarla.
    */
   app.post("/cajas/asignar", async (req) => {

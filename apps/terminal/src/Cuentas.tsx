@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { precioPara, type Catalogo, type ProductoCatalogo } from "@factpos/compartido";
+import { precioPara, type Catalogo, type ProductoCatalogo } from "@facthome/compartido";
 import { VistaCatalogo } from "./Catalogo";
 import { api, ErrorApi, rd, type Ajustes } from "./api";
 import { Modal } from "./Venta";
@@ -50,7 +50,7 @@ export function Cuentas({ ajustes, config, catalogo, nivel, usuarioNombre, soloM
   const [gruposMod, setGruposMod] = useState<GrupoMod[]>([]);
   const [agotados, setAgotados] = useState<Set<string>>(new Set());
   // El mesero ve solo sus mesas (y las libres): se recuerda en esta caja
-  const [soloMias, setSoloMias] = useState(() => { try { return localStorage.getItem("factpos.soloMisMesas") === "1"; } catch { return false; } });
+  const [soloMias, setSoloMias] = useState(() => { try { return localStorage.getItem("facthome.soloMisMesas") === "1"; } catch { return false; } });
   const [pantalla, setPantalla] = useState<"MESAS" | "MODS" | "REPORTE" | "RESERVAS" | "LLEVAR" | "AGOTADOS" | null>(null);
   const [reservaMesa, setReservaMesa] = useState<MesaC | null>(null);
 
@@ -151,7 +151,7 @@ export function Cuentas({ ajustes, config, catalogo, nivel, usuarioNombre, soloM
             <button className="boton primario" onClick={() => setNueva({ nombre: "", asientos: "0" })}>+ Nueva cuenta</button>
             {usuarioNombre && mesas.length > 0 && (
               <button className={"boton " + (soloMias ? "primario" : "fantasma")} title="Muestra solo las mesas libres y las que usted abrió"
-                onClick={() => { const v = !soloMias; setSoloMias(v); try { localStorage.setItem("factpos.soloMisMesas", v ? "1" : "0"); } catch { /* sin almacenamiento */ } }}>
+                onClick={() => { const v = !soloMias; setSoloMias(v); try { localStorage.setItem("facthome.soloMisMesas", v ? "1" : "0"); } catch { /* sin almacenamiento */ } }}>
                 {soloMias ? "Mis mesas ✓" : "Mis mesas"}
               </button>
             )}

@@ -34,9 +34,9 @@ jobs:
           TAG="estable-$SUFIJO"
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Ya existe $TAG: elija otro nombre para no pisarla"; exit 1; fi
           mkdir -p estable
-          gh release download ultima -R "$GITHUB_REPOSITORY" -D estable -p 'FactPOS-*Setup.exe' -p 'FactPOS-Caja-Limpiar.exe' -p 'FactPOS-Instalador-*.zip'
+          gh release download ultima -R "$GITHUB_REPOSITORY" -D estable -p 'FactHome-*Setup.exe' -p 'FactHome-Caja-Limpiar.exe' -p 'FactHome-Instalador-*.zip'
           (cd estable && sha256sum * > SHA256.txt && cat SHA256.txt)
           COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/ultima" -q .object.sha)
           gh release create "$TAG" estable/* -R "$GITHUB_REPOSITORY" --target "$COMMIT" --prerelease \
-            --title "FactPOS · Versión estable $SUFIJO" \
+            --title "FactHome · Versión estable $SUFIJO" \
             --notes "Instaladores sanos guardados el $(date -u +%Y-%m-%d) (código en el commit $COMMIT). No se reemplazan con las actualizaciones. Compruebe los archivos con SHA256.txt. Instalación manual: no es una actualización automática."

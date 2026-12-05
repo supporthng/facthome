@@ -3,7 +3,7 @@
  * Guarda lo necesario para vender sin servidor: catálogo, configuración,
  * turno, e-NCF apartados, PIN verificables y las ventas pendientes.
  */
-const BD = "factpos-caja";
+const BD = "facthome-caja";
 const TABLA = "datos";
 let abierta: Promise<IDBDatabase> | null = null;
 

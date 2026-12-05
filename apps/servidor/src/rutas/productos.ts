@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { leerCodigoBalanza } from "@factpos/compartido";
+import { leerCodigoBalanza } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { contextoCaja, SQL_PRESENTACION, type PresentacionVenta } from "../contexto.js";
 import { SQL_RESTANTES } from "../promociones.js";

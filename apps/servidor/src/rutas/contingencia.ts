@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { contextoCaja } from "../contexto.js";
 import { registrarVenta } from "./ventas.js";
@@ -26,7 +26,7 @@ const RESERVA = Number(process.env.CONTINGENCIA_RESERVA ?? 30);
 /** Caja principal de cada almacén (dirección en la red local). La caja la vuelve a anunciar cada minuto. */
 const principales = new Map<string, { url: string; en: number }>();
 const claveRed = (almacenId: string) =>
-  createHmac("sha256", process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "factpos-desarrollo-cambiar-en-produccion").update(`buzon-cajas:${almacenId}`).digest("base64url");
+  createHmac("sha256", process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "facthome-desarrollo-cambiar-en-produccion").update(`buzon-cajas:${almacenId}`).digest("base64url");
 const sesionCaja = (req: FastifyRequest) => (req as FastifyRequest & { sesionCaja?: SesionCaja }).sesionCaja;
 
 /** e-NCF apartados de una caja que todavía no se han usado. */

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Verificador FactPOS · Configuración</title>
+<title>Verificador FactHome · Configuración</title>
 <style>
   * { box-sizing: border-box; }
   body { margin:0; min-height:100vh; background:#10202e; color:#10202e; font-family: system-ui, "Segoe UI", Roboto, sans-serif;
@@ -28,15 +28,15 @@
 </head>
 <body>
 <form id="f" autocomplete="off">
-  <h1>Verificador FactPOS</h1>
-  <p>Se conecta solo con el servidor de la tienda. Para cerrar la app se usa el PIN de un supervisor o administrador de FactPOS.</p>
+  <h1>Verificador FactHome</h1>
+  <p>Se conecta solo con el servidor de la tienda. Para cerrar la app se usa el PIN de un supervisor o administrador de FactHome.</p>
   <div id="buscando" class="busca">Buscando el servidor de la tienda en la red…</div>
   <div id="hallados"></div>
   <button type="button" class="aparte" id="otra" hidden>Buscar de nuevo</button>
   <div id="manual">
     <label for="srv">O escriba la dirección del servidor de la sucursal</label>
     <input id="srv" inputmode="url" placeholder="192.168.1.10:3000">
-    <small>Es la que aparece en FactPOS › Administración › Verificador de precios.</small>
+    <small>Es la que aparece en FactHome › Administración › Verificador de precios.</small>
     <div id="tec" class="tec" hidden></div>
   </div>
   <div id="error" role="alert"></div>
@@ -44,8 +44,8 @@
   <button type="button" class="aparte" id="botones" hidden>Bloquear los botones de Android (permiso una sola vez)</button>
 </form>
 <script>
-  // Android: window.FactPOSApp (síncrono). Windows: window.pywebview.api (asíncrono, disponible tras «pywebviewready»).
-  const puente = () => window.FactPOSApp || (window.pywebview && window.pywebview.api) || null;
+  // Android: window.FactHomeApp (síncrono). Windows: window.pywebview.api (asíncrono, disponible tras «pywebviewready»).
+  const puente = () => window.FactHomeApp || (window.pywebview && window.pywebview.api) || null;
   async function llamar(nombre, ...args) { const p = puente(); if (!p) throw new Error("La app no está lista"); return await p[nombre](...args); }
   const $ = (id) => document.getElementById(id);
   const error = (t) => { $("error").textContent = t; };
@@ -67,7 +67,7 @@
       const r = await fetch(base + "/descubrir", { signal: AbortSignal.timeout(ms), cache: "no-store" });
       if (!r.ok) return null;
       const d = await r.json();
-      return d && d.producto === "FactPOS" ? { url: base + "/verificador", empresa: d.empresa, sucursales: d.sucursales || [], equipo: d.equipo } : null;
+      return d && d.producto === "FactHome" ? { url: base + "/verificador", empresa: d.empresa, sucursales: d.sucursales || [], equipo: d.equipo } : null;
     } catch { return null; }
   }
   function mostrar(e) {
@@ -77,7 +77,7 @@
     const r = document.createElement("input"); r.type = "radio"; r.name = "srv"; r.value = e.url;
     r.onchange = () => { elegido = e.url; };
     const t = document.createElement("div");
-    const b = document.createElement("b"); b.textContent = (e.empresa || "Servidor FactPOS") + (e.sucursales.length ? " · " + e.sucursales.join(", ") : "");
+    const b = document.createElement("b"); b.textContent = (e.empresa || "Servidor FactHome") + (e.sucursales.length ? " · " + e.sucursales.join(", ") : "");
     const sm = document.createElement("small"); sm.textContent = e.url.replace("/verificador", "").replace("http://", "") + (e.equipo ? " · " + e.equipo : "");
     t.append(b, sm); l.append(r, t);
     $("hallados").appendChild(l);
@@ -89,7 +89,7 @@
     const redes = new Set();
     try { JSON.parse(await Promise.race([llamar("redes"), new Promise((_, no) => setTimeout(no, 3000))])).forEach((x) => redes.add(x)); } catch {}
     ["192.168.1", "192.168.0", "192.168.100", "10.0.0", "192.168.2", "192.168.10", "10.0.1"].forEach((x) => redes.add(x));
-    const nombre = await probar("http://factpos.local:3000", 2500);
+    const nombre = await probar("http://facthome.local:3000", 2500);
     if (nombre) mostrar(nombre);
     for (const red of redes) {
       if ($("hallados").children.length) break;
@@ -107,7 +107,7 @@
     for (let i = 0; i < 60 && !puente(); i++) await new Promise((r) => setTimeout(r, 250));
     try {
       const e = JSON.parse(await llamar("estado"));
-      if (!e.botonesBloqueados && typeof (window.FactPOSApp && window.FactPOSApp.bloquearBotones) !== "undefined") $("botones").hidden = false;
+      if (!e.botonesBloqueados && typeof (window.FactHomeApp && window.FactHomeApp.bloquearBotones) !== "undefined") $("botones").hidden = false;
     } catch { error("Esperando a la app…"); }
     buscar();
   }
@@ -125,7 +125,7 @@
   // Teclado numérico en pantalla (Windows): el verificador no tiene teclado y el de Windows no sale en pantalla completa.
   // En Android el campo usa el teclado del teléfono.
   (function () {
-    if (window.FactPOSApp) return;
+    if (window.FactHomeApp) return;
     const campo = $("srv"), caja = $("tec");
     campo.setAttribute("inputmode", "none");
     let ultimo = 0;
@@ -148,7 +148,7 @@
   let arrancó = false;
   const arrancar = () => { if (!arrancó) { arrancó = true; iniciar(); } };
   window.addEventListener("pywebviewready", arrancar);
-  if (window.FactPOSApp) arrancar(); else setTimeout(arrancar, 1500);
+  if (window.FactHomeApp) arrancar(); else setTimeout(arrancar, 1500);
 </script>
 </body>
 </html>

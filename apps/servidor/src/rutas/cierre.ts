@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { contextoCaja } from "../contexto.js";
-import { esNegocioDeMesas } from "@factpos/compartido";
+import { esNegocioDeMesas } from "@facthome/compartido";
 import { leerToken } from "../sesion.js";
 import { usuarioVigente } from "./sesion.js";
 import { FORMAS_CONTADAS, diferenciaCierre, efectivoContado, efectivoEsperado, esperadoPorForma } from "./cuadre.js";

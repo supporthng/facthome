@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * En el celular (navegador, no la app ya instalada): explica cómo poner FactPOS en la pantalla de inicio,
+ * En el celular (navegador, no la app ya instalada): explica cómo poner FactHome en la pantalla de inicio,
  * con los pasos de iPhone o de Android según el equipo. Los pasos se ven siempre (sin tener que abrirlos) y el aviso
  * vuelve a salir cada vez hasta que la app esté puesta en la pantalla de inicio; «Cerrar» solo lo quita de esta visita.
  */
@@ -27,7 +27,7 @@ export function AgregarAInicio({ siempre = false }: { siempre?: boolean }) {
   return (
     <div style={caja} role="note">
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-        <b>Ponga FactPOS en la pantalla de inicio</b>
+        <b>Ponga FactHome en la pantalla de inicio</b>
         <button type="button" className="enlace pequeno" onClick={cerrar} aria-label="Cerrar">Cerrar</button>
       </div>
       {esIphone ? (
@@ -35,7 +35,7 @@ export function AgregarAInicio({ siempre = false }: { siempre?: boolean }) {
           <li>Abra esta página en <b>Safari</b> (si está en otro navegador, copie el enlace y ábralo en Safari).</li>
           <li>Toque el botón <b>Compartir</b> (el cuadro con una flecha hacia arriba, abajo en la pantalla).</li>
           <li>Baje y toque <b>«Añadir a pantalla de inicio»</b>.</li>
-          <li>Toque <b>Añadir</b>. Ya tiene el icono de FactPOS junto a sus otras apps.</li>
+          <li>Toque <b>Añadir</b>. Ya tiene el icono de FactHome junto a sus otras apps.</li>
         </ol>
       ) : (
         <div style={{ marginTop: 8 }}>
@@ -45,7 +45,7 @@ export function AgregarAInicio({ siempre = false }: { siempre?: boolean }) {
           <ol style={{ margin: "8px 0 0", paddingLeft: 20 }}>
             <li>En <b>Chrome</b>, toque los <b>tres puntos</b> (⋮) arriba a la derecha.</li>
             <li>Toque <b>«Instalar aplicación»</b> o <b>«Añadir a la pantalla de inicio»</b>.</li>
-            <li>Confirme con <b>Instalar</b> o <b>Añadir</b>. El icono de FactPOS aparece en su pantalla de inicio.</li>
+            <li>Confirme con <b>Instalar</b> o <b>Añadir</b>. El icono de FactHome aparece en su pantalla de inicio.</li>
           </ol>
         </div>
       )}

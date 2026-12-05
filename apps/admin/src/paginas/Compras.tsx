@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { vencimientoDot } from "@factpos/compartido";
+import { vencimientoDot } from "@facthome/compartido";
 import { api, rd, num, hoy } from "../api";
 import { Aviso, Encabezado, SelectorAlmacen, SelectorProducto, SelectorSucursal, Tabla, useCatalogo, useDatos } from "../ui";
 
@@ -204,7 +204,7 @@ function CrearProductoCompra({ item, proveedorId, onCerrar, onCreado }: {
         // Con el código del proveedor guardado, la próxima factura de este proveedor empareja este producto sola
         proveedores: proveedorId ? [{ proveedorId, codigoProveedor: cod ? cod.slice(0, 40) : null, ultimoCosto: String(Math.round(item.costo * 100) / 100), principal: true }] : [],
       } });
-      window.dispatchEvent(new Event("factpos:catalogo"));
+      window.dispatchEvent(new Event("facthome:catalogo"));
       onCreado(r.id);
     } catch (e) { setMsg((e as Error).message); setGuardando(false); }
   };
@@ -367,7 +367,7 @@ function NuevaCompra({ onCerrar, onRegistrada, borrador }: { onCerrar: () => voi
     ? `Facturas leídas este mes: ${lector.datos.usadas} de ${lector.datos.cupo}`
     : (lector.datos as { error?: string } | undefined)?.error
       ? `no se pudo consultar al portal (${(lector.datos as { error?: string }).error}).`
-      : "el portal de FactPOS todavía no tiene activada la lectura con IA.";
+      : "el portal de FactHome todavía no tiene activada la lectura con IA.";
   /** Lee un archivo con la IA: el servidor trabaja en segundo plano y aquí se consulta cada 3 s (hasta 3 min) */
   const leerUno = async (archivo: File): Promise<FacturaLeida> => {
     const { tipo, datos } = await prepararArchivo(archivo);

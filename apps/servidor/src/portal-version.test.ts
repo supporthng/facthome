@@ -13,9 +13,9 @@ describe("portal: última versión", () => {
     expect(portal).toMatch(/motivoVersion = `no se pudo leer GitHub: \$\{\(e as Error\)\.message\}`/);
     expect(portal).toMatch(/Todavía no hay versiones publicadas\$\{motivoUltimaVersion\(\)/);
   });
-  it("sigue buscando la versión en el ZIP FactPOS-Instalador-X.Y.Z.zip de «ultima»", () => {
+  it("sigue buscando la versión en el ZIP FactHome-Instalador-X.Y.Z.zip de «ultima»", () => {
     expect(portal).toMatch(/x\.tag_name === "ultima" \|\| \/\^v\\d\+\\\.\\d\+\\\.\\d\+\$\/\.test\(x\.tag_name\)/);
-    expect(portal).toMatch(/FactPOS-Instalador-\(\\d\+\\\.\\d\+\\\.\\d\+\)\\\.zip/);
+    expect(portal).toMatch(/FactHome-Instalador-\(\\d\+\\\.\\d\+\\\.\\d\+\)\\\.zip/);
   });
 
   it("la descarga no falla con «GitHub 401»: si el token no sirve usa la dirección pública", () => {

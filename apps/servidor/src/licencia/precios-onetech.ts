@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 
 /**
- * Onetech es la matriz de planes y precios. El portal de FactPOS baja de ahí (GET /api/precios) la tabla de ediciones y niveles
+ * Onetech es la matriz de planes y precios. El portal de FactHome baja de ahí (GET /api/precios) la tabla de ediciones y niveles
  * y la guarda como respaldo. Los planes «nivel-basico / nivel-pro / nivel-empresarial» (los que usa la venta de Onetech para crear
  * la licencia) se mantienen al día con ese precio y su límite de cajas. Si Onetech no responde se usa la última copia buena.
  */
@@ -21,7 +21,7 @@ export async function desgloseOnetech(edicionPropuesta: string, p: { nivel: stri
   const edicion = EDICION_ONETECH[edicionPropuesta];
   if (!edicion) throw new ErrorNegocio("Esa edición todavía no tiene precio en Onetech: cree la propuesta sin cotización", 400);
   const u = new URL(URL_DESGLOSE());
-  u.search = new URLSearchParams({ producto: "factpos", edicion, nivel: p.nivel, periodo: p.periodo, sucursales: String(p.sucursales), licencias: String(p.licencias) }).toString();
+  u.search = new URLSearchParams({ producto: "facthome", edicion, nivel: p.nivel, periodo: p.periodo, sucursales: String(p.sucursales), licencias: String(p.licencias) }).toString();
   let r: Response;
   try { r = await fetch(u, { signal: AbortSignal.timeout(10_000), headers: { Accept: "application/json" } }); }
   catch (e) { throw new ErrorNegocio(`No se pudo consultar a Onetech: ${(e as Error).message}`, 502); }
@@ -39,7 +39,7 @@ const Nivel = z.object({ id: z.string(), nombre: z.string(), incluye: z.string()
 const Respuesta = z.object({
   moneda: z.literal("DOP"), tasa: z.number().positive(), soporteAnual: z.number().nullable().optional(),
   productos: z.object({
-    factpos: z.object({
+    facthome: z.object({
       nombre: z.string(),
       ediciones: z.array(z.object({ id: z.string(), nombre: z.string(), precios: Periodos, niveles: z.array(Nivel).nullable() })).min(1),
     }),
@@ -67,7 +67,7 @@ export async function sincronizarPrecios(): Promise<{ planes: number; sincroniza
     throw new ErrorNegocio(`No se pudieron bajar los precios de Onetech: ${msg}`, 502);
   }
   // Precio por sucursal de la edición base (la que usa la venta de Onetech cuando no hay otra edición), por nivel
-  const base = datos.productos.factpos.ediciones.find((e) => e.id === "base") ?? datos.productos.factpos.ediciones[0];
+  const base = datos.productos.facthome.ediciones.find((e) => e.id === "base") ?? datos.productos.facthome.ediciones[0];
   let planes = 0;
   for (const [i, n] of (base.niveles ?? []).entries()) {
     if (n.precios.mensual == null) continue;

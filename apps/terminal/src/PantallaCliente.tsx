@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { temaTerminal } from "@factpos/compartido";
+import { temaTerminal } from "@facthome/compartido";
 import { LogoSinFondo } from "./LogoSinFondo";
 import { rd } from "./api";
 import {
@@ -44,7 +44,7 @@ export function PantallaCliente() {
 
   const hayLineas = !!carrito && carrito.lineas.length > 0;
   const graciasVigente = !hayLineas && gracias && ahora - gracias.en < SEGUNDOS_GRACIAS * 1000;
-  const nombre = marca?.empresa ?? "FactPOS";
+  const nombre = marca?.empresa ?? "FactHome";
   const logo = marca?.logo ? <LogoSinFondo className="pc-logo" src={marca.logo} /> : null;
 
   if (graciasVigente) {

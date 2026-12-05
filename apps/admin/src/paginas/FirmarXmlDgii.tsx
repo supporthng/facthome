@@ -3,7 +3,7 @@ const INSTRUCTIVO = "https://dgii.gov.do/cicloContribuyente/facturacion/comproba
 
 /**
  * La postulación, las delegaciones de roles y la declaración jurada se firman con el «Aplicativo para firma digital» de la DGII
- * (la herramienta oficial; así la DGII siempre acepta la firma). FactPOS firma por su cuenta los comprobantes y las aprobaciones.
+ * (la herramienta oficial; así la DGII siempre acepta la firma). FactHome firma por su cuenta los comprobantes y las aprobaciones.
  */
 export function FirmarXmlDgii() {
   return (
@@ -17,7 +17,7 @@ export function FirmarXmlDgii() {
         <a className="boton primario" href={DESCARGA} target="_blank" rel="noopener noreferrer">Descargar el firmador de la DGII</a>
         <a className="enlace" href={INSTRUCTIVO} target="_blank" rel="noopener noreferrer">Instructivo (PDF)</a>
       </div>
-      <p className="suave pequeno" style={{ marginBottom: 0 }}>Los comprobantes del set de pruebas y las aprobaciones comerciales no pasan por aquí: FactPOS los firma al enviarlos.</p>
+      <p className="suave pequeno" style={{ marginBottom: 0 }}>Los comprobantes del set de pruebas y las aprobaciones comerciales no pasan por aquí: FactHome los firma al enviarlos.</p>
     </div>
   );
 }

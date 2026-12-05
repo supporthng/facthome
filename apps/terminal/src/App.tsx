@@ -9,8 +9,8 @@ import { Venta, Modal, ConsultaPrecios } from "./Venta";
 import { PinSupervisor } from "./Operaciones";
 import { TurnoCaja } from "./Turno";
 import { PantallaMesero } from "./Mesero";
-import { temaTerminal, marcaEfectiva } from "@factpos/compartido";
-import { SimboloFactPOS } from "./Logo";
+import { temaTerminal, marcaEfectiva } from "@facthome/compartido";
+import { SimboloFactHome } from "./Logo";
 
 export interface ConfigCaja {
   id: string;
@@ -30,7 +30,7 @@ export interface ConfigCaja {
   aforoActivo?: boolean;
   /** Funciones de Seguridad que cambian la pantalla de venta */
   funciones?: { sinComprobante: boolean };
-  marca: { logo: string | null; primario: string; secundario: string | null; logoEnTicket: boolean; usarColores?: boolean; formato?: Partial<import("@factpos/compartido").FormatoTicket>; pantallaCliente?: Partial<import("./pantalla-cliente").ConfigPantalla> };
+  marca: { logo: string | null; primario: string; secundario: string | null; logoEnTicket: boolean; usarColores?: boolean; formato?: Partial<import("@facthome/compartido").FormatoTicket>; pantallaCliente?: Partial<import("./pantalla-cliente").ConfigPantalla> };
   direccion?: string | null;
   telefono?: string | null;
 }
@@ -42,7 +42,7 @@ function aplicarMarca(m: ConfigCaja["marca"]) {
 }
 let marcaActual: ConfigCaja["marca"] | null = null;
 // Al cambiar de tema claro/oscuro, los colores de la marca se recalculan para ese fondo
-window.addEventListener("factpos:tema", () => { if (marcaActual) aplicarMarca(marcaActual); });
+window.addEventListener("facthome:tema", () => { if (marcaActual) aplicarMarca(marcaActual); });
 export interface Usuario { id: string; nombre: string; tienePin?: boolean; /** mesero: entra directo al salón, sin turno ni cobro */ soloSalon?: boolean }
 export interface Turno { id: string; abiertoEn: string; fondoInicial: string; usuarioId: string; usuario: string }
 
@@ -53,7 +53,7 @@ const MINUTOS_INACTIVIDAD = 5;
 
 /** Desvincula esta PC del servidor actual: borra lo guardado y vuelve a buscar los servidores de la red para elegir otro. */
 function cambiarServidor() {
-  try { localStorage.removeItem("factpos.terminal"); } catch { /* sin almacenamiento */ }
+  try { localStorage.removeItem("facthome.terminal"); } catch { /* sin almacenamiento */ }
   fijarSesionCaja(null);
   location.reload();
 }
@@ -67,8 +67,8 @@ function AppInterna() {
   // Si el servidor dice que la sesión terminó, se vuelve a la pantalla del PIN
   useEffect(() => {
     const f = () => salir();
-    window.addEventListener("factpos:sesion-vencida", f);
-    return () => window.removeEventListener("factpos:sesion-vencida", f);
+    window.addEventListener("facthome:sesion-vencida", f);
+    return () => window.removeEventListener("facthome:sesion-vencida", f);
   }, []);
   const [turno, setTurno] = useState<Turno | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -82,16 +82,16 @@ function AppInterna() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && d.enRed === false) {
-          try { localStorage.removeItem("factpos.terminal"); } catch { /* sin almacenamiento */ }
+          try { localStorage.removeItem("facthome.terminal"); } catch { /* sin almacenamiento */ }
           fijarSesionCaja(null); setUsuario(null); setConfig(null); setAjustes(null);
         }
       }).catch(() => { /* no es la aplicación de escritorio o no responde: se deja como está */ });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Seguridad de la caja: con el turno abierto, salir de FactPOS necesita la aprobación de un supervisor
+  // Seguridad de la caja: con el turno abierto, salir de FactHome necesita la aprobación de un supervisor
   const [saliendo, setSaliendo] = useState(false);
   const [cambiando, setCambiando] = useState(false);
-  // Sin conexión con el servidor no hay dónde validar el PIN: en la pantalla del PIN se deja cerrar FactPOS sin él
+  // Sin conexión con el servidor no hay dónde validar el PIN: en la pantalla del PIN se deja cerrar FactHome sin él
   const [sinServidor, setSinServidor] = useState(false);
   useEffect(() => {
     if (!saliendo || !ajustes) { setSinServidor(false); return; }
@@ -103,7 +103,7 @@ function AppInterna() {
   const [bienvenida, setBienvenida] = useState<{ usuario: string; fondo: string } | null>(null);
   const [minimizando, setMinimizando] = useState(false);
   const [bloqueada, setBloqueada] = useState(false);
-  const electron = (window as unknown as { factpos?: { turno?: (v: boolean) => void; alIntentarCerrar?: (f: () => void) => void; cerrar?: () => void; alIntentarMinimizar?: (f: () => void) => void; minimizar?: () => void } }).factpos;
+  const electron = (window as unknown as { facthome?: { turno?: (v: boolean) => void; alIntentarCerrar?: (f: () => void) => void; cerrar?: () => void; alIntentarMinimizar?: (f: () => void) => void; minimizar?: () => void } }).facthome;
   // Minimizar la caja (Windows+D, etc.) también necesita el permiso de un supervisor
   useEffect(() => { electron?.alIntentarMinimizar?.(() => setMinimizando(true)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Inactividad: pasados unos minutos sin tocar la caja se bloquea y pide el PIN de quien está en caja (la venta en curso se conserva)
@@ -132,9 +132,9 @@ function AppInterna() {
   turnoRef.current = turno;
   useEffect(() => {
     electron?.alIntentarCerrar?.(() => setSaliendo(true)); // Alt+F4, cerrar la ventana o Ctrl+Mayús+Q con el turno abierto
-    const f = () => { if (turnoRef.current) setSaliendo(true); else if (confirm("¿Cerrar FactPOS?")) cerrarTodo(); };
-    window.addEventListener("factpos:salir-sistema", f);
-    return () => window.removeEventListener("factpos:salir-sistema", f);
+    const f = () => { if (turnoRef.current) setSaliendo(true); else if (confirm("¿Cerrar FactHome?")) cerrarTodo(); };
+    window.addEventListener("facthome:salir-sistema", f);
+    return () => window.removeEventListener("facthome:salir-sistema", f);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // En la aplicación de escritorio se cierra el programa; en un navegador no se puede cerrar la pestaña a la fuerza:
   // se cierra la sesión y queda una pantalla de «Caja cerrada» (nunca se vuelve a las ventas).
@@ -143,7 +143,7 @@ function AppInterna() {
     fijarSesionCaja(null); setUsuario(null); setTurno(undefined); setSaliendo(false); setCerrada(true);
     try { window.close(); } catch { /* el navegador no lo permite */ }
   };
-  const aprobadoSalir = () => { window.dispatchEvent(new Event("factpos:antes-salir")); setTimeout(cerrarTodo, 200); };
+  const aprobadoSalir = () => { window.dispatchEvent(new Event("facthome:antes-salir")); setTimeout(cerrarTodo, 200); };
 
   // Configuración de la caja. Si el servidor no responde, la última guardada en esta caja
   // (así se puede seguir vendiendo en contingencia).
@@ -183,27 +183,27 @@ function AppInterna() {
     </Modal>
   ) : null;
   const ventanaSalir = saliendo && ajustes && !usuario && sinServidor ? (
-    <Modal titulo="Cerrar FactPOS" onCerrar={() => setSaliendo(false)}>
-      <p>No hay conexión con el servidor, así que no se puede comprobar un PIN. Como no hay ninguna sesión abierta, puede cerrar FactPOS.</p>
-      <button className="boton primario ancho" onClick={aprobadoSalir}>Cerrar FactPOS</button>
+    <Modal titulo="Cerrar FactHome" onCerrar={() => setSaliendo(false)}>
+      <p>No hay conexión con el servidor, así que no se puede comprobar un PIN. Como no hay ninguna sesión abierta, puede cerrar FactHome.</p>
+      <button className="boton primario ancho" onClick={aprobadoSalir}>Cerrar FactHome</button>
       <button className="boton ancho" style={{ marginTop: 8 }} onClick={() => setSaliendo(false)}>Volver a la caja</button>
     </Modal>
   ) : saliendo && ajustes && !usuario ? (
-    <Modal titulo="Cerrar FactPOS" onCerrar={() => setSaliendo(false)}>
+    <Modal titulo="Cerrar FactHome" onCerrar={() => setSaliendo(false)}>
       <p>Para cerrar la caja escriba el PIN de un supervisor o administrador.</p>
-      <PinSupervisor ajustes={ajustes} permiso="caja.salir" textoBoton="Autorizar y cerrar FactPOS" enfocar onAprobado={aprobadoSalir} />
+      <PinSupervisor ajustes={ajustes} permiso="caja.salir" textoBoton="Autorizar y cerrar FactHome" enfocar onAprobado={aprobadoSalir} />
       <button className="boton ancho" style={{ marginTop: 8 }} onClick={() => setSaliendo(false)}>Volver a la caja</button>
     </Modal>
   ) : saliendo && ajustes && turno === null ? (
-    <Modal titulo="Cerrar FactPOS" onCerrar={() => setSaliendo(false)}>
-      <p>El turno ya está cerrado. Al cerrar FactPOS podrá apagar el equipo o volver a abrir la caja desde su acceso directo.</p>
-      <button className="boton primario ancho" onClick={aprobadoSalir}>Cerrar FactPOS</button>
+    <Modal titulo="Cerrar FactHome" onCerrar={() => setSaliendo(false)}>
+      <p>El turno ya está cerrado. Al cerrar FactHome podrá apagar el equipo o volver a abrir la caja desde su acceso directo.</p>
+      <button className="boton primario ancho" onClick={aprobadoSalir}>Cerrar FactHome</button>
       <button className="boton ancho" style={{ marginTop: 8 }} onClick={() => setSaliendo(false)}>Volver a la caja</button>
     </Modal>
   ) : saliendo && ajustes ? (
     <Modal titulo="Hay un turno abierto" onCerrar={() => setSaliendo(false)}>
-      <p>No se puede cerrar FactPOS con el turno abierto. Cierre el turno en <b>Turno y cierre</b>, o pida a un supervisor que autorice la salida.</p>
-      <PinSupervisor ajustes={ajustes} permiso="caja.salir" textoBoton="Autorizar y cerrar FactPOS" enfocar onAprobado={aprobadoSalir} />
+      <p>No se puede cerrar FactHome con el turno abierto. Cierre el turno en <b>Turno y cierre</b>, o pida a un supervisor que autorice la salida.</p>
+      <PinSupervisor ajustes={ajustes} permiso="caja.salir" textoBoton="Autorizar y cerrar FactHome" enfocar onAprobado={aprobadoSalir} />
       <button className="boton ancho" style={{ marginTop: 8 }} onClick={() => setSaliendo(false)}>Volver a la caja</button>
     </Modal>
   ) : null;
@@ -222,12 +222,12 @@ function AppInterna() {
   if (cerrada) return <Pantalla><h2>Caja cerrada</h2><p className="suave">Ya puede cerrar esta ventana.</p><button className="boton ancho" onClick={() => location.reload()}>Abrir de nuevo</button></Pantalla>;
   if (ajustes && error && !config) {
     // Esta PC ya tiene su caja: un fallo de conexión nunca la desconfigura, solo se reintenta
-    return <Pantalla><h2>Sin conexión con el servidor</h2><p className="error">{error}</p><p className="suave">Esta caja sigue asignada. Revise que el servidor esté encendido.</p><button className="boton ancho" onClick={() => { setError(""); setAjustes({ ...ajustes }); }}>Reintentar</button><button className="enlace" onClick={aprobadoSalir}>Cerrar FactPOS</button></Pantalla>;
+    return <Pantalla><h2>Sin conexión con el servidor</h2><p className="error">{error}</p><p className="suave">Esta caja sigue asignada. Revise que el servidor esté encendido.</p><button className="boton ancho" onClick={() => { setError(""); setAjustes({ ...ajustes }); }}>Reintentar</button><button className="enlace" onClick={aprobadoSalir}>Cerrar FactHome</button></Pantalla>;
   }
   if (!ajustes) {
-    return <Configurar inicial={ajustes} error={error} onListo={(a) => { guardarAjustes(a); setError(""); setAjustes(a); }} onCerrar={() => { window.dispatchEvent(new Event("factpos:antes-salir")); setTimeout(cerrarTodo, 200); }} />;
+    return <Configurar inicial={ajustes} error={error} onListo={(a) => { guardarAjustes(a); setError(""); setAjustes(a); }} onCerrar={() => { window.dispatchEvent(new Event("facthome:antes-salir")); setTimeout(cerrarTodo, 200); }} />;
   }
-  if (!config) return <Pantalla><p className="suave">Conectando con el servidor…</p><button className="enlace" onClick={aprobadoSalir}>Cerrar FactPOS</button></Pantalla>;
+  if (!config) return <Pantalla><p className="suave">Conectando con el servidor…</p><button className="enlace" onClick={aprobadoSalir}>Cerrar FactHome</button></Pantalla>;
   if (!usuario) return <><ElegirUsuario ajustes={ajustes} config={config} onElegir={setUsuario} onCerrar={() => setSaliendo(true)} onCambiar={() => setCambiando(true)} />{ventanaSalir}{ventanaCambiar}{ventanaMin}</>;
   if (usuario.soloSalon) return <><PantallaMesero ajustes={ajustes} config={config} usuario={usuario} onSalir={salir} />{pantallaBloqueo}</>;
   if (turno === undefined) return <Pantalla><p className="suave">Cargando turno…</p></Pantalla>;
@@ -242,7 +242,7 @@ function AppInterna() {
 
 /** Ventas en pausa guardadas en esta caja (aunque sean de otro cajero): impiden cerrar el turno */
 function contarPausadas(cajaId: string): number {
-  try { const v = JSON.parse(localStorage.getItem(`factpos.pausadas.${cajaId}`) ?? "[]"); return Array.isArray(v) ? v.length : 0; } catch { return 0; }
+  try { const v = JSON.parse(localStorage.getItem(`facthome.pausadas.${cajaId}`) ?? "[]"); return Array.isArray(v) ? v.length : 0; } catch { return 0; }
 }
 
 function TurnoAjeno({ ajustes, config, usuario, turno, onSalir, onCerrado }: {
@@ -270,7 +270,7 @@ function Pantalla({ children }: { children: React.ReactNode }) {
   return (
     <div className="pantalla-centro">
       <div className="tarjeta-centro">
-        <div className="marca con-icono"><SimboloFactPOS tamano={36} /><span>Fact<span>POS</span></span></div>
+        <div className="marca con-icono"><SimboloFactHome tamano={36} /><span>Fact<span>Home</span></span></div>
         {children}
       </div>
     </div>
@@ -279,20 +279,20 @@ function Pantalla({ children }: { children: React.ReactNode }) {
 
 interface Encontrado { url: string; empresa: string | null; sucursales: string[]; equipo: string }
 
-/** Pregunta a una dirección si es un servidor FactPOS (responde /descubrir). */
+/** Pregunta a una dirección si es un servidor FactHome (responde /descubrir). */
 async function probar(url: string, ms = 800): Promise<Encontrado | null> {
   try {
     const r = await fetch(`${url}/descubrir`, { signal: AbortSignal.timeout(ms) });
     if (!r.ok) return null;
     const d = await r.json();
-    return d?.producto === "FactPOS" ? { url, empresa: d.empresa, sucursales: d.sucursales ?? [], equipo: d.equipo } : null;
+    return d?.producto === "FactHome" ? { url, empresa: d.empresa, sucursales: d.sucursales ?? [], equipo: d.equipo } : null;
   } catch { return null; }
 }
 
 /**
  * Búsqueda del servidor de la sucursal, en este orden:
  *  1. Si esta pantalla la sirve el servidor (lo normal), es ese.
- *  2. El nombre factpos.local (el servidor lo anuncia en la red).
+ *  2. El nombre facthome.local (el servidor lo anuncia en la red).
  *  3. Recorre las redes locales más comunes buscando quién responde.
  */
 async function buscarServidores(avance: (texto: string) => void, alEncontrar: (e: Encontrado) => void, todos = false) {
@@ -314,11 +314,11 @@ async function buscarServidores(avance: (texto: string) => void, alEncontrar: (e
     if (e) { anotar(e); if (!todos) return; }
   }
   // La aplicación de escritorio busca por UDP en la red (como el instalador) y, si hace falta, barre las redes de este equipo;
-  // al mismo tiempo se prueba el nombre factpos.local. En un navegador /descubrir-red no existe y se sigue con lo demás.
+  // al mismo tiempo se prueba el nombre facthome.local. En un navegador /descubrir-red no existe y se sigue con lo demás.
   avance("Buscando el servidor en la red…");
   const delEscritorio = fetch("/descubrir-red", { signal: AbortSignal.timeout(9000), cache: "no-store" })
     .then((r) => (r.ok ? r.json() : [])).then((l) => (Array.isArray(l) ? (l as Encontrado[]) : [])).catch(() => [] as Encontrado[]);
-  const [porNombre, lista] = await Promise.all([probar("http://factpos.local:3000", 1500), delEscritorio]);
+  const [porNombre, lista] = await Promise.all([probar("http://facthome.local:3000", 1500), delEscritorio]);
   if (lista.length) lista.forEach(anotar); else anotar(porNombre); // el mismo servidor por IP y por nombre no se ofrece dos veces
   if (vistos.size && !todos) return;
   if (todos && lista.length) return; // el escritorio ya buscó en toda la red
@@ -377,7 +377,7 @@ function Configurar({ inicial, error, onListo, onCerrar }: { inicial: Ajustes | 
     setEncontrados([]);
     setCajas(null);
     setMsg("");
-    // Un mismo servidor puede aparecer por varias direcciones (localhost, su IP, factpos.local): se muestra una sola vez, con la más directa
+    // Un mismo servidor puede aparecer por varias direcciones (localhost, su IP, facthome.local): se muestra una sola vez, con la más directa
     const porServidor = new Map<string, Encontrado>();
     const rango = (u: string) => { const h = new URL(u).hostname; return h === "localhost" || h === "127.0.0.1" ? 0 : /^\d+\.\d+\.\d+\.\d+$/.test(h) ? 1 : 2; };
     await buscarServidores(setAvance, (e) => {
@@ -407,7 +407,7 @@ function Configurar({ inicial, error, onListo, onCerrar }: { inicial: Ajustes | 
         </div>
         {msg && <p className="error">{msg}</p>}
         <button className="enlace" onClick={() => setCajas(null)}>Elegir otro servidor</button>
-        <button className="enlace" onClick={onCerrar}>Cerrar FactPOS</button>
+        <button className="enlace" onClick={onCerrar}>Cerrar FactHome</button>
       </Pantalla>
     );
   }
@@ -421,7 +421,7 @@ function Configurar({ inicial, error, onListo, onCerrar }: { inicial: Ajustes | 
           <p className="suave">{encontrados.length > 1 ? "Se encontraron varios servidores. ¿Cuál es el de esta sucursal?" : "Se encontró este servidor. Tóquelo para conectar esta caja."}</p>
           {encontrados.map((e) => (
             <button key={e.url} className="opcion" onClick={() => elegirServidor(e.url)}>
-              <b>{e.empresa ?? "FactPOS"}</b> <span className="suave">{e.sucursales.join(", ")} · {e.url.replace("http://", "")}</span>
+              <b>{e.empresa ?? "FactHome"}</b> <span className="suave">{e.sucursales.join(", ")} · {e.url.replace("http://", "")}</span>
             </button>
           ))}
         </div>
@@ -442,7 +442,7 @@ function Configurar({ inicial, error, onListo, onCerrar }: { inicial: Ajustes | 
         )
         : <button className="enlace" onClick={() => setManual(true)}>Escribir la dirección a mano</button>)}
       {/* Sin servidor no hay PIN que validar: se puede cerrar el programa sin clave */}
-      <button className="enlace" onClick={onCerrar}>Cerrar FactPOS</button>
+      <button className="enlace" onClick={onCerrar}>Cerrar FactHome</button>
     </Pantalla>
   );
 }
@@ -515,7 +515,7 @@ function ElegirUsuario({ ajustes, config, onElegir, bloqueo, onCerrar, onCambiar
       {msg && <p className="error">{msg}</p>}
       {onCerrar && (
         <div className="fila-enlaces">
-          <button className="enlace" onClick={onCerrar}>Cerrar FactPOS</button>
+          <button className="enlace" onClick={onCerrar}>Cerrar FactHome</button>
           {onCambiar && <button className="enlace" onClick={onCambiar}>Cambiar de servidor</button>}
         </div>
       )}
@@ -542,7 +542,7 @@ function AbrirTurno({ ajustes, config, usuario, onAbierto, recargar, onSalir, on
   ajustes: Ajustes; config: ConfigCaja; usuario: Usuario; onAbierto: (fondo: string) => void; recargar: () => void; onSalir: () => void; onCerrarSistema: () => void;
 }) {
   /** El conteo en curso se guarda en esta sesión: si la pantalla se recarga o vuelve del PIN, lo contado no se pierde. */
-  const claveConteo = `factpos.conteo-apertura.${ajustes.cajaId}.${usuario.id}`;
+  const claveConteo = `facthome.conteo-apertura.${ajustes.cajaId}.${usuario.id}`;
   const conteoGuardado = (): Record<number, string> => {
     try { const v = JSON.parse(sessionStorage.getItem(claveConteo) ?? "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
   };
@@ -605,7 +605,7 @@ function AbrirTurno({ ajustes, config, usuario, onAbierto, recargar, onSalir, on
       <button className="boton primario ancho" onClick={abrir}>Abrir turno</button>
       <button className="boton ancho" onClick={() => setConsultando(true)}>Consultar precios</button>
       <button className="enlace" style={{ marginTop: 10 }} onClick={onSalir}>← Volver a la pantalla del PIN</button>
-      <button className="enlace" onClick={onCerrarSistema}>Cerrar FactPOS (para apagar el equipo)</button>
+      <button className="enlace" onClick={onCerrarSistema}>Cerrar FactHome (para apagar el equipo)</button>
       <p className="suave pequeno">Sin turno abierto solo se pueden consultar precios y existencias; para facturar hay que abrir el turno.</p>
       {msg && <p className="error">{msg}</p>}
       {consultando && <ConsultaPrecios ajustes={ajustes} onCerrar={() => setConsultando(false)} />}

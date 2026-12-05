@@ -78,10 +78,10 @@ export function Barra({ ajustes, onCerrar }: { ajustes: Ajustes; onCerrar: () =>
   const base = `/cajas/${ajustes.cajaId}`;
   const [estaciones, setEstaciones] = useState<Estacion[] | null>(null);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [elegida, setElegida] = useState<string>(() => { try { return localStorage.getItem("factpos.estacion") ?? ""; } catch { return ""; } });
+  const [elegida, setElegida] = useState<string>(() => { try { return localStorage.getItem("facthome.estacion") ?? ""; } catch { return ""; } });
   const [cola, setCola] = useState<Comanda[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [autoImprimir, setAutoImprimir] = useState<boolean>(() => { try { return localStorage.getItem("factpos.estacion.imprimir") === "1"; } catch { return false; } });
+  const [autoImprimir, setAutoImprimir] = useState<boolean>(() => { try { return localStorage.getItem("facthome.estacion.imprimir") === "1"; } catch { return false; } });
   const [configurando, setConfigurando] = useState(false);
   const [porImprimir, setPorImprimir] = useState<Comanda[]>([]);
   const [, reloj] = useState(0);
@@ -121,8 +121,8 @@ export function Barra({ ajustes, onCerrar }: { ajustes: Ajustes; onCerrar: () =>
     return () => { vivo = false; window.clearInterval(t); };
   }, [ajustes.servidor, base, estacion?.id, estacion?.nombre, autoImprimir]);
 
-  const elegir = (id: string) => { setElegida(id); try { localStorage.setItem("factpos.estacion", id); } catch { /* sin almacenamiento */ } };
-  const cambiarAuto = (v: boolean) => { setAutoImprimir(v); try { localStorage.setItem("factpos.estacion.imprimir", v ? "1" : "0"); } catch { /* sin almacenamiento */ } };
+  const elegir = (id: string) => { setElegida(id); try { localStorage.setItem("facthome.estacion", id); } catch { /* sin almacenamiento */ } };
+  const cambiarAuto = (v: boolean) => { setAutoImprimir(v); try { localStorage.setItem("facthome.estacion.imprimir", v ? "1" : "0"); } catch { /* sin almacenamiento */ } };
   const marcar = async (c: Comanda, ruta: "lista" | "pendiente") => {
     try { await api(ajustes.servidor, `${base}/comandas/${c.id}/${ruta}`, { cuerpo: {} }); setCola((x) => x.map((y) => (y.id === c.id ? { ...y, estado: ruta === "lista" ? "LISTA" : "PENDIENTE" } : y))); }
     catch (e) { setError((e as Error).message); }

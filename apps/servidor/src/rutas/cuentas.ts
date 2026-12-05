@@ -1,7 +1,7 @@
 import { tasaPropina } from "./propina.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7, tieneMesas } from "@factpos/compartido";
+import { uuidv7, tieneMesas } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { contextoCaja, SQL_PRESENTACION, type PresentacionVenta } from "../contexto.js";
 import { crearComandas } from "./comandas.js";

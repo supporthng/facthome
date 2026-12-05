@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { leerCodigoBalanza, mejorOferta, formatoRD, variantesCodigoBarra } from "@factpos/compartido";
+import { leerCodigoBalanza, mejorOferta, formatoRD, variantesCodigoBarra } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { SQL_PRESENTACION, sucursalPropia, type PresentacionVenta } from "../contexto.js";
 import { tienePermiso, type SesionAdmin } from "../sesion.js";
@@ -162,7 +162,7 @@ export async function rutasVerificador(app: FastifyInstance) {
     const destino = ip ? `${ip}${puertoHost ? ":" + puertoHost : ""}` : host;
     // Solo se usa el enlace de INTERNET de la empresa (fijo; el cliente no necesita el WiFi y la ubicación limita el uso a la tienda).
     // Sin nombre de empresa configurado queda la dirección local de siempre.
-    const empresaCorta = (process.env.FACTPOS_EMPRESA ?? "").trim().toLowerCase();
+    const empresaCorta = (process.env.FACTHOME_EMPRESA ?? "").trim().toLowerCase();
     let suc = sucursal ?? sucursalPropia() ?? undefined;
     if (!suc) { const u = await pool.query<{ id: string }>("SELECT id FROM sucursales WHERE activo LIMIT 2"); if (u.rowCount === 1) suc = u.rows[0].id; }
     const codigo = suc ? (await pool.query<{ c: string | null }>("SELECT codigo_consulta AS c FROM configuracion_sucursal WHERE sucursal_id = $1", [suc])).rows[0]?.c : null;
@@ -238,7 +238,7 @@ export async function rutasVerificador(app: FastifyInstance) {
 
   /**
    * Las apps del verificador (Android y Windows) piden el PIN de un supervisor o administrador para cerrarse
-   * o cambiar de servidor. La comprobación es aquí: la clave es la misma de FactPOS, no una aparte.
+   * o cambiar de servidor. La comprobación es aquí: la clave es la misma de FactHome, no una aparte.
    * Máximo 10 PIN equivocados cada 10 minutos por equipo.
    */
   const fallos = new Map<string, { n: number; hasta: number }>();
@@ -357,7 +357,7 @@ export async function rutasVerificador(app: FastifyInstance) {
     permisoPrecios(req);
     const empresaId = z.string().uuid().parse(req.headers["x-empresa-id"]);
     const r = await pool.query<{ o: unknown; q: unknown; cw: unknown; w: string | null; a: unknown; s: unknown; u: unknown; rm: unknown }>("SELECT verificador->'mostrarOfertas' AS o, verificador->'mostrarQr' AS q, verificador->>'wifi' AS w, verificador->'consultaWeb' AS cw, verificador->'autoActualizar' AS a, verificador->'segundosOferta' AS s, verificador->'ubicaciones' AS u, verificador->'radioM' AS rm FROM configuracion_marca WHERE empresa_id = $1", [empresaId]);
-    const empresaCorta = (process.env.FACTPOS_EMPRESA ?? "").trim().toLowerCase();
+    const empresaCorta = (process.env.FACTHOME_EMPRESA ?? "").trim().toLowerCase();
     const ubicaciones = { ...(r.rows[0]?.u && typeof r.rows[0].u === "object" ? r.rows[0].u : {}) } as Record<string, { lat: number; lng: number }>;
     const propias = await pool.query<{ id: string; u: { lat: number; lng: number } }>(
       "SELECT cs.sucursal_id AS id, cs.ubicacion_tienda AS u FROM configuracion_sucursal cs JOIN sucursales s ON s.id = cs.sucursal_id WHERE s.empresa_id = $1 AND cs.ubicacion_tienda IS NOT NULL", [empresaId]);

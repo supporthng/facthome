@@ -5,7 +5,7 @@ import { pool } from "../db.js";
 import { TIPOS_ECF_SOPORTADOS } from "./xml.js";
 
 /**
- * ¿Puede FactPOS (el software) emitir e-CF según lo que exige la DGII para certificarse?
+ * ¿Puede FactHome (el software) emitir e-CF según lo que exige la DGII para certificarse?
  * Se revisa lo que el propio sistema tiene construido y, donde se puede, se detecta en ejecución
  * (rutas públicas, esquemas XSD). Lo que falta se explica paso a paso.
  * Fuente de los requisitos: «Proceso de Certificación para ser Emisor Electrónico» (DGII, julio 2025).
@@ -108,13 +108,13 @@ export async function verificarSoftware(app: FastifyInstance) {
   const hechos = Object.values(c?.pasos ?? {}).filter((x) => x.estado === "HECHO").length;
   r.push({ id: "autorizacion", titulo: "Autorización de la DGII", exige: "Completar los 15 pasos del proceso y que la DGII autorice como emisor electrónico.",
     estado: c?.autorizado ? "ok" : hechos > 0 ? "parcial" : "falta",
-    detalle: c?.autorizado ? "FactPOS está autorizado." : `${hechos} de 15 pasos completados.`,
+    detalle: c?.autorizado ? "FactHome está autorizado." : `${hechos} de 15 pasos completados.`,
     pasos: c?.autorizado ? [] : ["Marcar el avance en esta misma pantalla (Pasos del proceso).", "Completar las pruebas en el portal de certificación de la DGII.", "Presentar la declaración jurada firmada."] });
 
   const pendientes = r.filter((x) => x.estado !== "ok");
   return {
     puedeFacturar: pendientes.length === 0,
-    resumen: pendientes.length === 0 ? "FactPOS cumple todo lo que exige la DGII para facturar con e-CF." : `FactPOS todavía no puede facturar con e-CF en producción: ${pendientes.length} requisito(s) pendiente(s).`,
+    resumen: pendientes.length === 0 ? "FactHome cumple todo lo que exige la DGII para facturar con e-CF." : `FactHome todavía no puede facturar con e-CF en producción: ${pendientes.length} requisito(s) pendiente(s).`,
     requisitos: r, revisadoEn: new Date().toISOString(),
   };
 }

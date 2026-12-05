@@ -47,7 +47,7 @@ export function ConfigMovil() {
 
   return (
     <>
-      <Encabezado titulo="Configuración móvil" descripcion="Controle qué se ve y quién entra cuando se usa FactPOS desde el celular (pantalla angosta). Los permisos de cada rol siguen aplicando." />
+      <Encabezado titulo="Configuración móvil" descripcion="Controle qué se ve y quién entra cuando se usa FactHome desde el celular (pantalla angosta). Los permisos de cada rol siguen aplicando." />
       <Aviso texto={error} />
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       {!admin && <Aviso tipo="info" texto="Solo un administrador puede cambiar esta configuración." />}

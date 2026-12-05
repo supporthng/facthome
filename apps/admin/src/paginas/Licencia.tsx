@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { numeroLicencia } from "@factpos/compartido";
+import { numeroLicencia } from "@facthome/compartido";
 import { api, puede } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
 import { useFuncionSeguridad } from "../seguridad";
 
 /**
- * Licencia de FactPOS de esta empresa: estado, sucursales permitidas y
+ * Licencia de FactHome de esta empresa: estado, sucursales permitidas y
  * activación con la clave que entrega el proveedor. Se renueva sola cada 12 h.
  */
 interface EstadoLicencia {
@@ -39,7 +39,7 @@ export function Licencia() {
       await api(ruta, { cuerpo });
       setMsg({ t: ok, tipo: "ok" }); setClave("");
       await recargar();
-      window.dispatchEvent(new Event("factpos:licencia"));
+      window.dispatchEvent(new Event("facthome:licencia"));
     } catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
     finally { setTrabajando(false); }
   };
@@ -48,8 +48,8 @@ export function Licencia() {
   const d = datos;
   return (
     <>
-      {solicitando && <SolicitarActivacion d={d} onCerrar={() => setSolicitando(false)} onEnviada={async () => { setSolicitando(false); await recargar(); window.dispatchEvent(new Event("factpos:licencia")); }} />}
-      <Encabezado titulo="Licencia de FactPOS"
+      {solicitando && <SolicitarActivacion d={d} onCerrar={() => setSolicitando(false)} onEnviada={async () => { setSolicitando(false); await recargar(); window.dispatchEvent(new Event("facthome:licencia")); }} />}
+      <Encabezado titulo="Licencia de FactHome"
         descripcion="La licencia se cobra por sucursal. Se renueva sola con su proveedor; aquí ve su estado y la activa con la clave que le dieron." />
       {d.mensaje && <Aviso texto={d.mensaje} tipo={d.permiteVender ? "info" : "error"} />}
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
@@ -87,7 +87,7 @@ export function Licencia() {
             </>
           ) : (
             <>
-              <h3 style={{ marginTop: 0 }}>¿Le gusta FactPOS?</h3>
+              <h3 style={{ marginTop: 0 }}>¿Le gusta FactHome?</h3>
               <p className="suave pequeno">Solicite su licencia: elija el plan, déjenos sus datos y nos comunicamos con usted para confirmar el pago y activarla. No pierde nada de lo que ya cargó.</p>
               <button className="boton primario" disabled={!admin} onClick={() => setSolicitando(true)}>Solicitar activación</button>
               {!admin && <p className="suave pequeno">Solo un administrador puede solicitarla.</p>}
@@ -104,7 +104,7 @@ export function Licencia() {
               setTrabajando(true); setMsg(null);
               try {
                 const r = await api<{ activada?: boolean; solicitud?: { estado: string } | null; estado: string }>("/central/licencia/comprobar", { cuerpo: {} });
-                await recargar(); window.dispatchEvent(new Event("factpos:licencia"));
+                await recargar(); window.dispatchEvent(new Event("facthome:licencia"));
                 if (r.solicitud?.estado === "ASIGNADA") setMsg({ t: "¡Su licencia fue aprobada y ya está aplicada! Abajo puede verla y descargarla.", tipo: "ok" });
                 else if (r.solicitud?.estado === "SUSPENDIDA") setMsg({ t: "Su licencia está suspendida. Comuníquese con su proveedor.", tipo: "error" });
                 else setMsg({ t: "Todavía no la han aprobado. Se aplica sola cuando la activen.", tipo: "ok" });
@@ -127,7 +127,7 @@ export function Licencia() {
       )}
 
       {d.activada && !d.local && <MiLicencia d={d} onError={(t) => setMsg({ t, tipo: "error" })} />}
-      {!d.local && <Traslado d={d} admin={admin} onCambio={async () => { await recargar(); window.dispatchEvent(new Event("factpos:licencia")); }} />}
+      {!d.local && <Traslado d={d} admin={admin} onCambio={async () => { await recargar(); window.dispatchEvent(new Event("facthome:licencia")); }} />}
 
       {d.local ? (
         <div className="panel"><p className="suave" style={{ margin: 0 }}>
@@ -137,9 +137,9 @@ export function Licencia() {
       ) : (
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>{d.activada ? "Cambiar o volver a activar la licencia" : "¿Ya tiene una clave de activación?"}</h3>
-        <p className="suave">Escriba la clave de activación que le entregó su proveedor (empieza con FPS-). Solo se usa una vez por instalación.</p>
+        <p className="suave">Escriba la clave de activación que le entregó su proveedor (empieza con FHS-). Solo se usa una vez por instalación.</p>
         <div className="en-linea">
-          <input className="mono" value={clave} onChange={(e) => setClave(e.target.value.toUpperCase())} placeholder={d.clave ?? "FPS-XXXX-XXXX-XXXX-XXXX"} maxLength={24} disabled={!admin} />
+          <input className="mono" value={clave} onChange={(e) => setClave(e.target.value.toUpperCase())} placeholder={d.clave ?? "FHS-XXXX-XXXX-XXXX-XXXX"} maxLength={24} disabled={!admin} />
           <button className="boton primario" disabled={!admin || trabajando || clave.replace(/[^A-Z0-9]/g, "").length < 16}
             onClick={() => accion("/central/licencia/activar", { clave }, "Licencia activada")}>Activar</button>
         </div>
@@ -293,7 +293,7 @@ function Traslado({ d, admin, onCambio }: { d: EstadoLicencia; admin: boolean; o
               <p className="pequeno">Carpeta con todos los datos: <span className="mono">{hecho.carpeta}</span></p>
               <ol className="pequeno" style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                 <li>Copie la carpeta completa al equipo nuevo (memoria USB).</li>
-                <li>En el equipo nuevo instale FactPOS y ejecute <span className="mono">instalador\restaurar-traslado.ps1 -Paquete "&lt;carpeta&gt;"</span> como Administrador.</li>
+                <li>En el equipo nuevo instale FactHome y ejecute <span className="mono">instalador\restaurar-traslado.ps1 -Paquete "&lt;carpeta&gt;"</span> como Administrador.</li>
                 <li>Abra Administración › Licencia en el equipo nuevo y escriba el código.</li>
               </ol>
             </div>
@@ -336,7 +336,7 @@ function Vigencia({ d }: { d: EstadoLicencia }) {
 }
 
 function Contacto({ c }: { c: { nombre: string | null; telefono: string | null; whatsapp: string | null; correo: string | null } | null }) {
-  if (!c || !(c.telefono || c.whatsapp || c.correo)) return <p className="suave pequeno" style={{ margin: 0 }}>Comuníquese con su proveedor de FactPOS.</p>;
+  if (!c || !(c.telefono || c.whatsapp || c.correo)) return <p className="suave pequeno" style={{ margin: 0 }}>Comuníquese con su proveedor de FactHome.</p>;
   return (
     <div>
       {c.nombre && <b>{c.nombre}</b>}
@@ -355,8 +355,8 @@ export function AvisoLicencia({ irA }: { irA: () => void }) {
   useEffect(() => {
     const cargar = () => api<EstadoLicencia>("/central/licencia").then(setE).catch(() => {});
     cargar();
-    addEventListener("factpos:licencia", cargar);
-    return () => removeEventListener("factpos:licencia", cargar);
+    addEventListener("facthome:licencia", cargar);
+    return () => removeEventListener("facthome:licencia", cargar);
   }, []);
   if (!e?.mensaje || e.estado === "VIGENTE") return null;
   return (
@@ -401,7 +401,7 @@ function MiLicencia({ d, onError }: { d: EstadoLicencia; onError: (t: string) =>
         <li><span className="suave">Clave de activación</span><b className="mono">{d.clave ?? "Se muestra al volver a activar con su clave"}</b></li>
         <li><span className="suave">Instalación</span><b className="mono">{d.instalacionId}</b></li>
       </ul>
-      <p className="suave pequeno" style={{ marginBottom: 0 }}>El archivo está firmado por FactPOS y solo sirve en esta instalación. Guárdelo como respaldo.</p>
+      <p className="suave pequeno" style={{ marginBottom: 0 }}>El archivo está firmado por FactHome y solo sirve en esta instalación. Guárdelo como respaldo.</p>
     </div>
   );
 }

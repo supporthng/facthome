@@ -7,7 +7,7 @@
     <!-- La pantalla de la app va dentro del teléfono (funciona sin internet). El servidor de la tienda se abre por http en la red local
          (sin certificado) o por https desde la calle, por eso se permite el tráfico sin cifrar. -->
     <application
-        android:label="FactPOS Cobrador"
+        android:label="FactHome Cobrador"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:hardwareAccelerated="true"

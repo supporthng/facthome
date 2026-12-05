@@ -26,8 +26,8 @@ export function AvisoAcceso({ irAAcceso }: { irAAcceso: () => void }) {
     const t = setInterval(cargar, 20_000);
     const visible = () => { if (!document.hidden) cargar(); };
     document.addEventListener("visibilitychange", visible);
-    window.addEventListener("factpos:acceso-remoto", cargar);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", visible); window.removeEventListener("factpos:acceso-remoto", cargar); };
+    window.addEventListener("facthome:acceso-remoto", cargar);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", visible); window.removeEventListener("facthome:acceso-remoto", cargar); };
   }, [cargar]);
   useEffect(() => {
     const base = tituloBase();
@@ -37,7 +37,7 @@ export function AvisoAcceso({ irAAcceso }: { irAAcceso: () => void }) {
 
   const resolver = async (s: Solicitud, estado: "AUTORIZADO" | "DENEGADO") => {
     setError("");
-    try { await api(`/central/dispositivos/${s.id}`, { metodo: "PUT", cuerpo: { estado } }); cargar(); window.dispatchEvent(new Event("factpos:acceso-remoto-resuelto")); }
+    try { await api(`/central/dispositivos/${s.id}`, { metodo: "PUT", cuerpo: { estado } }); cargar(); window.dispatchEvent(new Event("facthome:acceso-remoto-resuelto")); }
     catch (e) { setError((e as Error).message); }
   };
 

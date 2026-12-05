@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7, TIPOS_NEGOCIO, MODULOS_EMPRESA } from "@factpos/compartido";
+import { uuidv7, TIPOS_NEGOCIO, MODULOS_EMPRESA } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { hashClave, claveSegura } from "../sesion.js";
 import { hashPin } from "../autorizacion.js";

@@ -6,14 +6,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   cotizarCarrito, marcaEfectiva, indexarCatalogo, precioPara, ofertasPara, leerCodigoBalanza, ErrorCarrito, esNegocioDeMesas, tieneMesas,
   type Catalogo, type ProductoCatalogo, type Cupon, type Cotizacion,
-} from "@factpos/compartido";
+} from "@facthome/compartido";
 import { Decimal } from "decimal.js";
 import { api, rd, leerAjustes, type Ajustes } from "./api";
 import type { ConfigCaja, Turno, Usuario } from "./App";
 import { Cobro, type ResultadoVenta } from "./Cobro";
 import { PanelDelivery } from "./Delivery";
 import { Ticket, type VentaRegistrada } from "./Ticket";
-import { SimboloFactPOS } from "./Logo";
+import { SimboloFactHome } from "./Logo";
 import { VistaCatalogo } from "./Catalogo";
 import { guardarRespaldoPausadas, leerRespaldoPausadas } from "./pausadas-respaldo";
 import { Barra } from "./Comandas";
@@ -245,7 +245,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
 
   // Pantalla del cliente (segunda ventana): marca y ofertas, carrito en vivo y el «gracias» al terminar
   useEffect(() => {
-    const ef = marcaEfectiva(config.marca); // sin «usar los colores del logo», la segunda pantalla también usa los de FactPOS
+    const ef = marcaEfectiva(config.marca); // sin «usar los colores del logo», la segunda pantalla también usa los de FactHome
     publicarMarca({ empresa: config.empresa, logo: config.marca.logo, primario: ef.primario, secundario: ef.secundario ?? null, pantalla: config.marca.pantallaCliente ?? {} });
   }, [config]);
   useEffect(() => {
@@ -375,7 +375,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
 
   // La modalidad es una preferencia de esta caja, no de todo el navegador.
   // Se conserva F1 para alternar sin interrumpir una venta.
-  const claveModo = `factpos.caja.${ajustes.cajaId}.modalidad`;
+  const claveModo = `facthome.caja.${ajustes.cajaId}.modalidad`;
   // Abre con la vista elegida en Ajustes (Caja clásica o táctil) o, si no se eligió ninguna, con la última que se usó
   const [modo, setModo] = useState<"escaner" | "catalogo">(() => modoInicial(ajustes.cajaId));
   useEffect(() => { setModo(modoInicial(ajustes.cajaId)); }, [ajustes.cajaId]);
@@ -384,7 +384,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   // Ancho del carrito en la Caja táctil: se arrastra el borde con el mouse o el dedo (o con las flechas) y queda guardado en esta caja
   const catRef = useRef<HTMLElement>(null);
   const ventaRef = useRef<HTMLElement>(null);
-  const claveAncho = `factpos.caja.${ajustes.cajaId}.anchoCarrito`;
+  const claveAncho = `facthome.caja.${ajustes.cajaId}.anchoCarrito`;
   const [anchoCat, setAnchoCat] = useState<number | null>(() => { try { const n = Number(localStorage.getItem(claveAncho)); return n >= 300 ? n : null; } catch { return null; } });
   const escalaActual = () => Number(getComputedStyle(document.documentElement).getPropertyValue("--escala")) || 1;
   const limitarAncho = (w: number) => Math.max(340, Math.min(w, window.innerWidth / escalaActual() - 28 - 12 - 380));
@@ -449,7 +449,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   const [ticketAuto, setTicketAuto] = useState<VentaRegistrada | null>(null);
 
   // Ventas en pausa (sobreviven a recargar la página)
-  const clavePausa = `factpos.pausadas.${ajustes.cajaId}`;
+  const clavePausa = `facthome.pausadas.${ajustes.cajaId}`;
   const [pausadas, setPausadas] = useState<VentaPausada<Linea>[]>(() => {
     try { return JSON.parse(localStorage.getItem(clavePausa) ?? "[]"); } catch { return []; }
   });
@@ -537,17 +537,17 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   const hayLinea = sel >= 0 && !!lineas[sel];
   const abrirDescuento = (alcance: "linea" | "factura") => { if (!lineas.length) return; setAlcanceDescuento(hayLinea ? alcance : "factura"); setModal("descuento"); };
   /** Bloquear: la venta en curso pasa a pausa y la caja vuelve a la pantalla del PIN. */
-  // Salir cierra FactPOS. Con el turno abierto pide la aprobación de un supervisor (lo maneja la pantalla principal).
+  // Salir cierra FactHome. Con el turno abierto pide la aprobación de un supervisor (lo maneja la pantalla principal).
   // En el navegador no se puede cerrar la ventana: ahí vuelve a la pantalla de usuarios.
   const salirDelSistema = () => {
-    window.dispatchEvent(new Event("factpos:salir-sistema"));
+    window.dispatchEvent(new Event("facthome:salir-sistema"));
   };
   const bloquear = () => { if (lineas.length) pausar(); onSalir(); };
-  // Si se autoriza cerrar FactPOS con una venta en curso, queda en pausa
+  // Si se autoriza cerrar FactHome con una venta en curso, queda en pausa
   useEffect(() => {
     const f = () => { if (lineas.length) pausar(); };
-    window.addEventListener("factpos:antes-salir", f);
-    return () => window.removeEventListener("factpos:antes-salir", f);
+    window.addEventListener("facthome:antes-salir", f);
+    return () => window.removeEventListener("facthome:antes-salir", f);
   });
 
   // Atajos de teclado
@@ -658,7 +658,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         <div className="pv-marca">
           {config.marca.logo
             ? <img className="logo-barra" src={config.marca.logo} alt={config.empresa} />
-            : <span className="marca pequena con-icono"><SimboloFactPOS tamano={28} /><span>Fact<span>POS</span></span></span>}
+            : <span className="marca pequena con-icono"><SimboloFactHome tamano={28} /><span>Fact<span>Home</span></span></span>}
         </div>
         <dl className="pv-datos">
           <div><dt>Sucursal</dt><dd>{config.sucursal}</dd></div>
@@ -803,7 +803,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           </div>
 
           <div className="pv-acciones-linea" aria-label="Acciones de la línea seleccionada">
-            <button className="boton fantasma" disabled={!hayLinea || !!lineas[sel]?.prod.esPesable} onClick={() => { const q = document.querySelector(".pv-fila.seleccionada .celda-cantidad input") as HTMLInputElement | null; q?.focus(); q?.select(); if (q) window.dispatchEvent(new CustomEvent("factpos-teclado", { detail: q })); }}>
+            <button className="boton fantasma" disabled={!hayLinea || !!lineas[sel]?.prod.esPesable} onClick={() => { const q = document.querySelector(".pv-fila.seleccionada .celda-cantidad input") as HTMLInputElement | null; q?.focus(); q?.select(); if (q) window.dispatchEvent(new CustomEvent("facthome-teclado", { detail: q })); }}>
               <Icono n="editar" />Cantidad <kbd>+</kbd><kbd>−</kbd>
             </button>
             <button className="boton fantasma" disabled={!hayLinea || !!lineas[sel]?.prod.precioVariable} onClick={() => setModal("cambiarPrecio")}><Icono n="etiqueta" />Precio <kbd>Alt+P</kbd></button>
@@ -1118,7 +1118,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
       )}
       {modal === "turno" && (
         <TurnoCaja ajustes={ajustes} config={config} usuario={usuario} turno={turno} pausadas={pausadas.length}
-          onCerrado={() => { (window as unknown as { factpos?: { turno?: (v: boolean) => void } }).factpos?.turno?.(false); onSalir(); }} onCerrar={() => setModal(null)} />
+          onCerrado={() => { (window as unknown as { facthome?: { turno?: (v: boolean) => void } }).facthome?.turno?.(false); onSalir(); }} onCerrar={() => setModal(null)} />
       )}
     </div>
   );

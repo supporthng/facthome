@@ -1,4 +1,4 @@
--- Cada PC queda ligada a su caja de forma definitiva la primera vez que abre FactPOS.
+-- Cada PC queda ligada a su caja de forma definitiva la primera vez que abre FactHome.
 -- Tabla local (no se sincroniza): cada servidor sabe qué equipos atiende.
 CREATE TABLE IF NOT EXISTS cajas_equipos (
     caja_id    UUID PRIMARY KEY REFERENCES cajas(id),

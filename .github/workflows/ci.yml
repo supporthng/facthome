@@ -12,16 +12,16 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: factpos
-          POSTGRES_PASSWORD: factpos
-          POSTGRES_DB: factpos
+          POSTGRES_USER: facthome
+          POSTGRES_PASSWORD: facthome
+          POSTGRES_DB: facthome
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U factpos"
+          --health-cmd "pg_isready -U facthome"
           --health-interval 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://factpos:factpos@localhost:5432/factpos
+      DATABASE_URL: postgres://facthome:facthome@localhost:5432/facthome
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

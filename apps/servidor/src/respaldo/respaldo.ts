@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { registrarIncidente } from "../incidentes.js";
 import { evaluarLicencia } from "../licencia/nucleo.js";
@@ -35,7 +35,7 @@ export async function hacerRespaldo(tipo: Fila["tipo"]): Promise<Fila> {
   if (!url || !existsSync(bdCjs())) throw new ErrorNegocio("Esta instalación no puede hacer respaldos desde la administración (falta el instalador o la conexión a la base de datos)", 501);
   mkdirSync(carpetaRespaldos(), { recursive: true });
   const prefijo = tipo === "AUTO" ? "auto" : tipo === "MANUAL" ? "manual" : "antes-restaurar";
-  const archivo = `factpos-${prefijo}-${sello()}.fpbak`;
+  const archivo = `facthome-${prefijo}-${sello()}.fpbak`;
   let salida = "";
   try {
     salida = (await exec(process.execPath, [bdCjs(), "respaldar", url, path.join(carpetaRespaldos(), archivo)], { timeout: 60 * 60_000 })).stdout;
@@ -57,7 +57,7 @@ async function registrarArchivosNuevos(c: Config) {
   if (!existsSync(carpetaRespaldos())) return;
   const conocidos = new Set((await pool.query<{ archivo: string }>("SELECT archivo FROM respaldos")).rows.map((r) => r.archivo));
   for (const n of readdirSync(carpetaRespaldos())) {
-    const m = /^factpos-(auto|manual|antes)[a-z-]*-\d{8}-\d{4,6}\.fpbak$/.exec(n);
+    const m = /^facthome-(auto|manual|antes)[a-z-]*-\d{8}-\d{4,6}\.fpbak$/.exec(n);
     if (!m || conocidos.has(n)) continue;
     const st = statSync(path.join(carpetaRespaldos(), n));
     const tipo = m[1] === "auto" ? "AUTO" : m[1] === "manual" ? "MANUAL" : "SEGURIDAD";
@@ -72,7 +72,7 @@ export function probarCarpeta(dir: string) {
   if (!path.isAbsolute(dir)) throw new ErrorNegocio("Escriba la ruta completa de la carpeta (por ejemplo D:\\Respaldos)", 400);
   try {
     mkdirSync(dir, { recursive: true });
-    const prueba = path.join(dir, ".factpos-prueba");
+    const prueba = path.join(dir, ".facthome-prueba");
     writeFileSync(prueba, "ok"); rmSync(prueba);
   } catch (e) { throw new ErrorNegocio(`No se puede guardar en esa carpeta: ${(e as Error).message}`, 400); }
 }
@@ -85,7 +85,7 @@ async function copiarExtra(c: Config, f: Fila) {
     // La carpeta extra guarda lo mismo que la local: se borra lo viejo para no llenar la USB
     const limite = Date.now() - c.dias_local * 86400_000;
     for (const n of readdirSync(c.carpeta_extra)) {
-      if (!/^factpos-(auto|manual)[a-z-]*-\d{8}-\d{4,6}\.fpbak$/.test(n)) continue;
+      if (!/^facthome-(auto|manual)[a-z-]*-\d{8}-\d{4,6}\.fpbak$/.test(n)) continue;
       const p = path.join(c.carpeta_extra, n);
       if (statSync(p).mtimeMs < limite) rmSync(p, { force: true });
     }
@@ -94,7 +94,7 @@ async function copiarExtra(c: Config, f: Fila) {
   }
 }
 
-// ------------------------------------------------------------------ nube de FactPOS (cifrada)
+// ------------------------------------------------------------------ nube de FactHome (cifrada)
 function subirArchivo(url: string, archivo: string, tamano: number) {
   return new Promise<void>((ok, mal) => {
     const u = new URL(url);
@@ -200,7 +200,7 @@ function carpetasOneDrive(): { nombre: string; ruta: string }[] {
       for (const d of readdirSync(path.join("C:\\Users", u))) {
         if (!d.startsWith("OneDrive")) continue;
         const ruta = path.join("C:\\Users", u, d);
-        try { if (statSync(ruta).isDirectory()) r.push({ nombre: `${d} (${u})`, ruta: path.join(ruta, "FactPOS-Respaldos") }); } catch { /* sin acceso */ }
+        try { if (statSync(ruta).isDirectory()) r.push({ nombre: `${d} (${u})`, ruta: path.join(ruta, "FactHome-Respaldos") }); } catch { /* sin acceso */ }
       }
     }
   } catch { /* no es Windows */ }
@@ -261,7 +261,7 @@ export async function rutasRespaldos(app: FastifyInstance) {
     return llamarPortal<{ ok: boolean; yaEnviada: boolean }>("/licencias/respaldo/solicitar-espacio", { ...(await credencialesPortal()), gb: b.gb });
   });
 
-  /** Lo que hay guardado en la nube de FactPOS para esta licencia */
+  /** Lo que hay guardado en la nube de FactHome para esta licencia */
   app.get("/central/respaldos/nube", async () => {
     const cred = await credencialesPortal();
     return llamarPortal<{ respaldos: { objeto: string; nombre: string; tamano: number; creado: string }[]; usadoMb: number; maxGb: number }>("/licencias/respaldo/lista", cred);
@@ -279,9 +279,9 @@ export async function rutasRestaurarRespaldo(app: FastifyInstance) {
   app.post("/central/restaurar-respaldo", async (req) => {
     const b = z.object({ confirmar: z.literal("RESTAURAR"), id: z.string().uuid().optional(), objeto: z.string().max(300).optional(), clave: z.string().max(100).optional() })
       .refine((x) => !!x.id !== !!x.objeto, "Elija un respaldo").parse(req.body);
-    if (process.platform !== "win32") throw new ErrorNegocio("Restaurar desde la pantalla solo funciona en el servidor Windows de FactPOS", 501);
+    if (process.platform !== "win32") throw new ErrorNegocio("Restaurar desde la pantalla solo funciona en el servidor Windows de FactHome", 501);
     const script = path.join(raiz(), "instalador", "restaurar-respaldo.ps1");
-    if (!existsSync(script)) throw new ErrorNegocio("Falta instalador\\restaurar-respaldo.ps1: actualice FactPOS", 501);
+    if (!existsSync(script)) throw new ErrorNegocio("Falta instalador\\restaurar-respaldo.ps1: actualice FactHome", 501);
     let archivo: string;
     if (b.id) {
       const f = (await pool.query<Fila>("SELECT * FROM respaldos WHERE id = $1", [b.id])).rows[0];
@@ -308,8 +308,8 @@ export async function rutasRestaurarRespaldo(app: FastifyInstance) {
     // La restauración corre fuera del servidor (una tarea de Windows de una sola vez): el servidor se detiene y se vuelve a arrancar
     setTimeout(() => {
       const tr = `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${script}" -Archivo "${archivo}" -Carpeta "${raiz()}"`;
-      execFile("schtasks", ["/Create", "/TN", "FactPOS Restaurar", "/TR", tr, "/SC", "ONCE", "/ST", "00:00", "/RU", "SYSTEM", "/RL", "HIGHEST", "/F"],
-        (e1) => { if (!e1) execFile("schtasks", ["/Run", "/TN", "FactPOS Restaurar"], () => undefined); });
+      execFile("schtasks", ["/Create", "/TN", "FactHome Restaurar", "/TR", tr, "/SC", "ONCE", "/ST", "00:00", "/RU", "SYSTEM", "/RL", "HIGHEST", "/F"],
+        (e1) => { if (!e1) execFile("schtasks", ["/Run", "/TN", "FactHome Restaurar"], () => undefined); });
     }, 1500).unref();
     return { mensaje: "Restaurando… el servidor se reinicia solo en unos minutos. Vuelva a entrar cuando termine." };
   });

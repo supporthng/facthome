@@ -1,4 +1,4 @@
-package com.factpos.verificador;
+package com.facthome.verificador;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

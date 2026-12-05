@@ -1,4 +1,4 @@
-package com.factpos.admin;
+package com.facthome.admin;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -29,12 +29,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * FactPOS Admin: la administración de FactPOS en una app, para usarla desde fuera de la oficina.
- * Abre https://factpos.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la
+ * FactHome Admin: la administración de FactHome en una app, para usarla desde fuera de la oficina.
+ * Abre https://facthome.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la
  * dirección completa que se le indique. La sesión (usuario y clave) la guarda la propia web.
  */
 public class MainActivity extends Activity {
-    private static final String PORTAL = "https://factpos.app/";
+    private static final String PORTAL = "https://facthome.app/";
     private WebView web;
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> selector;
@@ -102,12 +102,12 @@ public class MainActivity extends Activity {
         abrir();
     }
 
-    /** Enlace factpos-admin://conectar/<empresa>: deja la empresa configurada sin escribirla. */
+    /** Enlace facthome-admin://conectar/<empresa>: deja la empresa configurada sin escribirla. */
     private void recibirEnlace(Intent i) {
         Uri u = i == null ? null : i.getData();
-        if (u == null || !"factpos-admin".equals(u.getScheme())) return;
+        if (u == null || !"facthome-admin".equals(u.getScheme())) return;
         String e = u.getLastPathSegment();
-        if (e != null && (e.matches("[a-z0-9.-]{2,60}") || e.toUpperCase().matches("FP-?[2-9A-HJKMNP-Z]{6}"))) prefs.edit().putString("empresa", e).apply();
+        if (e != null && (e.matches("[a-z0-9.-]{2,60}") || e.toUpperCase().matches("FH-?[2-9A-HJKMNP-Z]{6}"))) prefs.edit().putString("empresa", e).apply();
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -120,9 +120,9 @@ public class MainActivity extends Activity {
     private String direccion() {
         String e = prefs.getString("empresa", "").trim();
         if (e.isEmpty()) return null;
-        // Código de conexión corto (FP-K7M4QX), con o sin guion y en mayúsculas o minúsculas
+        // Código de conexión corto (FH-K7M4QX), con o sin guion y en mayúsculas o minúsculas
         String codigo = e.toUpperCase().replaceAll("\\s", "");
-        if (codigo.matches("FP-?[2-9A-HJKMNP-Z]{6}")) return PORTAL + "c/FP-" + codigo.substring(codigo.length() - 6);
+        if (codigo.matches("FH-?[2-9A-HJKMNP-Z]{6}")) return PORTAL + "c/FH-" + codigo.substring(codigo.length() - 6);
         if (e.startsWith("http://") || e.startsWith("https://")) return e;
         if (e.contains(".")) return "https://" + e;
         return PORTAL + e + "/";
@@ -138,11 +138,11 @@ public class MainActivity extends Activity {
     private void pedirEmpresa(boolean cancelable) {
         EditText t = new EditText(this);
         t.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        t.setHint("FP-XXXXXX");
+        t.setHint("FH-XXXXXX");
         t.setText(prefs.getString("empresa", ""));
         AlertDialog.Builder a = new AlertDialog.Builder(this)
             .setTitle("¿A qué empresa te conectas?")
-            .setMessage("Escribe el código de conexión de tu empresa (por ejemplo FP-K7M4QX); lo encuentras en Sistema › Acceso remoto. También sirve el nombre corto (factpos.app/nombre) o la dirección completa.")
+            .setMessage("Escribe el código de conexión de tu empresa (por ejemplo FH-K7M4QX); lo encuentras en Sistema › Acceso remoto. También sirve el nombre corto (facthome.app/nombre) o la dirección completa.")
             .setView(t).setCancelable(cancelable)
             .setPositiveButton("Conectar", (x, y) -> {
                 String v = t.getText().toString().trim().toLowerCase().replace(" ", "");

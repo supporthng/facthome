@@ -1,13 +1,13 @@
-# Servidor local de una sucursal: base de datos + API FactPOS.
+# Servidor local de una sucursal: base de datos + API FactHome.
 # Uso: docker compose up -d
 services:
   db:
     image: postgres:16
     restart: always
     environment:
-      POSTGRES_USER: factpos
-      POSTGRES_PASSWORD: factpos
-      POSTGRES_DB: factpos
+      POSTGRES_USER: facthome
+      POSTGRES_PASSWORD: facthome
+      POSTGRES_DB: facthome
       TZ: America/Santo_Domingo
     ports:
       - "5432:5432"
@@ -15,7 +15,7 @@ services:
       - datos_db:/var/lib/postgresql/data
       - ./respaldos:/respaldos
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U factpos"]
+      test: ["CMD-SHELL", "pg_isready -U facthome"]
       interval: 5s
       retries: 10
 
@@ -28,7 +28,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://factpos:factpos@db:5432/factpos
+      DATABASE_URL: postgres://facthome:facthome@db:5432/facthome
       PUERTO: 3000
       HOST: 0.0.0.0
       TZ: America/Santo_Domingo

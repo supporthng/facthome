@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { Aviso, Encabezado, iniciarDescarga, useDatos, versionCliente } from "../ui";
 
-/** PORTAL DEL PROVEEDOR · todos los instaladores de FactPOS, con lo último publicado de cada uno. */
+/** PORTAL DEL PROVEEDOR · todos los instaladores de FactHome, con lo último publicado de cada uno. */
 interface Instalador {
   id: string; titulo: string; para: string; plataforma: string; publicado: boolean; nombre: string | null;
   version: string | null; compilacion: number | null; fecha: string | null; tamano: number | null;
@@ -30,7 +30,7 @@ export function InstaladoresPortal() {
 
   return (
     <>
-      <Encabezado titulo="Instaladores" descripcion="Todos los instaladores de FactPOS con la versión más reciente publicada. Son los que entregas a tus clientes.">
+      <Encabezado titulo="Instaladores" descripcion="Todos los instaladores de FactHome con la versión más reciente publicada. Son los que entregas a tus clientes.">
         <button className="boton" disabled={cargando} onClick={() => setN((x) => x + 1)}>{cargando ? "Actualizando…" : "Actualizar lista"}</button>
       </Encabezado>
       <Aviso texto={error} />

@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7, edicionPorId, esNegocioDeMesas } from "@factpos/compartido";
+import { uuidv7, edicionPorId, esNegocioDeMesas } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { config } from "../config.js";
 import { evaluarLicencia, type ResultadoLicencia } from "./nucleo.js";
@@ -26,8 +26,8 @@ import { syncActiva } from "../sync/sucursal.js";
  * cuántas sucursales hay activas. Ningún dato del negocio.
  */
 /** Dirección pública para entrar a la administración web (la que se le da al cliente). */
-export const WEB_URL = () => (process.env.FACTPOS_WEB_URL || "https://factpos.app").replace(/\/+$/, "");
-export const PORTAL_URL = () => (process.env.FACTPOS_PORTAL_URL || "https://factpos.app").replace(/\/+$/, "");
+export const WEB_URL = () => (process.env.FACTHOME_WEB_URL || "https://facthome.app").replace(/\/+$/, "");
+export const PORTAL_URL = () => (process.env.FACTHOME_PORTAL_URL || "https://facthome.app").replace(/\/+$/, "");
 const PRUEBA_SUCURSALES = 2;
 const RENOVAR_CADA_MS = 12 * 3600_000;
 
@@ -63,7 +63,7 @@ export async function estadoLicencia(): Promise<ResultadoLicencia> {
 /** Antes de vender (servidor de sucursal): con la licencia vencida solo se consulta. */
 export async function exigirLicenciaParaVender() {
   const r = await estadoLicencia().catch(() => null);
-  if (r && !r.permiteVender) throw new ErrorNegocio(r.mensaje ?? "La licencia de FactPOS no está vigente", 402);
+  if (r && !r.permiteVender) throw new ErrorNegocio(r.mensaje ?? "La licencia de FactHome no está vigente", 402);
 }
 
 /** Máximo de sucursales (tiendas) activas que permite la licencia (o la prueba). */
@@ -75,7 +75,7 @@ export async function verificarCupoSucursal(c: { query: typeof pool.query }, emp
     [empresaId, excluir ?? null])).rows[0].n;
   if (n >= maximo) {
     throw new ErrorNegocio(r.datos
-      ? `Su licencia permite ${maximo} sucursal(es) activas y ya tiene ${n}. Para agregar otra, amplíe su licencia con su proveedor de FactPOS.`
+      ? `Su licencia permite ${maximo} sucursal(es) activas y ya tiene ${n}. Para agregar otra, amplíe su licencia con su proveedor de FactHome.`
       : `La versión de prueba permite ${maximo} sucursales. Active su licencia en Administración › Licencia.`, 402);
   }
 }
@@ -139,7 +139,7 @@ export async function llamarPortal<T>(ruta: string, cuerpo: unknown, tiempoMs = 
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(tiempoMs),
     });
   } catch {
-    throw new ErrorNegocio("No hay conexión con el portal de licencias de FactPOS. Revise el internet e intente de nuevo.", 502);
+    throw new ErrorNegocio("No hay conexión con el portal de licencias de FactHome. Revise el internet e intente de nuevo.", 502);
   }
   const d = await r.json().catch(() => ({})) as T & { error?: string };
   if (!r.ok) throw new ErrorNegocio(d.error ?? `El portal de licencias respondió ${r.status}`, r.status >= 500 ? 502 : r.status);
@@ -183,7 +183,7 @@ export async function activarLicencia(clave: string, apiUrl?: string) {
   olvidarLicencia();
   await aplicarEdicion(e.datos?.edicion);
   await reportarTunel(PORTAL_URL()).catch(() => false);
-  // Master: con la licencia activa ya puede tener su dirección fija (<empresa>.factpos.app)
+  // Master: con la licencia activa ya puede tener su dirección fija (<empresa>.facthome.app)
   const { guardarEnEnv } = await import("../sync/alta.js");
   pedirTunelFijo(PORTAL_URL(), guardarEnEnv).catch(() => false);
   return estadoLicencia();
@@ -218,7 +218,7 @@ export async function renovarLicencia() {
 /**
  * «Mover el servidor a otro equipo»: la licencia no se puede mover sola; viaja con TODA la base de datos y la
  * configuración (.env). Se crea un paquete (respaldo + entorno) y un código de traslado. En el equipo nuevo se
- * instala FactPOS, se restaura el paquete y se completa el traslado con el código. El equipo anterior queda
+ * instala FactHome, se restaura el paquete y se completa el traslado con el código. El equipo anterior queda
  * solo en modo consulta: el portal le quitó el permiso de renovar.
  */
 const raizInstalacion = () => path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -235,10 +235,10 @@ export async function iniciarTraslado() {
   if (!existsSync(bd) || !url) throw new ErrorNegocio("Esta instalación no puede crear el paquete de traslado (falta el instalador o la conexión a la base de datos)", 501);
   // 1) El paquete primero: si falla, no se cambia nada
   const sello = new Date().toISOString().replace(/[-:]/g, "").slice(0, 13).replace("T", "-");
-  const carpeta = path.join(raiz, "traslado", `FactPOS-traslado-${sello}`);
+  const carpeta = path.join(raiz, "traslado", `FactHome-traslado-${sello}`);
   mkdirSync(carpeta, { recursive: true });
   try {
-    await new Promise<void>((ok, mal) => execFile(process.execPath, [bd, "respaldar", url, path.join(carpeta, "factpos.fpbak")], { timeout: 30 * 60_000 },
+    await new Promise<void>((ok, mal) => execFile(process.execPath, [bd, "respaldar", url, path.join(carpeta, "facthome.fpbak")], { timeout: 30 * 60_000 },
       (e, _o, err) => (e ? mal(new Error(String(err || e.message).slice(0, 300))) : ok())));
     const env = path.join(raiz, ".env");
     if (!existsSync(env)) throw new Error("No se encontró el archivo de configuración (.env)");
@@ -257,10 +257,10 @@ export async function iniciarTraslado() {
   await pool.query("UPDATE licencia SET traslado_en = now(), actualizado_en = now() WHERE id = 1");
   olvidarLicencia();
   writeFileSync(path.join(carpeta, "LEEME.txt"),
-    `Paquete de traslado de FactPOS (${new Date().toLocaleString("es-DO")})\r\n\r\n` +
+    `Paquete de traslado de FactHome (${new Date().toLocaleString("es-DO")})\r\n\r\n` +
     `1. Copie esta carpeta completa al equipo nuevo (memoria USB).\r\n` +
-    `2. En el equipo nuevo instale FactPOS (misma versión o más reciente) con el instalador.\r\n` +
-    `3. Ejecute en el equipo nuevo: C:\\FactPOS\\instalador\\restaurar-traslado.ps1 -Paquete "<ruta de esta carpeta>"\r\n` +
+    `2. En el equipo nuevo instale FactHome (misma versión o más reciente) con el instalador.\r\n` +
+    `3. Ejecute en el equipo nuevo: C:\\FactHome\\instalador\\restaurar-traslado.ps1 -Paquete "<ruta de esta carpeta>"\r\n` +
     `4. Abra Administración › Licencia y escriba el código de traslado: ${r.codigo}\r\n\r\n` +
     `Este equipo quedó solo en modo consulta. Guarde esta carpeta: contiene todos los datos del negocio.\r\n`, "utf8");
   return { codigo: r.codigo, carpeta };
@@ -287,7 +287,7 @@ export async function completarTraslado(codigo: string, apiUrl?: string) {
 
 // ----------------------------------------------------------------- solicitud de activación
 /**
- * El cliente prueba FactPOS 15 días. Si le interesa, pulsa «Solicitar activación», elige el plan y manda sus datos
+ * El cliente prueba FactHome 15 días. Si le interesa, pulsa «Solicitar activación», elige el plan y manda sus datos
  * (empresa, RNC, correo, teléfono). La solicitud llega al portal; el proveedor lo contacta (en el plazo que él defina),
  * confirma el pago y la aprueba. Entonces la licencia llega sola a esta instalación.
  * Hasta que el cliente pida la activación, esta instalación NO le dice nada al portal.
@@ -427,7 +427,7 @@ export async function rutasLicenciaSucursal(app: FastifyInstance) {
   });
 }
 
-/** Código de conexión corto de la empresa (FP-XXXXXX), tal como lo guarda el portal. Se recuerda una hora; sin internet queda vacío. */
+/** Código de conexión corto de la empresa (FH-XXXXXX), tal como lo guarda el portal. Se recuerda una hora; sin internet queda vacío. */
 let cacheCodigo: { slug: string; valor: string | null; hasta: number } | null = null;
 async function codigoConexion(slug: string): Promise<string | null> {
   if (cacheCodigo && cacheCodigo.slug === slug && cacheCodigo.hasta > Date.now()) return cacheCodigo.valor;
@@ -435,7 +435,7 @@ async function codigoConexion(slug: string): Promise<string | null> {
   try {
     const r = await fetch(`${PORTAL_URL()}/licencias/cliente/${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(4000) });
     const c = r.ok ? ((await r.json()) as { codigo?: string }).codigo : null;
-    valor = c && /^FP-[2-9A-HJKMNP-Z]{6}$/.test(c) ? c : null;
+    valor = c && /^FH-[2-9A-HJKMNP-Z]{6}$/.test(c) ? c : null;
   } catch { /* sin internet o portal sin actualizar */ }
   cacheCodigo = { slug, valor, hasta: Date.now() + (valor ? 3600_000 : 120_000) };
   return valor;
@@ -473,7 +473,7 @@ export async function rutasLicenciaCentral(app: FastifyInstance) {
     if (!f.token) throw new ErrorNegocio("Esta instalación todavía no tiene licencia", 404);
     const e = evaluarLicencia(f.token, { instalacion: f.instalacion_id });
     const slug = (e.datos?.cliente.slug ?? "licencia").replace(/[^a-z0-9-]/gi, "");
-    return { nombre: `licencia-factpos-${slug}.fpslic`, contenido: f.token.trim() + "\n" };
+    return { nombre: `licencia-facthome-${slug}.fpslic`, contenido: f.token.trim() + "\n" };
   });
   app.post("/central/licencia/renovar", async () => publico(await renovarLicencia()));
   /** Mover el servidor a otro equipo (paquete con toda la base de datos + código de traslado). */

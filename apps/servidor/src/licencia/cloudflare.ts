@@ -1,20 +1,20 @@
 /**
  * Túneles FIJOS de Cloudflare para los servidores master de los clientes
  * (solo en el PORTAL). Con la API de Cloudflare se crea, para cada empresa:
- *   1. un túnel con nombre (factpos-<empresa>), configurado desde Cloudflare;
- *   2. su regla: <empresa>.factpos.app → http://localhost:<puerto del master>;
+ *   1. un túnel con nombre (facthome-<empresa>), configurado desde Cloudflare;
+ *   2. su regla: <empresa>.facthome.app → http://localhost:<puerto del master>;
  *   3. el registro DNS <empresa> → <id del túnel>.cfargotunnel.com (con proxy).
  * El master recibe el token del túnel y corre `cloudflared tunnel run --token …`.
  *
  * Variables del portal (Vercel):
  *   CLOUDFLARE_API_TOKEN   permisos: Account › Cloudflare Tunnel › Edit y Zone › DNS › Edit
- *   CLOUDFLARE_ACCOUNT_ID  y  CLOUDFLARE_ZONE_ID (de factpos.app)
- *   FACTPOS_DOMINIO        factpos.app (predeterminado)
+ *   CLOUDFLARE_ACCOUNT_ID  y  CLOUDFLARE_ZONE_ID (de facthome.app)
+ *   FACTHOME_DOMINIO        facthome.app (predeterminado)
  */
 const API = process.env.CLOUDFLARE_API_BASE || "https://api.cloudflare.com/client/v4"; // la base se cambia solo en pruebas
 
 export const cloudflareListo = () => !!(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_ZONE_ID);
-export const dominioClientes = () => (process.env.FACTPOS_DOMINIO || "factpos.app").toLowerCase();
+export const dominioClientes = () => (process.env.FACTHOME_DOMINIO || "facthome.app").toLowerCase();
 
 /** El token se pega a veces dos veces o con saltos de línea: se usa solo la primera palabra */
 const tokenCf = () => {
@@ -53,15 +53,15 @@ export async function asegurarTunel(slug: string, tunelId: string | null, puerto
     try { await cf("GET", `/accounts/${cuenta}/cfd_tunnel/${id}`); } catch { id = null; }
   }
   if (!id) {
-    const existentes = await cf<{ id: string; name: string; deleted_at: string | null }[]>("GET", `/accounts/${cuenta}/cfd_tunnel?name=factpos-${slug}&is_deleted=false`);
-    id = existentes[0]?.id ?? (await cf<{ id: string }>("POST", `/accounts/${cuenta}/cfd_tunnel`, { name: `factpos-${slug}`, config_src: "cloudflare" })).id;
+    const existentes = await cf<{ id: string; name: string; deleted_at: string | null }[]>("GET", `/accounts/${cuenta}/cfd_tunnel?name=facthome-${slug}&is_deleted=false`);
+    id = existentes[0]?.id ?? (await cf<{ id: string }>("POST", `/accounts/${cuenta}/cfd_tunnel`, { name: `facthome-${slug}`, config_src: "cloudflare" })).id;
   }
   await cf("PUT", `/accounts/${cuenta}/cfd_tunnel/${id}/configurations`, {
     config: { ingress: [{ hostname: host, service: `http://localhost:${puerto}` }, { service: "http_status:404" }] },
   });
   const destino = `${id}.cfargotunnel.com`;
   const dns = await cf<{ id: string; content: string }[]>("GET", `/zones/${zona}/dns_records?type=CNAME&name=${encodeURIComponent(host)}`);
-  const registro = { type: "CNAME", name: host, content: destino, proxied: true, comment: `FactPOS · servidor principal de ${slug}` };
+  const registro = { type: "CNAME", name: host, content: destino, proxied: true, comment: `FactHome · servidor principal de ${slug}` };
   if (!dns[0]) await cf("POST", `/zones/${zona}/dns_records`, registro);
   else if (dns[0].content !== destino) await cf("PUT", `/zones/${zona}/dns_records/${dns[0].id}`, registro);
   const token = await cf<string>("GET", `/accounts/${cuenta}/cfd_tunnel/${id}/token`);

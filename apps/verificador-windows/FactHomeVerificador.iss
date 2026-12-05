@@ -1,21 +1,21 @@
-; Instalador del Verificador FactPOS para Windows (quiosco de consulta de precios).
+; Instalador del Verificador FactHome para Windows (quiosco de consulta de precios).
 ; Se instala para el usuario actual (no pide administrador) y arranca al iniciar sesión.
-#define MyAppName "Verificador FactPOS"
+#define MyAppName "Verificador FactHome"
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
-#define MyAppExeName "FactPOSVerificador.exe"
+#define MyAppExeName "FactHomeVerificador.exe"
 [Setup]
-AppId={{B3E5A7C2-4D18-4F6B-9A21-7C0E8D5F3B19}
+AppId={{C8810EA7-0ECD-41FF-A52B-18A1112FC0DA}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppPublisher=FactPOS
-DefaultDirName={localappdata}\Programs\FactPOSVerificador
-DefaultGroupName=FactPOS
+AppPublisher=FactHome
+DefaultDirName={localappdata}\Programs\FactHomeVerificador
+DefaultGroupName=FactHome
 DisableProgramGroupPage=yes
 OutputDir=..\..\dist_instalador
-OutputBaseFilename=Instalador_Verificador_FactPOS
-SetupIconFile=factpos.ico
+OutputBaseFilename=Instalador_Verificador_FactHome
+SetupIconFile=facthome.ico
 Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
@@ -30,15 +30,15 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"
 Name: "kiosco"; Description: "Preparar Windows para quiosco: quitar los avisos y reinicios automáticos de Windows Update (pide permiso de administrador una vez)"
 [Files]
-Source: "dist\FactPOSVerificador\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\FactHomeVerificador\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "Preparar_Windows_Kiosco.ps1"; DestDir: "{app}"; Flags: ignoreversion
 ; Instalador oficial de Microsoft Edge WebView2 (el motor que muestra las pantallas). Solo se ejecuta si el equipo no lo tiene.
 Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: not WebView2Instalado
 [Icons]
-Name: "{group}\Verificador FactPOS"; Filename: "{app}\{#MyAppExeName}"
-Name: "{userdesktop}\Verificador FactPOS"; Filename: "{app}\{#MyAppExeName}"; Tasks: escritorio
+Name: "{group}\Verificador FactHome"; Filename: "{app}\{#MyAppExeName}"
+Name: "{userdesktop}\Verificador FactHome"; Filename: "{app}\{#MyAppExeName}"; Tasks: escritorio
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FactPOSVerificador"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FactHomeVerificador"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue
 [Run]
 ; Sin WebView2 la app cae al motor viejo de Windows (Internet Explorer) y la pantalla de configuración no responde
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; Flags: waituntilterminated; Check: not WebView2Instalado; StatusMsg: "Instalando Microsoft Edge WebView2..."

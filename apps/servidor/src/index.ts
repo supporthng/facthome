@@ -18,7 +18,7 @@ import { iniciarLatido, iniciarVigilancia } from "./incidentes.js";
 import { iniciarRespaldos } from "./respaldo/respaldo.js";
 
 /**
- * Punto de entrada del servidor FactPOS.
+ * Punto de entrada del servidor FactHome.
  * - En una sucursal (o en una PC de prueba): aplica migraciones, escucha y
  *   arranca la cola de envío de e-CF a la DGII.
  * - En Vercel (variable VERCEL): solo atiende peticiones. Las migraciones de
@@ -29,7 +29,7 @@ const enVercel = !!process.env.VERCEL;
 if (!enVercel) await migrar((m) => console.log(`[migraciones] ${m}`));
 if (!enVercel) await resolverSucursalLocal((m) => console.log(`[sucursal] ${m}`));
 // Sucursal que conoce a su empresa pero no la dirección de su servidor principal: se la pide al portal
-if (!enVercel && config.modo === "sucursal" && !process.env.CENTRAL_URL && process.env.FACTPOS_EMPRESA) {
+if (!enVercel && config.modo === "sucursal" && !process.env.CENTRAL_URL && process.env.FACTHOME_EMPRESA) {
   await resolverCentral((m) => console.log(`[sincronización] ${m}`));
 }
 let app: FastifyInstance;
@@ -66,7 +66,7 @@ if (!enVercel && config.modo !== "portal") {
   iniciarCola((m) => app.log.info(m));
   // Padrón de RNC de la DGII: se actualiza solo una vez por semana si hay internet
   iniciarActualizacionPadron((m) => app.log.info(m));
-  // Las cajas encuentran este servidor solas: factpos.local y respuesta a la búsqueda por UDP
+  // Las cajas encuentran este servidor solas: facthome.local y respuesta a la búsqueda por UDP
   iniciarAnuncioEnRed(config.puerto, (m) => app.log.info(m));
   asegurarFirewall(config.puerto, (m) => app.log.info(m));
   // Servidor de sucursal: sube ventas y baja precios/productos/traspasos de la central
@@ -74,7 +74,7 @@ if (!enVercel && config.modo !== "portal") {
   if (config.modo === "sucursal") {
     const arrancar = () => { if (!iniciarAlta((m) => app.log.warn(m))) iniciarSincronizacion((m) => app.log.info(m)); };
     // Sabe su empresa pero todavía no dónde está su servidor principal (sin internet al instalar): se reintenta
-    if (!process.env.CENTRAL_URL && process.env.FACTPOS_EMPRESA) {
+    if (!process.env.CENTRAL_URL && process.env.FACTHOME_EMPRESA) {
       const t = setInterval(async () => { if (await resolverCentral((m) => app.log.info(m))) { clearInterval(t); arrancar(); } }, 60_000);
       t.unref();
     } else arrancar();

@@ -1,12 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { ultimaVersion, urlDescarga } from "./portal.js";
 import { versionCliente } from "./version.js";
 
 /**
- * Invitaciones del portal: el proveedor manda por WhatsApp un mensaje para conocer FactPOS.
+ * Invitaciones del portal: el proveedor manda por WhatsApp un mensaje para conocer FactHome.
  * El enlace de cada invitación abre una página pública (recorrido interactivo + descarga)
  * y deja registrado si la persona la abrió y si descargó el instalador.
  */
@@ -14,7 +14,7 @@ const uuid = z.string().uuid();
 const BOT = /whatsapp|facebookexternalhit|telegram|twitterbot|slackbot|bot\b|crawler|preview/i;
 
 const PLANTILLA = `Hola {nombre} 👋
-Le saluda {contacto} de FactPOS. Lo invito a conocer FactPOS, el sistema de punto de venta e inventario para su negocio:
+Le saluda {contacto} de FactHome. Lo invito a conocer FactHome, el sistema de punto de venta e inventario para su negocio:
 • Ventas rápidas en caja, con ITBIS y facturación electrónica
 • Inventario por sucursal, con kardex y alertas de reposición
 • 3 niveles de precio y control de ganancia
@@ -106,11 +106,11 @@ export async function rutasInvitaciones(app: FastifyInstance) {
 // ===================================================================================== Página
 function paginaInvitacion(o: { id?: string; whatsapp: string | null; version: string | null; hayInstalador: boolean }) {
   const dl = `/descargar${o.id ? `?i=${o.id}` : ""}`;
-  const wa = o.whatsapp ? `https://wa.me/${o.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Hola, quiero más información de FactPOS")}` : null;
+  const wa = o.whatsapp ? `https://wa.me/${o.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Hola, quiero más información de FactHome")}` : null;
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Conozca FactPOS · punto de venta e inventario</title>
-<meta name="description" content="Recorrido interactivo de FactPOS y descarga de la prueba gratis de 15 días.">
-<meta property="og:title" content="Conozca FactPOS"><meta property="og:description" content="Punto de venta e inventario para su negocio. Vea el recorrido y pruébelo 15 días gratis.">
+<title>Conozca FactHome · punto de venta e inventario</title>
+<meta name="description" content="Recorrido interactivo de FactHome y descarga de la prueba gratis de 15 días.">
+<meta property="og:title" content="Conozca FactHome"><meta property="og:description" content="Punto de venta e inventario para su negocio. Vea el recorrido y pruébelo 15 días gratis.">
 <style>
 :root{--p:#2563eb;--p2:#0b5a54;--t:#14202b;--s:#5b6b7a;--b:#dfe6ec;--bg:#f4f7f9;--w:#fff;--ok:#16a34a;--al:#d97706}
 @media(prefers-color-scheme:dark){:root{--t:#e8eef3;--s:#9db0c0;--b:#2a3946;--bg:#0f1820;--w:#16232e}}
@@ -163,10 +163,10 @@ main{max-width:1040px;margin:0 auto;padding:10px 20px 40px}
 @media(max-width:760px){.cuerpo{grid-template-columns:1fr}.texto{padding:20px}.pantalla{min-height:300px;padding:14px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important}}
 </style></head><body>
-<header><div class="logo">F</div><b>Fact<span>POS</span></b></header>
+<header><div class="logo">F</div><b>Fact<span>Home</span></b></header>
 <section class="hero">
   <h1>Venda más rápido y tenga su inventario bajo control</h1>
-  <p>FactPOS es el punto de venta e inventario para su negocio. Mire el recorrido de 1 minuto y pruébelo gratis durante 15 días.</p>
+  <p>FactHome es el punto de venta e inventario para su negocio. Mire el recorrido de 1 minuto y pruébelo gratis durante 15 días.</p>
   <div class="acciones">
     ${o.hayInstalador ? `<a class="btn" href="${dl}">⬇ Descargar para Windows</a>` : ""}
     <button class="btn sec" onclick="irTour()">▶ Ver recorrido</button>
@@ -214,7 +214,7 @@ main{max-width:1040px;margin:0 auto;padding:10px 20px 40px}
 
 <div class="final">
   <h2>¿Listo para probarlo?</h2><p>Descárguelo, instálelo y empiece a vender hoy mismo.</p>
-  <div class="acciones" style="justify-content:center">${o.hayInstalador ? `<a class="btn" href="${dl}">⬇ Descargar FactPOS</a>` : ""}${wa ? `<a class="btn sec" href="${wa}">💬 Hablar con nosotros</a>` : ""}</div>
+  <div class="acciones" style="justify-content:center">${o.hayInstalador ? `<a class="btn" href="${dl}">⬇ Descargar FactHome</a>` : ""}${wa ? `<a class="btn sec" href="${wa}">💬 Hablar con nosotros</a>` : ""}</div>
 </div>
 </main>
 <script>

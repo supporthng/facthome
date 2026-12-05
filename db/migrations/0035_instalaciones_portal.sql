@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 0035 · Instalaciones detectadas por el portal (solicitudes de activación)
---   Cada FactPOS instalado sin licencia le avisa al portal que existe. Queda aquí como
+--   Cada FactHome instalado sin licencia le avisa al portal que existe. Queda aquí como
 --   PENDIENTE hasta que el proveedor la asigna a un cliente (ASIGNADA) o la rechaza.
 --   Solo se usa en el PORTAL; no viaja ningún dato de ventas ni de productos.
 -- =====================================================================
