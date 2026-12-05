@@ -2,6 +2,8 @@ name: Capturas (temporal)
 on:
   push:
     branches: [capturas-temporales]
+permissions:
+  contents: write
 jobs:
   capturas:
     runs-on: ubuntu-latest
@@ -36,3 +38,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas, path: capturas/ }
+      - name: Guardar capturas en la rama
+        run: |
+          git config user.name "capturas"; git config user.email "capturas@users.noreply.github.com"
+          git add -f capturas/*.png
+          git commit -m "Capturas generadas [skip ci]"
+          git push origin HEAD:capturas-temporales
