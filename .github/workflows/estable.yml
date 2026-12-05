@@ -1,0 +1,42 @@
+name: Guardar versión estable
+
+# Congela los instaladores de «Última versión» en una versión fija con fecha (estable-AAAA-MM-DD), con su suma de control.
+# Sirve para volver a una versión sana de servidor, cajas y terminales si una actualización sale mal.
+#  - No se reemplaza con las siguientes actualizaciones de main.
+#  - Su nombre no empieza con «v», así que el portal NO la ofrece como actualización: se instala a mano.
+#  - Se corre a mano: Actions › Guardar versión estable › Run workflow.
+# Los datos de los clientes no se tocan: aquí solo se copian instaladores.
+
+on:
+  workflow_dispatch:
+    inputs:
+      nombre:
+        description: "Sufijo de la versión (por omisión, la fecha de hoy)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  guardar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Copiar los instaladores de «Última versión» a una versión fija
+        shell: bash
+        run: |
+          set -euo pipefail
+          SUFIJO="${{ github.event.inputs.nombre }}"
+          [ -n "$SUFIJO" ] || SUFIJO=$(date -u +%Y-%m-%d)
+          SUFIJO=$(printf '%s' "$SUFIJO" | tr -c 'A-Za-z0-9._-' '-')
+          TAG="estable-$SUFIJO"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Ya existe $TAG: elija otro nombre para no pisarla"; exit 1; fi
+          mkdir -p estable
+          gh release download ultima -R "$GITHUB_REPOSITORY" -D estable -p 'FactPOS-*Setup.exe' -p 'FactPOS-Caja-Limpiar.exe' -p 'FactPOS-Instalador-*.zip'
+          (cd estable && sha256sum * > SHA256.txt && cat SHA256.txt)
+          COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/ultima" -q .object.sha)
+          gh release create "$TAG" estable/* -R "$GITHUB_REPOSITORY" --target "$COMMIT" --prerelease \
+            --title "FactPOS · Versión estable $SUFIJO" \
+            --notes "Instaladores sanos guardados el $(date -u +%Y-%m-%d) (código en el commit $COMMIT). No se reemplazan con las actualizaciones. Compruebe los archivos con SHA256.txt. Instalación manual: no es una actualización automática."

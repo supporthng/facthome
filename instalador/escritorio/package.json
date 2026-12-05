@@ -1,0 +1,24 @@
+{
+  "name": "@factpos/escritorio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ventana de escritorio para FactPOS Caja y Administración",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.factpos.escritorio",
+    "productName": "FactPOS Escritorio",
+    "asar": true,
+    "files": ["main.cjs", "app.cjs", "preload.cjs", "actualizando.html", "factpos.ico", "codigo-version.txt", "package.json"],
+    "directories": { "output": "out" },
+    "extraResources": [{ "from": "../../apps/terminal/dist", "to": "terminal-ui" }],
+    "win": { "target": ["dir"], "icon": "factpos.ico", "executableName": "FactPOS-Escritorio" }
+  }
+}

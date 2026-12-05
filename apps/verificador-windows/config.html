@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificador FactPOS · Configuración</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:#10202e; color:#10202e; font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+         display:flex; align-items:center; justify-content:center; padding:20px; }
+  form { background:#fff; border-radius:20px; width:100%;max-width:560px; padding:32px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  h1 { margin:0 0 4px; font-size:28px; } p { color:#5d6d7e; margin:4px 0 18px; }
+  label { display:block; font-weight:700; margin:14px 0 4px; }
+  input { width:100%; font-size:20px; padding:12px 14px; border:2px solid #cfd8e0; border-radius:12px; }
+  input:focus { outline:none; border-color:#c0362c; }
+  small { color:#5d6d7e; display:block; margin-top:4px; }
+  button { margin-top:22px; width:100%; font-size:22px; font-weight:700; padding:14px; border:0; border-radius:999px; background:#c0362c; color:#fff; }
+  #error { color:#c0362c; font-weight:700; margin-top:14px; min-height:1.2em; }
+  .enlace { margin-top:10px; } .enlace:not([hidden]) { display:block; }
+  .busca { background:#eef1f4; border-radius:12px; padding:14px; font-weight:700; }
+  .op { display:flex; gap:10px; align-items:center; border:2px solid #cfd8e0; border-radius:12px; padding:12px; margin:8px 0; cursor:pointer; }
+  .op input { width:auto; } .op small { margin:0; }
+  .tec { display:flex; flex-wrap:wrap; justify-content:center; margin-top:10px; }
+  .tec button { width:23%; margin:1%; height:60px; margin-top:1%; font-size:26px; font-weight:700; padding:0; border:0; border-radius:14px; background:#eef1f4; color:#10202e; touch-action:manipulation; }
+  .tec button:active { background:#cfd8e0; }
+  .aparte { background:#eef1f4; color:#10202e; margin-top:10px; font-size:16px; }
+</style>
+</head>
+<body>
+<form id="f" autocomplete="off">
+  <h1>Verificador FactPOS</h1>
+  <p>Se conecta solo con el servidor de la tienda. Para cerrar la app se usa el PIN de un supervisor o administrador de FactPOS.</p>
+  <div id="buscando" class="busca">Buscando el servidor de la tienda en la red…</div>
+  <div id="hallados"></div>
+  <button type="button" class="aparte" id="otra" hidden>Buscar de nuevo</button>
+  <div id="manual">
+    <label for="srv">O escriba la dirección del servidor de la sucursal</label>
+    <input id="srv" inputmode="url" placeholder="192.168.1.10:3000">
+    <small>Es la que aparece en FactPOS › Administración › Verificador de precios.</small>
+    <div id="tec" class="tec" hidden></div>
+  </div>
+  <div id="error" role="alert"></div>
+  <button type="submit">Conectar y abrir el verificador</button>
+  <button type="button" class="aparte" id="botones" hidden>Bloquear los botones de Android (permiso una sola vez)</button>
+</form>
+<script>
+  // Android: window.FactPOSApp (síncrono). Windows: window.pywebview.api (asíncrono, disponible tras «pywebviewready»).
+  const puente = () => window.FactPOSApp || (window.pywebview && window.pywebview.api) || null;
+  async function llamar(nombre, ...args) { const p = puente(); if (!p) throw new Error("La app no está lista"); return await p[nombre](...args); }
+  const $ = (id) => document.getElementById(id);
+  const error = (t) => { $("error").textContent = t; };
+  // Si algo del script falla, se ve en pantalla (en vez de quedarse la pantalla «muerta»)
+  window.onerror = (m) => { try { document.getElementById("error").textContent = "Error: " + m; } catch (e) {} };
+
+  function normalizar(t) {
+    let v = t.trim().replace(/\s+/g, "");
+    if (!/^https?:\/\//i.test(v)) v = "http://" + v;
+    const u = new URL(v);
+    if (u.pathname === "/" ) u.pathname = "/verificador";
+    return u.toString();
+  }
+
+  // ---- búsqueda del servidor en la red local (responde /descubrir; igual que las cajas)
+  let elegido = "";
+  async function probar(base, ms) {
+    try {
+      const r = await fetch(base + "/descubrir", { signal: AbortSignal.timeout(ms), cache: "no-store" });
+      if (!r.ok) return null;
+      const d = await r.json();
+      return d && d.producto === "FactPOS" ? { url: base + "/verificador", empresa: d.empresa, sucursales: d.sucursales || [], equipo: d.equipo } : null;
+    } catch { return null; }
+  }
+  function mostrar(e) {
+    if (document.querySelector('[data-url="' + e.url + '"]')) return;
+    const l = document.createElement("label");
+    l.className = "op"; l.dataset.url = e.url;
+    const r = document.createElement("input"); r.type = "radio"; r.name = "srv"; r.value = e.url;
+    r.onchange = () => { elegido = e.url; };
+    const t = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = (e.empresa || "Servidor FactPOS") + (e.sucursales.length ? " · " + e.sucursales.join(", ") : "");
+    const sm = document.createElement("small"); sm.textContent = e.url.replace("/verificador", "").replace("http://", "") + (e.equipo ? " · " + e.equipo : "");
+    t.append(b, sm); l.append(r, t);
+    $("hallados").appendChild(l);
+    if (!elegido) { r.checked = true; elegido = e.url; }
+  }
+  async function buscar() {
+    $("hallados").innerHTML = ""; elegido = ""; $("otra").hidden = true;
+    $("buscando").hidden = false; $("buscando").textContent = "Buscando el servidor de la tienda en la red…";
+    const redes = new Set();
+    try { JSON.parse(await Promise.race([llamar("redes"), new Promise((_, no) => setTimeout(no, 3000))])).forEach((x) => redes.add(x)); } catch {}
+    ["192.168.1", "192.168.0", "192.168.100", "10.0.0", "192.168.2", "192.168.10", "10.0.1"].forEach((x) => redes.add(x));
+    const nombre = await probar("http://factpos.local:3000", 2500);
+    if (nombre) mostrar(nombre);
+    for (const red of redes) {
+      if ($("hallados").children.length) break;
+      $("buscando").textContent = "Buscando en la red " + red + ".x…";
+      const ips = Array.from({ length: 254 }, (_, k) => "http://" + red + "." + (k + 1) + ":3000");
+      for (let k = 0; k < ips.length; k += 64) (await Promise.all(ips.slice(k, k + 64).map((u) => probar(u, 1200)))).forEach((e) => e && mostrar(e));
+    }
+    $("buscando").hidden = $("hallados").children.length > 0;
+    if (!$("hallados").children.length) { $("buscando").textContent = "No se encontró el servidor. Revise que esté encendido y en la misma red, o escriba su dirección."; $("manual").hidden = false; }
+    $("otra").hidden = false;
+  }
+  $("otra").onclick = buscar;
+
+  async function iniciar() {
+    for (let i = 0; i < 60 && !puente(); i++) await new Promise((r) => setTimeout(r, 250));
+    try {
+      const e = JSON.parse(await llamar("estado"));
+      if (!e.botonesBloqueados && typeof (window.FactPOSApp && window.FactPOSApp.bloquearBotones) !== "undefined") $("botones").hidden = false;
+    } catch { error("Esperando a la app…"); }
+    buscar();
+  }
+  $("botones").onclick = () => llamar("bloquearBotones");
+  let forzar = false;   // tras un aviso de «no conecta», el segundo toque guarda la dirección igual
+  $("f").onsubmit = async (ev) => {
+    ev.preventDefault();
+    error("");
+    let url;
+    try { url = ($("srv").value.trim() ? normalizar($("srv").value) : elegido) || normalizar($("srv").value); } catch { return error("Escriba una dirección válida, por ejemplo 192.168.1.10:3000"); }
+    try {
+      error("Conectando con el servidor…");
+      const r = await llamar("guardar", url, forzar);
+      if (r) { error(r); forzar = r.indexOf("NO_CONECTA") === 0; if (forzar) error(r.replace("NO_CONECTA: ", "")); }   // "" = guardado: la app abre el verificador sola
+    } catch (e) { error(e.message || "No se pudo guardar"); }
+  };
+  // Teclado numérico en pantalla (Windows): el verificador no tiene teclado y el de Windows no sale en pantalla completa.
+  // En Android el campo usa el teclado del teléfono.
+  (function () {
+    if (window.FactPOSApp) return;
+    const campo = $("srv"), caja = $("tec");
+    campo.setAttribute("inputmode", "none");
+    let ultimo = 0;
+    function pulsar(t) {
+      if (t === "C") campo.value = "";
+      else if (t === "\u232B") campo.value = campo.value.slice(0, -1);
+      else campo.value += t;
+    }
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", ":", "\u232B", "C"].forEach((t) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = t;
+      b.onmousedown = (e) => e.preventDefault();
+      // Con el dedo se escribe al tocar (no depende de que el clic llegue); el clic que sigue se ignora
+      b.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") { e.preventDefault(); ultimo = Date.now(); pulsar(t); } });
+      b.addEventListener("click", () => { if (Date.now() - ultimo > 700) pulsar(t); });
+      caja.appendChild(b);
+    });
+    caja.hidden = false;
+  })();
+  let arrancó = false;
+  const arrancar = () => { if (!arrancó) { arrancó = true; iniciar(); } };
+  window.addEventListener("pywebviewready", arrancar);
+  if (window.FactPOSApp) arrancar(); else setTimeout(arrancar, 1500);
+</script>
+</body>
+</html>
