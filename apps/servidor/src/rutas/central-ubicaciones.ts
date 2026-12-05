@@ -12,6 +12,7 @@ const uuid = z.string().uuid();
 const empresaDe = (req: { headers: Record<string, unknown> }) => uuid.parse(req.headers["x-empresa-id"]);
 
 export async function rutasCentralUbicaciones(app: FastifyInstance) {
+  app.get("/central/ubicaciones", async (req) => {
     const r = await pool.query(
       `SELECT u.id, u.almacen_id AS "almacenId", a.nombre AS almacen, u.estante, u.nivel, u.posicion, u.activo,
               (SELECT COUNT(*)::int FROM producto_ubicaciones pu WHERE pu.ubicacion_id = u.id) AS productos
