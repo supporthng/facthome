@@ -6,6 +6,23 @@ const navegador = await chromium.launch();
 async function foto(p, n, completa = false) { await espera(1500); await p.screenshot({ path: `capturas/${n}.png`, fullPage: completa }); console.log("foto", n); }
 async function intentar(nombre, f) { try { await f(); console.log("ok:", nombre); return true; } catch (e) { console.log("no:", nombre, e.message.split("\n")[0]); return false; } }
 
+// Primero se abre el turno de la Caja 1 (así la venta tiene precios y una caja a la que enviarse)
+{
+  const ctx = await navegador.newContext({ viewport: { width: 1366, height: 768 }, locale: "es-DO" });
+  const c = await ctx.newPage();
+  await c.goto(`${base}/terminal/`, { waitUntil: "networkidle" });
+  for (let paso = 0; paso < 8; paso++) {
+    await espera(1500);
+    if (await c.locator('input[placeholder^="Escanee o escriba código"]').count()) { console.log("turno abierto"); break; }
+    if (await c.getByRole("button", { name: "Abrir turno", exact: true }).count()) { await intentar("abrir turno", () => c.getByRole("button", { name: "Abrir turno", exact: true }).click({ timeout: 4000 })); continue; }
+    if (await c.getByText("Escriba su PIN").count()) { await intentar("PIN", async () => { const i = c.locator("input").first(); await i.fill("1111", { timeout: 3000 }); await i.press("Enter"); }); continue; }
+    const o = c.locator("button.opcion:not([disabled])");
+    if (await o.count()) { await intentar("opción", () => o.first().click({ timeout: 3000 })); continue; }
+    break;
+  }
+  await ctx.close();
+}
+
 for (const tema of ["claro", "oscuro"]) {
   const ctx = await navegador.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: tema === "oscuro" ? "dark" : "light", locale: "es-DO" });
   const p = await ctx.newPage();
@@ -24,6 +41,7 @@ for (const tema of ["claro", "oscuro"]) {
     await intentar("producto " + q, async () => { await buscar.fill(q, { timeout: 3000 }); await espera(600); await buscar.press("Enter"); });
     await espera(1200);
   }
+  await espera(2500);
   await foto(p, `ventas-${tema}-2-productos`);
   await foto(p, `ventas-${tema}-3-completa`, true);
 
