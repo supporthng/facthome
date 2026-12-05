@@ -24,10 +24,10 @@ function frenar(ip: string) {
 
 const pagina = (titulo: string, cuerpo: string) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${esc(titulo)}</title><style>
-*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f5f8;color:#0e1b26}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f5f8;color:#231b16}
 main{max-width:520px;margin:0 auto;padding:20px 16px 40px}.tarjeta{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 12px rgba(14,27,38,.08);margin-bottom:14px}
 h1{font-size:20px;margin:0 0 4px}.suave{color:#5b6b7a;font-size:14px}table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:6px 0}td:last-child{text-align:right}
-.total td{border-top:2px solid #0e1b26;font-weight:700;font-size:18px;padding-top:10px}label{display:block;font-weight:600;margin:14px 0 6px}
+.total td{border-top:2px solid #231b16;font-weight:700;font-size:18px;padding-top:10px}label{display:block;font-weight:600;margin:14px 0 6px}
 input[type=text]{width:100%;padding:12px;border:1px solid #c7d0da;border-radius:10px;font:inherit}
 .botones{display:grid;gap:10px;margin-top:16px}button{padding:14px;border:0;border-radius:12px;font:600 17px system-ui;cursor:pointer}
 .ok{background:#16803c;color:#fff}.no{background:#fff;color:#a12626;border:1px solid #d9a4a4}.aviso{background:#fff7e6;border:1px solid #f1d28a;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}

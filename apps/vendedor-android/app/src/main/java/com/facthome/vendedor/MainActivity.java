@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
 
     private void conectar() {
         buscando = true;
-        web.loadData("<body style='margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0E1B26;color:#fff;font:600 22px sans-serif'>FactHome Vendedor<div style='font:400 14px sans-serif;opacity:.75;margin-top:8px'>Buscando el servidor de la tienda…</div></body>", "text/html; charset=utf-8", "UTF-8");
+        web.loadData("<body style='margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#231B16;color:#fff;font:600 22px sans-serif'>FactHome Vendedor<div style='font:400 14px sans-serif;opacity:.75;margin-top:8px'>Buscando el servidor de la tienda…</div></body>", "text/html; charset=utf-8", "UTF-8");
         new Thread(() -> {
             String base = encontrarServidor();
             runOnUiThread(() -> {

@@ -25,7 +25,7 @@ WEBVIEW = os.path.join(CARPETA, "webview")
 
 PAGINA_EMPRESA = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0E1B26;font-family:system-ui,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#231B16;font-family:system-ui,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
 form{background:#fff;border-radius:18px;width:min(520px,100%);padding:30px;color:#10202e}
 h1{margin:0 0 6px;font-size:26px}p{color:#5d6d7e;margin:4px 0 16px}
 input{width:100%;font-size:20px;padding:12px 14px;border:2px solid #cfd8e0;border-radius:12px}
@@ -59,7 +59,7 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
 </script></body></html>"""
 
 
-PAGINA_ABRIENDO = """<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0E1B26;color:#fff;font:600 22px Segoe UI,sans-serif">
+PAGINA_ABRIENDO = """<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#231B16;color:#fff;font:600 22px Segoe UI,sans-serif">
 <div style="width:36px;height:36px;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:g 1s linear infinite;margin-bottom:18px"></div>
 FactHome Admin<div style="font:400 14px Segoe UI,sans-serif;opacity:.75;margin-top:6px">Abriendo…</div><style>@keyframes g{to{transform:rotate(360deg)}}</style>"""
 
@@ -250,7 +250,7 @@ def main():
     # Con empresa: se abre ya una pantalla de «Abriendo…» y la dirección se carga enseguida (antes se veía un fondo vacío hasta que cargaba la nube)
     ventana = webview.create_window(
         "FactHome Admin", html=PAGINA_ABRIENDO if url else PAGINA_EMPRESA.replace("__VALOR__", ""),
-        js_api=api, width=1280, height=820, min_size=(900, 600), background_color="#0E1B26", confirm_close=False)
+        js_api=api, width=1280, height=820, min_size=(900, 600), background_color="#231B16", confirm_close=False)
     api.ventana = ventana
     ventana.events.loaded += recordar_destino
     webview.settings["ALLOW_DOWNLOADS"] = True

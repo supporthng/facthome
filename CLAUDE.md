@@ -54,7 +54,12 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
   `apps/servidor/src/licencia/nucleo.ts` y pone la privada en `LICENCIAS_CLAVE_PRIVADA` del portal.
 - Prefijos propios: clave de licencia `FHS-`, número de licencia `FHOM-`, código de conexión `FH-`,
   código de enlace `FHS1-`.
-- Íconos y logos en PNG/ICO: aún muestran el dibujo de FactPOS (solo se cambió el nombre del archivo).
+
+## Identidad
+
+Símbolo «la F es la casa» (la F se dobla en techo; brazo del medio en miel). Colores: tinta `#231B16`,
+crema `#F7F0E6`, terracota `#B44D27`, miel `#E9A23B`. Letra: Plus Jakarta Sans. Detalle en `marca/README.md`.
+Pendiente: llevar los colores a las pantallas (hoy siguen los acentos turquesa/azul heredados).
 
 ## Workflows desactivados
 
