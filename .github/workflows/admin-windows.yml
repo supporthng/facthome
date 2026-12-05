@@ -1,10 +1,8 @@
 name: Admin Windows
 # Compila Instalador_Admin_FactHome.exe (administración remota) y lo publica en Releases › «admin-windows».
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/admin-windows/**", ".github/workflows/admin-windows.yml"]
   pull_request:
     paths: ["apps/admin-windows/**", ".github/workflows/admin-windows.yml"]
 permissions:

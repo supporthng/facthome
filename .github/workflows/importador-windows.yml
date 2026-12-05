@@ -1,10 +1,8 @@
 name: Importador Windows
 # Compila Importador-FactHome.exe (portable: un solo archivo, con Node incluido) y lo publica en Releases › «importador».
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["herramientas/importador/**", ".github/workflows/importador-windows.yml"]
   pull_request:
     paths: ["herramientas/importador/**", ".github/workflows/importador-windows.yml"]
 permissions:

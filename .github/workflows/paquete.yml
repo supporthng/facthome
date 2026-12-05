@@ -10,13 +10,8 @@ name: Instaladores
 # Opcional: variable del repositorio PORTAL_URL (Settings › Secrets and variables ›
 # Actions › Variables) con la dirección de su portal; si no, https://factpos.app.
 
+# DESACTIVADO en FactHome hasta tener portal propio (los instaladores apuntarían a factpos.app): solo corre a mano.
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-    paths-ignore: ["**.md", "docs/**"]
-  release:
-    types: [published]   # versión creada desde GitHub › Releases › Draft a new release
   workflow_dispatch:
 
 permissions:

@@ -3,11 +3,9 @@ name: Vendedor Android
 # Firma: secretos ANDROID_KEYSTORE_B64 y ANDROID_KEYSTORE_PASSWORD (Settings › Secrets and variables › Actions).
 # Con ellos, cada APK nuevo se instala ENCIMA del anterior. Sin ellos se firma con una llave de prueba:
 # el APK se instala igual, pero para actualizar hay que desinstalar el anterior.
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/vendedor-android/**", ".github/workflows/vendedor-android.yml"]
   pull_request:
     paths: ["apps/vendedor-android/**", ".github/workflows/vendedor-android.yml"]
 permissions:

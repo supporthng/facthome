@@ -51,5 +51,10 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 
 ## Workflows desactivados
 
-`supabase.yml`, `padron-dgii.yml` y `vigilancia.yml` solo corren a mano hasta que FactHome tenga
-sus propios secretos. Para reactivarlos, devolver sus disparadores `push`/`schedule`.
+- `supabase.yml`, `padron-dgii.yml` y `vigilancia.yml` solo corren a mano hasta que FactHome tenga
+  sus propios secretos. Para reactivarlos, devolver sus disparadores `push`/`schedule`.
+- `paquete.yml` (instaladores) solo corre a mano hasta tener portal propio: sus instaladores
+  apuntarían a `factpos.app`.
+- Los de APK y apps de Windows (`*-android.yml`, `*-windows.yml`) ya no publican solos en cada push
+  a `main`: en los PR solo compilan, y para publicar se corren a mano.
+- `ci.yml` sigue activo (no necesita secretos).

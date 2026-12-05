@@ -1,10 +1,8 @@
 name: Vendedor Windows
 # Compila Instalador_Vendedor_FactHome.exe (terminal de ventas) y lo publica en Releases › «vendedor-windows».
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/vendedor-windows/**", ".github/workflows/vendedor-windows.yml"]
   pull_request:
     paths: ["apps/vendedor-windows/**", ".github/workflows/vendedor-windows.yml"]
 permissions:

@@ -1,10 +1,8 @@
 name: Verificador Windows
 # Compila Instalador_Verificador_FactHome.exe (quiosco de consulta de precios) y lo publica en Releases › «verificador-windows».
+# Publicación automática DESACTIVADA en FactHome hasta tener portal propio: en PR solo compila; publicar = correrlo a mano.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/verificador-windows/**", ".github/workflows/verificador-windows.yml"]
   pull_request:
     paths: ["apps/verificador-windows/**", ".github/workflows/verificador-windows.yml"]
 permissions:
