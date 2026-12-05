@@ -80,7 +80,7 @@ function TipoNegocio() {
   );
 }
 
-/** Módulos que se encienden además de los del tipo de negocio: la cafetería (cuentas abiertas, comandas, barra y cocina) y el lavado de vehículos. */
+/** Módulos que se encienden además de los del tipo de negocio. */
 function ModulosExtra() {
   const [d, setD] = useState<{ tipoNegocio: string; extra: string[]; activos: string[] } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -109,14 +109,6 @@ function ModulosExtra() {
         </div>
       )}
       <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
-        <h3 style={{ marginTop: 0 }}>Lavado de vehículos</h3>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked={d.extra.includes("LAVADO")} onChange={(e) => void cambiar("LAVADO", e.target.checked)} />
-          <span>Este negocio también lava vehículos o hace auto detailing (ficha del vehículo, órdenes de lavado, lavadores con comisión por lavado)</span>
-        </label>
-        <p className="suave" style={{ margin: "6px 0 0" }}>Agrega la pantalla «Lavado de vehículos» en Ventas. Después de encenderlo, dé el permiso «Lavado de vehículos» a quien lo use.</p>
-      </div>
-      <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
         <h3 style={{ marginTop: 0 }}>Peluquería, barbería, uñas o spa</h3>
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <input type="checkbox" checked={d.extra.includes("SALON")} onChange={(e) => void cambiar("SALON", e.target.checked)} />
@@ -132,14 +124,6 @@ function ModulosExtra() {
           <span>Este negocio vende artículos con talla y color (modelos con sus variantes y etiquetas de código de barras)</span>
         </label>
         <p className="suave" style={{ margin: "6px 0 0" }}>Agrega «Modelos y tallas» en Inventario.</p>
-      </div>
-      <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
-        <h3 style={{ marginTop: 0 }}>Gomera y venta de neumáticos</h3>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked={d.extra.includes("GOMERA")} onChange={(e) => void cambiar("GOMERA", e.target.checked)} />
-          <span>Este negocio vende neumáticos nuevos y usados (medida, tipo de vehículo, DOT y ubicación en el almacén)</span>
-        </label>
-        <p className="suave" style={{ margin: "6px 0 0" }}>Agrega «Neumáticos» en Inventario. Para los pinchazos, montaje y balanceo encienda también «Lavado de vehículos»: ahí se llaman «Servicios de taller».</p>
       </div>
     </>
   );

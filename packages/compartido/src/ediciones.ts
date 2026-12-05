@@ -12,10 +12,8 @@ export const EDICIONES = [
   { id: "MUEBLERIA", nombre: "FactHome Mueblería", slug: "muebleria", tipoNegocio: "MUEBLERIA", lema: "Venta a plazos, cobranza y entregas para mueblerías y tiendas de electrodomésticos" },
   { id: "FARMACIA", nombre: "FactHome Farmacia", slug: "farmacia", tipoNegocio: "FARMACIA", lema: "Ubicación en tramería, vencimientos con aviso y venta con receta para farmacias y droguerías" },
   { id: "BAR_RESTAURANTE", nombre: "FactHome Bar y Restaurante", slug: "bar-restaurante", tipoNegocio: "RESTAURANTE", lema: "Mesas, comandas, cuentas abiertas y propina para bares, restaurantes y discotecas" },
-  { id: "AUTOLAVADO", nombre: "FactHome Auto Detailing", slug: "auto-detailing", tipoNegocio: "TIENDA", modulos: ["LAVADO"], lema: "Recepción de vehículos, órdenes de lavado, bahías y comisión por lavado para autolavados y auto detailing" },
   { id: "PELUQUERIA", nombre: "FactHome Peluquería", slug: "peluqueria", tipoNegocio: "TIENDA", modulos: ["SALON"], lema: "Citas por estilista, servicios con comisión y venta de productos para peluquerías, salones de belleza, uñas y spa" },
   { id: "BARBERIA", nombre: "FactHome Barbería", slug: "barberia", tipoNegocio: "TIENDA", modulos: ["SALON"], lema: "Turnos sin cita, citas por barbero y comisión por servicio para barberías" },
-  { id: "GOMERA", nombre: "FactHome Gomera", slug: "gomera", tipoNegocio: "TIENDA", modulos: ["GOMERA", "LAVADO"], lema: "Neumáticos nuevos y usados por medida, DOT y ubicación, con servicios de reparación por tipo de vehículo, para gomeras y casas de neumáticos con sucursales" },
   { id: "BOUTIQUE", nombre: "FactHome Boutique", slug: "boutique", tipoNegocio: "TIENDA", modulos: ["BOUTIQUE"], lema: "Ropa, zapatos, carteras y accesorios por modelo, talla y color, con etiquetas de código de barras y existencias por sucursal" },
 ] as const satisfies readonly { id: string; nombre: string; slug: string; tipoNegocio: TipoNegocio; lema: string; /** módulos que la edición enciende además de los de su tipo */ modulos?: readonly ModuloEmpresa[] }[];
 

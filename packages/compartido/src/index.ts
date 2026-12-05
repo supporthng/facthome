@@ -11,7 +11,6 @@ export * from "./tipo-negocio.js";
 export * from "./ediciones.js";
 export * from "./modulos-por-tipo.js";
 export * from "./modulos-empresa.js";
-export * from "./neumaticos.js";
 export * from "./apartados.js";
 export * from "./boutique.js";
 export * from "./codigo128.js";

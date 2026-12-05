@@ -14,8 +14,6 @@ describe("ediciones", () => {
   });
   it("farmacia es una edición derivada", () => {
     expect(edicionPorId("FARMACIA")?.tipoNegocio).toBe("FARMACIA");
-    expect(edicionPorId("AUTOLAVADO")?.tipoNegocio).toBe("TIENDA");
-    expect(edicionPorId("AUTOLAVADO")?.modulos).toEqual(["LAVADO"]);
     expect(nombreEdicion("FARMACIA")).toBe("FactHome Farmacia");
   });
   it("peluquería y barbería son ediciones que encienden el módulo SALON", () => {
@@ -29,9 +27,9 @@ describe("ediciones", () => {
     expect(edicionPorId("BOUTIQUE")?.modulos).toEqual(["BOUTIQUE"]);
     expect(nombreEdicion("BOUTIQUE")).toBe("FactHome Boutique");
   });
-  it("gomera enciende neumáticos y servicios de taller", () => {
-    expect(edicionPorId("GOMERA")?.modulos).toEqual(["GOMERA", "LAVADO"]);
-    expect(nombreEdicion("GOMERA")).toBe("FactHome Gomera");
+  it("lavado y gomera ya no son ediciones de FactHome", () => {
+    expect(edicionPorId("AUTOLAVADO")).toBeUndefined();
+    expect(edicionPorId("GOMERA")).toBeUndefined();
   });
   it("comercio es la edición de abarrotes, supermercado y licorería: tipo tienda y sin módulos extra", () => {
     expect(edicionPorId("COMERCIO")?.tipoNegocio).toBe("TIENDA");
