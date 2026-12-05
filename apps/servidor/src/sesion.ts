@@ -109,7 +109,6 @@ export const PERMISOS: { id: string; grupo: "Caja" | "Administración"; nombre: 
   { id: "admin.comisiones", grupo: "Administración", nombre: "Comisiones de vendedores: configurar porcentajes, ver y liquidar" },
   { id: "admin.cobranza", grupo: "Administración", nombre: "Cobranza: ruta de cobro, asignar cobradores y registrar gestiones" },
   { id: "admin.apartados", grupo: "Administración", nombre: "Apartados: apartar mercancía, recibir abonos, completar o cancelar" },
-  { id: "admin.lavado", grupo: "Administración", nombre: "Lavado de vehículos: recibir vehículos, órdenes de lavado, lavadores y sus comisiones" },
   { id: "admin.salon", grupo: "Administración", nombre: "Salón y barbería: citas, turnos, servicios, estilistas y sus comisiones" },
   { id: "admin.servicio", grupo: "Administración", nombre: "Servicio técnico: órdenes de servicio y garantías" },
   { id: "admin.entregas", grupo: "Administración", nombre: "Entregas: programar, asignar chofer y registrar la entrega de mercancía a clientes" },
@@ -135,7 +134,6 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/por-cobrar-todas(\/|$)/.test(ruta)) return "admin.facturas"; // supervisión: ve y anula lo pendiente de todos los vendedores
   if (/^\/central\/(ventas|por-cobrar)(\/|$)/.test(ruta)) return "admin.vender"; // el vendedor: arma la venta y la envía a caja
   if (/^\/central\/salon(\/|$)/.test(ruta)) return "admin.salon"; // salón y barbería: también leer (muestra la agenda y las comisiones)
-  if (/^\/central\/lavado(\/|$)/.test(ruta)) return "admin.lavado"; // lavado de vehículos: también leer (muestra el trabajo y las comisiones)
   if (/^\/central\/mi-turno(\/|$)/.test(ruta)) return "venta.crear"; // modo «una sola persona»: abrir y cerrar su turno desde la administración
   if (/^\/central\/(facturas|series)(\/|$)/.test(ruta)) return "admin.facturas";
   if (/^\/central\/impuestos(\/|$)/.test(ruta) && escribe) return "admin.fiscal"; // la planilla de impuestos se edita en Fiscal; leerla basta con sesión
@@ -149,7 +147,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
     [/^\/central\/(productos|categorias|proveedores|colecciones)/, "admin.productos"],
     [/^\/central\/(precios|niveles-precio|ofertas|cupones|empresa\/precios-por-sucursal)/, "admin.precios"],
     [/^\/central\/(compras|ordenes-compra)/, "admin.compras"],
-    [/^\/central\/(inventario|ajustes|conteos|productos-existencia|farmacia|gomera|boutique)/, "admin.inventario"],
+    [/^\/central\/(inventario|ajustes|conteos|productos-existencia|farmacia|boutique)/, "admin.inventario"],
     [/^\/central\/(traspasos|pedidos-sucursal)/, "admin.traspasos"],
     // Cajero de cobros: cobra abonos y da seguimiento a la mora. Anular abonos, ajustes, límites, planes, mora, recuperaciones y la configuración siguen en admin.cxc.
     [/^\/central\/cxc\/[^/]+\/(abonos|promesas|enviar-estado|planes\/previsualizar)$/, "admin.cobros"],

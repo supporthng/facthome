@@ -40,7 +40,6 @@ import { rutasDelivery } from "./rutas/delivery.js";
 import { rutasFacturas } from "./rutas/facturas.js";
 import { rutasCierre } from "./rutas/cierre.js";
 import { rutasMiTurno } from "./rutas/central-turno.js";
-import { rutasLavado } from "./rutas/central-lavado.js";
 import { rutasCentralSalon } from "./rutas/central-salon.js";
 import { rutasPadronCaja, rutasPadronCentral } from "./rutas/padron.js";
 import { rutasCentral } from "./rutas/central.js";
@@ -74,7 +73,6 @@ import { rutasCentralAtrasados } from "./rutas/central-atrasados.js";
 import { rutasCentralServicio } from "./rutas/central-servicio.js";
 import { rutasServicioPublico } from "./rutas/servicio-publico.js";
 import { rutasCentralFarmacia } from "./rutas/central-farmacia.js";
-import { rutasCentralGomera } from "./rutas/central-gomera.js";
 import { rutasCentralBoutique } from "./rutas/central-boutique.js";
 import { rutasComisiones } from "./rutas/comision.js";
 import { rutasCentralCobranza } from "./rutas/central-cobranza.js";
@@ -319,7 +317,6 @@ export async function crearApp() {
   await app.register(rutasFacturas);
   await app.register(rutasCierre);
   await app.register(rutasMiTurno);
-  await app.register(rutasLavado);
   await app.register(rutasCentralSalon);
   await app.register(rutasPadronCaja);
 
@@ -353,7 +350,6 @@ export async function crearApp() {
     await app.register(rutasCentralServicio);
     await app.register(rutasServicioPublico);
     await app.register(rutasCentralFarmacia);
-    await app.register(rutasCentralGomera);
     await app.register(rutasCentralBoutique);
     await app.register(rutasComisiones);
     await app.register(rutasCentralCobranza);

@@ -587,7 +587,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     await pool.query("UPDATE empresas SET aforo_activo = $2, aforo_maximo = $3, aforo_categoria_id = $4 WHERE id = $1", [e, b.activo, b.maximo, b.categoriaId]);
     return { ok: true };
   });
-  /** Módulos que la empresa enciende además de los de su tipo (hoy: MESAS = cuentas abiertas, comandas, barra y cocina, para un negocio con cafetería; LAVADO). */
+  /** Módulos que la empresa enciende además de los de su tipo (hoy: MESAS = cuentas abiertas, comandas, barra y cocina, para un negocio con cafetería; SALON; BOUTIQUE). */
   app.get("/central/empresa/modulos", async (req) => {
     const r = await pool.query<{ t: string; m: string[] }>("SELECT tipo_negocio AS t, modulos_extra AS m FROM empresas WHERE id = $1", [empresaDe(req)]);
     const t = r.rows[0]?.t ?? "TIENDA";

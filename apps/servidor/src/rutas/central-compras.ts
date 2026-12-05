@@ -49,7 +49,7 @@ const CompraSchema = z.object({
     /** Lote y vencimiento de lo recibido (obligatorio si el producto controla lotes) */
     numeroLote: z.string().trim().max(40).nullable().default(null),
     loteVence: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha de vencimiento AAAA-MM-DD").nullable().default(null),
-    /** Ubicación (rack › nivel › posición) del almacén que recibe: queda asignada al producto al recibir (gomeras) */
+    /** Ubicación (rack › nivel › posición) del almacén que recibe: queda asignada al producto al recibir */
     ubicacionId: uuid.nullable().optional(),
   })).min(1, "Agregue al menos un producto").max(500),
 }).refine((c) => c.condicion === "CONTADO" || !!c.venceEn, "Indique el vencimiento de la factura a crédito")
