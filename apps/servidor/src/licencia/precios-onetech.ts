@@ -11,7 +11,7 @@ const URL_PRECIOS = () => process.env.ONETECH_PRECIOS_URL?.trim() || "https://ww
 const URL_DESGLOSE = () => URL_PRECIOS().replace(/\/api\/precios\/?$/, "/api/desglose");
 
 /** Edición de la propuesta (portal) → edición de Onetech. Las que no están aquí todavía no tienen precio en Onetech. */
-const EDICION_ONETECH: Record<string, string> = { ESTANDAR: "base", FARMACIA: "farmacia", MUEBLERIA: "muebleria", BAR_RESTAURANTE: "bar-restaurante" };
+const EDICION_ONETECH: Record<string, string> = { ESTANDAR: "base", MUEBLERIA: "muebleria", BAR_RESTAURANTE: "bar-restaurante" };
 
 export interface LineaInversion { concepto: string; detalle: string; monto: number }
 export interface Inversion { producto: string; plan: string; periodo: string; lineas: LineaInversion[]; subtotal: number; itbis: number; total: number; totalUsd: number; licencias: number; sucursales: number }

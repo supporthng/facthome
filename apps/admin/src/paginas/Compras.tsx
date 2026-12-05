@@ -247,27 +247,19 @@ export function BuscadorLinea({ onElegir, inputRef }: { onElegir: (presentacionI
   const [q, setQ] = useState("");
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(0);
-  // Farmacias: el vendedor ve dónde está el producto (estante-nivel-posición) y puede buscar por principio activo
-  const [farmacia, setFarmacia] = useState<Record<string, { ubicacion: string | null; principioActivo: string | null }>>({});
-  useEffect(() => {
-    api<{ tipoNegocio: string }>("/central/empresa/tipo-negocio").then((r) => r.tipoNegocio === "FARMACIA"
-      ? api<{ productoId: string; ubicacion: string | null; principioActivo: string | null }[]>("/central/farmacia/mapa").then((l) => setFarmacia(Object.fromEntries(l.map((x) => [x.productoId, x]))))
-      : undefined).catch(() => {});
-  }, []);
   const filas = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return [];
     const palabras = t.split(/\s+/);
     const out: { id: string; nombre: string; sku: string; presentacion: string; factor: string; ubicacion?: string | null }[] = [];
     for (const p of productos) {
-      const fa = farmacia[p.id];
-      const h = `${p.nombre} ${p.sku} ${fa?.principioActivo ?? ""}`.toLowerCase();
+      const h = `${p.nombre} ${p.sku}`.toLowerCase();
       if (!palabras.every((w) => h.includes(w))) continue;
-      for (const pr of p.presentaciones) out.push({ id: pr.id, nombre: p.nombre, sku: p.sku, presentacion: pr.nombre, factor: pr.factor, ubicacion: fa?.ubicacion });
+      for (const pr of p.presentaciones) out.push({ id: pr.id, nombre: p.nombre, sku: p.sku, presentacion: pr.nombre, factor: pr.factor });
       if (out.length >= 14) break;
     }
     return out.slice(0, 14);
-  }, [q, productos, farmacia]);
+  }, [q, productos]);
   const elegir = (id: string) => { onElegir(id); setQ(""); setActivo(0); setAbierto(false); };
   return (
     <div className="selector-producto buscador-linea">
@@ -301,7 +293,7 @@ function NuevaCompra({ onCerrar, onRegistrada, borrador }: { onCerrar: () => voi
   const aux = useDatos<{ proveedores: { id: string; nombre: string; rnc: string | null }[] }>("/central/productos-auxiliares");
   // Ubicación en el almacén (estante › nivel › posición): si el almacén tiene ubicaciones, se elige al recibir
   const [todasUbic, setTodasUbic] = useState<{ id: string; almacenId: string; estante: string; nivel: number; posicion: string; activo: boolean }[]>([]);
-  useEffect(() => { api<typeof todasUbic>("/central/farmacia/ubicaciones").then(setTodasUbic).catch(() => {}); }, []);
+  useEffect(() => { api<typeof todasUbic>("/central/ubicaciones").then(setTodasUbic).catch(() => {}); }, []);
   const baseCab = {
     sucursalId: sucursales[0]?.id ?? "", almacenId: "", proveedorId: "", numeroFactura: "", ncfProveedor: "",
     fechaFactura: hoy(), condicion: "CONTADO" as "CONTADO" | "CREDITO", venceEn: "", notas: "",

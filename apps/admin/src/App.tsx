@@ -1,7 +1,6 @@
 const Seguridad = lazy(() => import("./paginas/Seguridad").then((m) => ({ default: m.Seguridad })));
 const AccesoRemoto = lazy(() => import("./paginas/AccesoRemoto").then((m) => ({ default: m.AccesoRemoto })));
 import { AvisoAcceso } from "./AvisoAcceso";
-import { AvisoVencimientos } from "./paginas/Farmacia";
 import { seccionDisponible } from "@facthome/compartido";
 import { fijarTituloDeTipo } from "./titulo";
 import { AvisoActualizacion } from "./AvisoActualizacion";
@@ -50,7 +49,7 @@ const Apartados = lazy(() => import("./paginas/Apartados").then((m) => ({ defaul
 const OrdenesCompra = lazy(() => import("./paginas/OrdenesCompra").then((m) => ({ default: m.OrdenesCompra })));
 const Colecciones = lazy(() => import("./paginas/Colecciones").then((m) => ({ default: m.Colecciones })));
 const MoraRecuperacion = lazy(() => import("./paginas/MoraRecuperacion").then((m) => ({ default: m.MoraRecuperacion })));
-const Farmacia = lazy(() => import("./paginas/Farmacia").then((m) => ({ default: m.Farmacia })));
+const Ubicaciones = lazy(() => import("./paginas/Ubicaciones").then((m) => ({ default: m.Ubicaciones })));
 const PlanesFinanciamiento = lazy(() => import("./paginas/PlanesFinanciamiento").then((m) => ({ default: m.PlanesFinanciamiento })));
 const Estadisticas = lazy(() => import("./paginas/Estadisticas").then((m) => ({ default: m.Estadisticas })));
 import { EstadoSistema } from "./paginas/InicioCifras";
@@ -110,7 +109,7 @@ const SECCIONES = [
   { id: "compras", titulo: "Compras", grupo: "Inventario", C: Compras, i: "compras", p: ["admin.compras"] },
   { id: "ordenes-compra", titulo: "Órdenes de compra", grupo: "Inventario", C: OrdenesCompra, i: "compras", p: ["admin.compras"] },
   { id: "traspasos", titulo: "Traspasos", grupo: "Inventario", C: Traspasos, i: "traspasos", p: ["admin.traspasos", "admin.recibir"] },
-  { id: "farmacia", titulo: "Farmacia", grupo: "Inventario", C: Farmacia, i: "inventario", p: ["admin.inventario"] },
+  { id: "ubicaciones", titulo: "Ubicaciones del almacén", grupo: "Inventario", C: Ubicaciones, i: "inventario", p: ["admin.inventario"] },
   { id: "conteos", titulo: "Conteos físicos", grupo: "Inventario", C: Conteos, i: "conteos", p: ["admin.inventario"] },
   { id: "ajustes", titulo: "Ajustes", grupo: "Inventario", C: Ajustes, i: "ajustes", p: ["admin.inventario"] },
   { id: "kardex", titulo: "Kardex", grupo: "Inventario", C: Kardex, i: "kardex", p: ["admin.inventario"] },
@@ -198,7 +197,7 @@ type Item = { id: string; titulo: string; grupo: string; C: ComponentType | Lazy
 /** Qué hace cada opción (se ve en su recuadro). */
 const DESCRIPCION: Record<string, string> = {
   boutique: "Modelos con tallas y colores: existencia por sucursal, precio de todo el modelo, etiquetas de código de barras y lo que no se vende",
-  farmacia: "Vencimientos con aviso, ubicación en la tramería y búsqueda por principio activo",
+  ubicaciones: "Estantes, niveles y posiciones de cada almacén: dónde se guarda cada artículo al recibir la compra",
   puesta: "Lo que falta para empezar a vender: empresa, comprobantes, productos, cajas y usuarios",
   ecfplanes: "Rango de e-CF por cliente, uso del mes, costo y margen",
   pantallacliente: "Segunda pantalla de la caja: productos, total y ofertas del negocio",
@@ -475,7 +474,6 @@ function AppInterna() {
           <main key={seccion} className={vista !== "seccion" ? "main-cuadricula" : ""}>
             {!enPortal && actualId !== "licencia" && <AvisoLicencia irA={() => setSeccion("licencia")} />}
             {!enPortal && <AvisoActualizacion oculto={actualId === "actualizaciones"} />}
-            {!enPortal && actualId !== "farmacia" && <AvisoVencimientos irA={() => setSeccion("farmacia")} />}
             {vista === "inicio" && <TarjetaAgregar />}
 
             {vista === "inicio" && (
