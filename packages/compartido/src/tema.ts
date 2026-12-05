@@ -122,7 +122,7 @@ export const esNeutro = (hex: string) => {
 
 export interface Marca { primario: string; secundario?: string | null }
 /** Los colores de FactHome: se usan cuando el cliente elige no usar los colores de su logo. */
-export const COLORES_FACTHOME: Marca = { primario: "#2dd4bf", secundario: "#231b16" };
+export const COLORES_FACTHOME: Marca = { primario: "#b44d27", secundario: "#231b16" };
 /** Los colores que de verdad se aplican: los de la marca, salvo que se haya apagado «usar los colores del logo». */
 export const marcaEfectiva = (m: Marca & { usarColores?: boolean }): Marca => (m.usarColores === false ? COLORES_FACTHOME : m);
 

@@ -68,7 +68,7 @@ export async function rutasTurnos(app: FastifyInstance) {
       `SELECT ca.id, ca.numero, ca.nombre, s.id AS "sucursalId", s.nombre AS sucursal,
               e.nombre_comercial AS empresa, e.rnc, e.tipo_negocio AS "tipoNegocio", e.modulos_extra AS "modulosExtra", e.aforo_activo AS "aforoActivo",
               COALESCE(cs.modulos, '{}'::jsonb) AS modulos,
-              jsonb_build_object('logo', m.logo, 'primario', COALESCE(m.color_primario, '#2dd4bf'),
+              jsonb_build_object('logo', m.logo, 'primario', COALESCE(m.color_primario, '#b44d27'),
                                  'secundario', CASE WHEN m.empresa_id IS NULL THEN '#231b16' ELSE m.color_secundario END, 'logoEnTicket', COALESCE(m.logo_en_ticket, true), 'usarColores', COALESCE(m.usar_colores_logo, true),
                                  'formato', COALESCE(m.formato_ticket, '{}'::jsonb),
                                  'pantallaCliente', COALESCE(m.pantalla_cliente, '{}'::jsonb)) AS marca,

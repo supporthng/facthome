@@ -59,7 +59,8 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 
 Símbolo «la F es la casa» (la F se dobla en techo; brazo del medio en miel). Colores: tinta `#231B16`,
 crema `#F7F0E6`, terracota `#B44D27`, miel `#E9A23B`. Letra: Plus Jakarta Sans. Detalle en `marca/README.md`.
-Pendiente: llevar los colores a las pantallas (hoy siguen los acentos turquesa/azul heredados).
+Las pantallas (caja y administración) ya usan la paleta. Pendiente: la letra Plus Jakarta Sans en
+las apps (hoy Archivo/Segoe UI): hay que instalar `@fontsource/plus-jakarta-sans` para que funcione sin internet.
 
 ## Workflows desactivados
 

@@ -1,52 +1,52 @@
 /* FactHome Terminal — alto contraste, pensado para pantallas de caja y uso con teclado */
 :root {
-  /* Tema claro (predeterminado): gris frío de fondo, paneles blancos, tinta azul oscura */
-  --fondo: #e7ecf1;
+  /* Tema claro (predeterminado): crema de fondo, paneles blancos, tinta marrón (identidad FactHome) */
+  --fondo: #efe7db;
   --panel: #ffffff;
-  --panel-2: #f1f4f7;
-  --borde: #d2dae3;
-  --texto: #122130;
-  --suave: #5a6b7c;
-  --tinta: #0f1d29;          /* bloque del total: como el visor de una caja registradora */
+  --panel-2: #f7f0e6;
+  --borde: #e0d3c1;
+  --texto: #231b16;
+  --suave: #6b5a4e;
+  --tinta: #231b16;          /* bloque del total: como el visor de una caja registradora */
   /* Los colores de FactHome, cada uno con un significado */
-  --primario: #0f766e;       /* acción y marca (se adapta al cliente) */
+  --primario: #b44d27;       /* acción y marca: terracota (se adapta al cliente) */
   --info: #2563eb;           /* selección */
-  --ok: #15803d;             /* existencia suficiente */
-  --oferta: #b45309;         /* ofertas y ahorro */
+  --ok: #3f6e2e;             /* existencia suficiente */
+  --oferta: #8a5a00;         /* ofertas y ahorro (miel oscura) */
   --cupon: #6d28d9;
-  --error: #c62828;
-  --cobrar: #0f766e;
-  --cobrar-hover: #0b5f58;
+  --error: #b3261e;
+  --cobrar: #b44d27;
+  --cobrar-hover: #8f3a1c;
   --radio: 12px;
   font-family: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--texto);
   background: var(--fondo);
 }
-/* Tema oscuro (opcional por terminal): azul tinta, descansa la vista en turnos largos */
+/* Tema oscuro (opcional por terminal): marrón tinta, descansa la vista en turnos largos */
 :root[data-tema="oscuro"] {
-  --fondo: #101a1f;
-  --panel: #17252c;
-  --panel-2: #132127;
-  --borde: #25363f;
-  --texto: #e8f1f2;
-  --suave: #8fa7ad;
-  --tinta: #0b1317;
-  --primario: #2dd4bf;
+  --fondo: #1a1411;
+  --panel: #2a211c;
+  --panel-2: #221b17;
+  --borde: #3a2f28;
+  --texto: #f7f0e6;
+  --suave: #b9a797;
+  --tinta: #120d0b;
+  --primario: #d9774f;
   --info: #60a5fa;
-  --ok: #a3e635;
-  --oferta: #fbbf24;
+  --ok: #8bbf6a;
+  --oferta: #e9a23b;
   --cupon: #c4b5fd;
-  --error: #f87171;
-  --cobrar: #14b8a6;
-  --cobrar-hover: #0d9488;
+  --error: #f2867e;
+  --cobrar: #b44d27;
+  --cobrar-hover: #8f3a1c;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--fondo); }
 button { font: inherit; cursor: pointer; }
 input, select { font: inherit; color: var(--texto); background: var(--panel-2); border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; outline: none; }
-input:focus, select:focus { border-color: var(--primario); box-shadow: 0 0 0 3px rgba(47,128,237,.25); }
+input:focus, select:focus { border-color: var(--primario); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primario) 25%, transparent); }
 h2, h3, h4 { margin: 0 0 12px; }
 kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--borde); background: var(--panel-2); color: var(--suave); margin-left: 4px; }
 
@@ -62,7 +62,7 @@ kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 
 
 .boton { border: 1px solid transparent; border-radius: var(--radio); padding: 10px 16px; font-weight: 600; background: var(--panel-2); color: var(--texto); }
 .boton:disabled { opacity: .45; cursor: not-allowed; }
-.boton.primario { background: var(--primario); color: #fff; }
+.boton.primario { background: var(--cobrar); color: var(--texto-sobre-cobrar, #fff); }
 .boton.fantasma { background: transparent; border-color: var(--borde); }
 .boton.fantasma:hover:not(:disabled) { background: var(--panel-2); }
 .boton.ancho, .ancho { width: 100%; }
@@ -740,8 +740,8 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .pc-centro .pc-logo { max-height: 160px; max-width: 420px; }
 .pc-sub { opacity: .7; font-size: 22px; margin: 0; }
 .pc-monto { font-size: clamp(28px, 4vw, 56px); font-weight: 700; margin: 0; }
-.pc-monto.grande { font-size: clamp(28px, 10cqw, 110px); white-space: nowrap; color: var(--acento-marca, #2dd4bf); line-height: 1; }
-.pc-cambio { font-size: clamp(28px, 4vw, 56px); margin: 0; color: var(--acento-marca, #2dd4bf); }
+.pc-monto.grande { font-size: clamp(28px, 10cqw, 110px); white-space: nowrap; color: var(--acento-marca, #e9a23b); line-height: 1; }
+.pc-cambio { font-size: clamp(28px, 4vw, 56px); margin: 0; color: var(--acento-marca, #e9a23b); }
 .pc-venta { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); grid-template-rows: auto 1fr; }
 .pc-cab { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 14px 28px; background: var(--barra-marca, #123); font-size: 24px; }
 .pc-cab .pc-logo { max-height: 48px; }
@@ -751,7 +751,7 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .pc-linea b { font-weight: 600; overflow-wrap: anywhere; line-height: 1.15; }
 .pc-linea strong { white-space: nowrap; }
 .pc-linea span { opacity: .7; font-size: .65em; }
-.pc-linea em { font-style: normal; color: var(--acento-marca, #2dd4bf); }
+.pc-linea em { font-style: normal; color: var(--acento-marca, #e9a23b); }
 .pc-linea.nueva { background: #ffffff10; border-radius: 10px; padding-left: 12px; padding-right: 12px; }
 .pc-total { container-type: inline-size; background: #10202c; padding: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; text-align: right; }
 .pc-fila { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; font-size: clamp(14px, 1.6vw, 20px); opacity: .8; }
@@ -760,12 +760,12 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .pc-oferta-img { width: 55%; object-fit: cover; }
 .pc-oferta-texto { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 48px; animation: pc-entra .6s ease; }
 .pc-oferta-texto p { margin: 0; font-size: clamp(20px, 2.6vw, 34px); opacity: .85; }
-.pc-etiqueta { display: flex; align-items: center; gap: 14px; text-transform: uppercase; letter-spacing: .2em; color: var(--acento-marca, #2dd4bf); font-size: 20px; }
+.pc-etiqueta { display: flex; align-items: center; gap: 14px; text-transform: uppercase; letter-spacing: .2em; color: var(--acento-marca, #e9a23b); font-size: 20px; }
 .pc-etiqueta .pc-logo { max-height: 56px; }
-.pc-oferta-precio { font-size: clamp(48px, 8vw, 120px); font-weight: 800; color: var(--acento-marca, #2dd4bf); line-height: 1; }
+.pc-oferta-precio { font-size: clamp(48px, 8vw, 120px); font-weight: 800; color: var(--acento-marca, #e9a23b); line-height: 1; }
 .pc-puntos { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 10px; }
 .pc-puntos i { width: 10px; height: 10px; border-radius: 50%; background: #ffffff40; }
-.pc-puntos i.on { background: var(--acento-marca, #2dd4bf); }
+.pc-puntos i.on { background: var(--acento-marca, #e9a23b); }
 @keyframes pc-entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (max-width: 800px) { .pc-venta { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } .pc-oferta { flex-direction: column; } .pc-oferta-img { width: 100%; height: 45%; } }
 .pc-cliente { margin-left: auto; font-size: .8em; opacity: .85; }
@@ -909,7 +909,7 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .pc-promo-oferta img { max-height: 38%; max-width: 100%; object-fit: contain; border-radius: 10px; }
 .pc-promo-oferta b { font-size: clamp(20px, 2.4vw, 32px); line-height: 1.15; }
 .pc-promo-oferta p { margin: 0; font-size: clamp(14px, 1.5vw, 20px); opacity: .8; }
-.pc-promo-precio { font-size: clamp(32px, 4vw, 56px); font-weight: 800; color: var(--acento-marca, #2dd4bf); line-height: 1; }
+.pc-promo-precio { font-size: clamp(32px, 4vw, 56px); font-weight: 800; color: var(--acento-marca, #e9a23b); line-height: 1; }
 @media (max-width: 800px) { .pc-promo { display: none; } }
 
 /* Aviso al abrir la ventana de clientes por un comprobante fiscal */
@@ -1262,7 +1262,7 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 /* Configuración › Impresión */
 .registro-impresion { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 .registro-impresion li.error { color: var(--peligro, #dc2626); }
-.lista-opciones .opcion.activo { outline: 2px solid var(--primario, #2563eb); }
+.lista-opciones .opcion.activo { outline: 2px solid var(--primario, #b44d27); }
 
 /* Desglose de billetes y monedas al abrir el turno */
 .desglose-turno { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--borde, #d6dbe3); border-radius: 12px; background: var(--panel-2, #f6f8fb); }

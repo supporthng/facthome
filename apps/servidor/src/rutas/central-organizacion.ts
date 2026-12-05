@@ -225,7 +225,7 @@ export async function rutasCentralOrganizacion(app: FastifyInstance) {
 
   app.get("/central/marca", async (req) => {
     const r = await pool.query(
-      `SELECT e.nombre_comercial AS nombre, m.logo, COALESCE(m.color_primario, '#2dd4bf') AS primario,
+      `SELECT e.nombre_comercial AS nombre, m.logo, COALESCE(m.color_primario, '#b44d27') AS primario,
               CASE WHEN m.empresa_id IS NULL THEN '#231b16' ELSE m.color_secundario END AS secundario, COALESCE(m.logo_en_ticket, true) AS "logoEnTicket",
               COALESCE(m.usar_colores_logo, true) AS "usarColores",
               COALESCE(m.formato_ticket, '{}'::jsonb) AS formato
