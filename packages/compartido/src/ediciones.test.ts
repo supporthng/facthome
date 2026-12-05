@@ -12,9 +12,8 @@ describe("ediciones", () => {
     expect(edicionPorId("MUEBLERIA")?.tipoNegocio).toBe("MUEBLERIA");
     expect(edicionPorId("BAR_RESTAURANTE")?.tipoNegocio).toBe("RESTAURANTE");
   });
-  it("farmacia es una edición derivada", () => {
-    expect(edicionPorId("FARMACIA")?.tipoNegocio).toBe("FARMACIA");
-    expect(nombreEdicion("FARMACIA")).toBe("FactHome Farmacia");
+  it("farmacia ya no es una edición de FactHome", () => {
+    expect(edicionPorId("FARMACIA")).toBeUndefined();
   });
   it("peluquería y barbería son ediciones que encienden el módulo SALON", () => {
     for (const id of ["PELUQUERIA", "BARBERIA"]) {
@@ -45,7 +44,6 @@ describe("ediciones", () => {
     expect(nombreEdicion("MUEBLERIA")).toBe("FactHome Mueblería");
   });
   it("el título de la ventana lleva el tipo de negocio; la tienda es FactHome a secas", () => {
-    expect(tituloPorTipo("FARMACIA")).toBe("FactHome Farmacia");
     expect(tituloPorTipo("MUEBLERIA")).toBe("FactHome Mueblería");
     expect(tituloPorTipo("TIENDA")).toBe("FactHome");
     expect(tituloPorTipo(null)).toBe("FactHome");

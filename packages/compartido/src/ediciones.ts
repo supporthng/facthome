@@ -10,7 +10,6 @@ import type { ModuloEmpresa } from "./modulos-empresa.js";
 export const EDICIONES = [
   { id: "COMERCIO", nombre: "FactHome Comercio", slug: "comercio", tipoNegocio: "TIENDA", lema: "Punto de venta e inventario para minimarkets, colmados, licorerías y supermercados, con ofertas, precios por nivel y facturación electrónica" },
   { id: "MUEBLERIA", nombre: "FactHome Mueblería", slug: "muebleria", tipoNegocio: "MUEBLERIA", lema: "Venta a plazos, cobranza y entregas para mueblerías y tiendas de electrodomésticos" },
-  { id: "FARMACIA", nombre: "FactHome Farmacia", slug: "farmacia", tipoNegocio: "FARMACIA", lema: "Ubicación en tramería, vencimientos con aviso y venta con receta para farmacias y droguerías" },
   { id: "BAR_RESTAURANTE", nombre: "FactHome Bar y Restaurante", slug: "bar-restaurante", tipoNegocio: "RESTAURANTE", lema: "Mesas, comandas, cuentas abiertas y propina para bares, restaurantes y discotecas" },
   { id: "PELUQUERIA", nombre: "FactHome Peluquería", slug: "peluqueria", tipoNegocio: "TIENDA", modulos: ["SALON"], lema: "Citas por estilista, servicios con comisión y venta de productos para peluquerías, salones de belleza, uñas y spa" },
   { id: "BARBERIA", nombre: "FactHome Barbería", slug: "barberia", tipoNegocio: "TIENDA", modulos: ["SALON"], lema: "Turnos sin cita, citas por barbero y comisión por servicio para barberías" },
@@ -26,9 +25,9 @@ export const edicionPorId = (id: string | null | undefined) =>
 /** Nombre comercial para mostrar: «FactHome Mueblería», o «FactHome» si no hay edición. */
 export const nombreEdicion = (id: string | null | undefined) => edicionPorId(id)?.nombre ?? "FactHome";
 
-/** Título de la ventana de la administración según el tipo de negocio: «FactHome Farmacia», «FactHome Mueblería»…; la tienda es FactHome a secas. */
+/** Título de la ventana de la administración según el tipo de negocio: «FactHome Mueblería»…; la tienda es FactHome a secas. */
 const TITULO_POR_TIPO: Record<string, string> = {
-  MUEBLERIA: "FactHome Mueblería", FARMACIA: "FactHome Farmacia", RESTAURANTE: "FactHome Restaurante", BAR: "FactHome Bar",
+  MUEBLERIA: "FactHome Mueblería", RESTAURANTE: "FactHome Restaurante", BAR: "FactHome Bar",
   DISCOTECA: "FactHome Discoteca", COMIDA_RAPIDA: "FactHome Comida rápida",
 };
 export const tituloPorTipo = (tipo: string | null | undefined) => TITULO_POR_TIPO[tipo ?? ""] ?? "FactHome";

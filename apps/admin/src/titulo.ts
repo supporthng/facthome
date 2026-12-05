@@ -1,7 +1,7 @@
 import { tituloPorTipo } from "@facthome/compartido";
 
 /**
- * Título de la ventana: lleva el tipo de negocio («FactHome Farmacia») en vez de «Administración». El tipo se recuerda en este equipo
+ * Título de la ventana: lleva el tipo de negocio («FactHome Mueblería») en vez de «Administración». El tipo se recuerda en este equipo
  * para que la ventana ya lo diga desde que abre, antes de entrar. Los avisos que anteponen un contador «(2) …» usan la base de aquí.
  */
 const CLAVE = "facthome.tipoNegocio";

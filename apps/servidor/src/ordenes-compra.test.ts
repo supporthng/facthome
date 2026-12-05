@@ -15,7 +15,7 @@ describe("órdenes de compra a proveedores", () => {
   });
   it("la pantalla es solo de mueblería", () => {
     expect(seccionDisponible("ordenes-compra", "MUEBLERIA")).toBe(true);
-    for (const t of ["TIENDA", "FARMACIA", "BAR", "RESTAURANTE"]) expect(seccionDisponible("ordenes-compra", t)).toBe(false);
+    for (const t of ["TIENDA", "BAR", "RESTAURANTE"]) expect(seccionDisponible("ordenes-compra", t)).toBe(false);
   });
   it("la API de órdenes nunca toca inventario, kardex, costos ni la tabla de compras", () => {
     const ts = leer("./rutas/central-ordenes-compra.ts");

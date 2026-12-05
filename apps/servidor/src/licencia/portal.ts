@@ -369,7 +369,7 @@ export async function rutasPortal(app: FastifyInstance) {
     if (ya) return { entrega: { tipo: "pendiente", mensaje: "Esta compra ya estaba activada. Si perdiste tu clave, escríbenos y te damos una nueva." } };
 
     // Edición de Onetech → edición de FactHome; el nivel (basico, pro, empresarial) → plan «nivel-…» del portal
-    const EDICION: Record<string, string | null> = { base: null, farmacia: "FARMACIA", muebleria: "MUEBLERIA", "bar-restaurante": "BAR_RESTAURANTE" };
+    const EDICION: Record<string, string | null> = { base: null, muebleria: "MUEBLERIA", "bar-restaurante": "BAR_RESTAURANTE" };
     const edicion = b.edicion && b.edicion in EDICION ? EDICION[b.edicion] : null;
     await preciosOnetech().catch(() => null);   // deja al día los planes «nivel-…» (precio y límite de cajas) antes de buscar el del comprador
     await preciosOnetech().catch(() => null);   // deja al día los planes «nivel-…» (precio y límite de cajas) antes de buscar el del comprador
@@ -466,7 +466,7 @@ export async function rutasPortal(app: FastifyInstance) {
     // tipo=setup: el instalador completo (FactHome-Setup.exe); por omisión, el paquete de actualización (.zip)
     const tipo = String((req.query as { tipo?: string }).tipo ?? "");
     if (tipo === "setup") {
-      // ?edicion=farmacia → instalador de esa edición; si no existe (o no se pide), el estándar
+      // ?edicion=muebleria → instalador de esa edición; si no existe (o no se pide), el estándar
       const ed = String((req.query as { edicion?: string }).edicion ?? "").toLowerCase();
       const elegido = (ed && v?.ediciones?.[ed]) || v?.setup;
       if (!v || !elegido) throw new ErrorNegocio("No hay un instalador publicado para descargar", 404);
@@ -1146,7 +1146,7 @@ export async function ultimaVersion(): Promise<Publicada | null> {
       caja: (() => { const a = encontrada.rel.assets.find((x) => /^FactHome-Caja-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
       // Instalador «Mono Caja» (antes Una PC) para negocios pequeños (servidor + caja + administración sin preguntar qué es el equipo)
       unaPc: (() => { const a = encontrada.rel.assets.find((x) => /^FactHome-(?:MonoCaja|UnaPC)-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
-      // Instaladores por edición (FactHome-Farmacia-Setup.exe…), por su slug en minúsculas: «farmacia», «muebleria»…
+      // Instaladores por edición (FactHome-Muebleria-Setup.exe…), por su slug en minúsculas: «muebleria»…
       ediciones: Object.fromEntries(encontrada.rel.assets.flatMap((x) => {
         const m = x.name.match(/^FactHome-(?!Caja-|UnaPC-|MonoCaja-|Individual-|Setup)(.+)-Setup\.exe$/i);
         return m ? [[m[1].toLowerCase(), { url: x.url, descarga: x.browser_download_url, nombre: x.name }]] : [];

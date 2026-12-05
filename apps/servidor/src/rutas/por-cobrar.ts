@@ -21,13 +21,11 @@ interface Fila { id: string; numero: string; items: { presentacionId: string; ca
   planId: string | null; inicial: string; primeraCuota: string | null; garante: { nombre: string | null; documento: string | null; telefono: string | null };
   excepciones: string[]; excepcionMotivo: string | null; excepcionPor: string | null;
   /** Mueblería: la venta nace de un apartado y lo ya abonado entra como pago previo */
-  apartadoId: string | null; pagoPrevio: string;
-  /** Farmacias: la receta que se pidió en el mostrador al enviar la venta */
-  receta: { paciente: string; medico: string; exequatur?: string; fechaReceta?: string } | null; }
+  apartadoId: string | null; pagoPrevio: string; }
 const COLS = `id, numero::text, items, cliente_id AS "clienteId", notas, motivo_descuento AS "motivoDescuento", creada_por AS "creadaPor", total::text,
   plan_id AS "planId", inicial::text, to_char(primera_cuota,'YYYY-MM-DD') AS "primeraCuota",
   jsonb_build_object('nombre', garante_nombre, 'documento', garante_documento, 'telefono', garante_telefono) AS garante,
-  excepciones, excepcion_motivo AS "excepcionMotivo", excepcion_por AS "excepcionPor", receta,
+  excepciones, excepcion_motivo AS "excepcionMotivo", excepcion_por AS "excepcionPor",
   apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio"`;
 
 export async function rutasPorCobrar(app: FastifyInstance) {
@@ -125,7 +123,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
       }
       const v = await registrarVenta(c, cajaId, {
         usuarioId, clienteId: f.clienteId ?? undefined, tipoDocumento: b.tipoDocumento, notas: `Venta por cobrar #${f.numero}${f.notas ? ` · ${f.notas}` : ""}`.slice(0, 300),
-        items: f.items, excluirApartado: f.id, pagos, ...(f.receta ? { receta: f.receta } : {}), ...(autorizacionCredito ? { autorizacionCredito } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
+        items: f.items, excluirApartado: f.id, pagos, ...(autorizacionCredito ? { autorizacionCredito } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!f.excepcionPor });
       const ventaId = (v as { id: string }).id;
       await c.query("UPDATE ventas_por_cobrar SET estado = 'COBRADA', cerrada_en = now(), cerrada_por = $2, venta_id = $3 WHERE id = $1", [id, usuarioId, ventaId]);

@@ -16,7 +16,7 @@ describe("colecciones de productos", () => {
   });
   it("la pantalla es solo de mueblería", () => {
     expect(seccionDisponible("colecciones", "MUEBLERIA")).toBe(true);
-    for (const t of ["TIENDA", "FARMACIA", "BAR", "RESTAURANTE"]) expect(seccionDisponible("colecciones", t)).toBe(false);
+    for (const t of ["TIENDA", "BAR", "RESTAURANTE"]) expect(seccionDisponible("colecciones", t)).toBe(false);
   });
   it("la migración permite varias colecciones por producto y evita nombres repetidos", () => {
     const sql = leer("../../../db/migrations/0173_colecciones.sql");

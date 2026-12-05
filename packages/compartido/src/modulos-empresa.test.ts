@@ -10,7 +10,6 @@ describe("módulos de la empresa", () => {
   });
   it("un tipo sin mesas las enciende con el módulo extra", () => {
     expect(tieneMesas("TIENDA", ["MESAS"])).toBe(true);
-    expect(tieneMesas("FARMACIA", ["MESAS"])).toBe(true);
   });
   it("un módulo extra solo existe si se enciende", () => {
     expect(tieneModulo("SALON", "TIENDA")).toBe(false);

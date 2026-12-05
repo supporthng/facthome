@@ -190,7 +190,7 @@ export async function rutasCentralCompras(app: FastifyInstance) {
       // Ubicación donde se guardó lo recibido: tiene que ser del almacén que recibe
       for (const l of lineas) {
         if (!l.it.ubicacionId) continue;
-        const ok = await c.query("SELECT 1 FROM farmacia_ubicaciones WHERE id = $1 AND empresa_id = $2 AND almacen_id = $3 AND activo", [l.it.ubicacionId, empresaId, suc.almacen]);
+        const ok = await c.query("SELECT 1 FROM almacen_ubicaciones WHERE id = $1 AND empresa_id = $2 AND almacen_id = $3 AND activo", [l.it.ubicacionId, empresaId, suc.almacen]);
         if (!ok.rowCount) throw new ErrorNegocio("La ubicación elegida no es del almacén que recibe");
         await c.query("INSERT INTO producto_ubicaciones (producto_id, ubicacion_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [l.p.productoId, l.it.ubicacionId]);
       }

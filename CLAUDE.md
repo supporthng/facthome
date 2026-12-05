@@ -52,6 +52,8 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 - **Llaves de licencias:** `LLAVE_PUBLICA_PROVEEDOR` está vacía (no se usa la de FactPOS). El dueño
   corre en su PC `node scripts/generar-llaves-licencia.mjs`, pega la pública en
   `apps/servidor/src/licencia/nucleo.ts` y pone la privada en `LICENCIAS_CLAVE_PRIVADA` del portal.
+- **Onetech** (onetechrd.com) también vende FactHome: la integración del portal con sus precios y activaciones
+  se queda (ediciones de FactHome: `base` y `muebleria`).
 - Prefijos propios: clave de licencia `FHS-`, número de licencia `FHOM-`, código de conexión `FH-`,
   código de enlace `FHS1-`.
 

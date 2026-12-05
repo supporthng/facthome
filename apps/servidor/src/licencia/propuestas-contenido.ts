@@ -118,44 +118,6 @@ export const PROPUESTAS: PropuestaTipo[] = [
     ],
     viñetas: ["Venta a plazos con planes de cuotas, inicial y mora", "Cobranza en ruta y recibos de ingreso", "Entregas con chofer y garantías por número de serie", "Facturación electrónica e inventario por sucursal"],
   },
-  // ------------------------------------------------------------------------------------------ Farmacia
-  {
-    id: "FARMACIA", slug: "farmacia", nombre: "FactHome Farmacia",
-    para: "Para farmacias y droguerías",
-    titulo: "Vencimientos con aviso, tramería ordenada y venta con receta",
-    resumen: "Todo lo del punto de venta, más lotes y fechas de vencimiento con alertas, ubicación de cada producto en tramería y control de medicamentos con receta.",
-    retos: [
-      { t: "Productos vencidos en el estante", d: "Cada lote guarda su fecha de vencimiento y el sistema avisa antes de que se venza." },
-      { t: "Buscar el producto en la tramería", d: "Cada producto tiene su ubicación, para que el despachador lo encuentre sin dar vueltas." },
-      { t: "Medicamentos que exigen receta", d: "La venta de productos con receta queda controlada y registrada." },
-      { t: "Competir en precio", d: "Niveles de precio, ofertas y margen a la vista para decidir con números." },
-    ],
-    areas: [
-      { nombre: "Farmacia", titulo: "Lo propio de una farmacia", intro: "Funciones pensadas para el despacho de medicamentos.", tarjetas: [
-        { i: "⏳", t: "Lotes y vencimientos", d: "Control de lotes con su fecha de vencimiento y avisos antes de que caduquen." },
-        { i: "🗄️", t: "Ubicación en tramería", d: "Registre dónde está cada producto y encuéntrelo de inmediato al despachar." },
-        { i: "📋", t: "Venta con receta", d: "Los medicamentos que lo requieren se venden con su receta y queda el registro." },
-        { i: "🔎", t: "Búsqueda por nombre o código", d: "Encuentre el producto por nombre comercial, genérico o código de barras." },
-      ] },
-      { nombre: "Caja", titulo: "Una caja rápida y segura", intro: "El despachador cobra en segundos y el supervisor controla lo delicado.", tarjetas: [
-        { i: "⚡", t: "Escaneo instantáneo", d: "Lector de código de barras y búsqueda rápida por nombre." },
-        { i: "💳", t: "Pago mixto", d: "Efectivo, tarjeta, transferencia y crédito en la misma factura." },
-        { i: "🔐", t: "Descuentos con PIN", d: "Descuentos y cambios de precio con PIN del supervisor y auditoría." },
-      ] },
-      { nombre: "Inventario y compras", titulo: "Compre lo que se vende y no lo que se vence", intro: "Existencias, mínimos y compras con el costo siempre actualizado.", tarjetas: [
-        { i: "📊", t: "Existencias y kardex", d: "Existencia por sucursal, mínimos y el historial de cada movimiento." },
-        { i: "🛬", t: "Compras a proveedores", d: "La factura entra al inventario con su lote y recalcula el costo." },
-        { i: "🔢", t: "Conteos físicos", d: "Inventario a ciegas con las diferencias a la vista." },
-        { i: "📥", t: "Importar desde Excel", d: "Traiga su catálogo de medicamentos sin digitarlo de nuevo." },
-      ] },
-      { nombre: "Precios", titulo: "Precios y ofertas claros", intro: "Un solo motor de precios en toda la farmacia.", tarjetas: [
-        { i: "💲", t: "Niveles de precio", d: "Precios distintos para clientes distintos, como aseguradoras o empresas." },
-        { i: "🏷️", t: "Ofertas", d: "Descuentos y promociones con fechas y horarios, aplicados solos en la caja." },
-        { i: "📈", t: "Margen de ganancia", d: "ITBIS desglosado y alerta si un precio queda bajo el costo." },
-      ] },
-    ],
-    viñetas: ["Lotes y fechas de vencimiento con aviso", "Ubicación de cada producto en tramería", "Venta de medicamentos con receta", "Caja rápida, facturación electrónica e inventario por sucursal"],
-  },
   // ------------------------------------------------------------------------------------------ Bar y restaurante
   {
     id: "BAR_RESTAURANTE", slug: "bar-restaurante", nombre: "FactHome Bar y Restaurante",

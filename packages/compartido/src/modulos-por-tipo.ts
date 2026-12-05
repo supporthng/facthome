@@ -3,7 +3,7 @@ import type { TipoNegocio } from "./tipo-negocio.js";
 /**
  * Qué pantallas de la administración son propias de un tipo de negocio. Una pantalla que no está aquí es de todos
  * (ventas, inventario, compras, precios, clientes, cuentas por cobrar, fiscal, reportes, configuración).
- * Cada tipo ve solo lo suyo: así la mueblería no ve «Tramería», la farmacia no ve «Entregas» y el bar no ve «Series y garantías».
+ * Cada tipo ve solo lo suyo: así la tienda no ve «Entregas» y el bar no ve «Series y garantías».
  * (Las mesas, cuentas, comandas y propina de bares y restaurantes ya se activan solas por el tipo, en la caja y en el servidor.)
  */
 export const SECCIONES_POR_TIPO: Readonly<Record<string, readonly TipoNegocio[]>> = {
@@ -19,8 +19,6 @@ export const SECCIONES_POR_TIPO: Readonly<Record<string, readonly TipoNegocio[]>
   // Lo que se vende con número de serie y garantía (tiendas de electrónica, celulares, electrodomésticos)
   series: ["TIENDA", "MUEBLERIA"],
   servicio: ["TIENDA", "MUEBLERIA"],
-  // Farmacias: vencimientos, tramería, recetas
-  farmacia: ["FARMACIA"],
 };
 
 /** ¿Esta pantalla corresponde a ese tipo de negocio? Con el tipo todavía desconocido (cargando o sin conexión) no se esconde nada. */
