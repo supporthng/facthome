@@ -44,9 +44,11 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 
 ## Pendiente de decidir
 
-- **Portal de licencias y descargas:** el código ya apunta a `facthome.app` (y `<empresa>.facthome.app`),
-  pero el dominio aún no está confirmado: el dueño verifica dominio y marca (ONAPI). No publicar
-  instaladores ni apps hasta confirmarlo. Si cambia, buscar `facthome.app` y cambiarlo todo de una vez.
+- **Portal de licencias y descargas:** dominio `facthome.app` confirmado (está en Cloudflare). El
+  código apunta a `facthome.app` y `<empresa>.facthome.app`. Falta: verificar la marca (ONAPI),
+  montar el portal y configurar en él `CLOUDFLARE_API_TOKEN` (Tunnel › Edit y DNS › Edit),
+  `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_ZONE_ID` de facthome.app (el dueño los pone; nunca en el repo).
+  No publicar instaladores ni apps hasta que el portal responda.
 - **Llaves de licencias:** `LLAVE_PUBLICA_PROVEEDOR` está vacía (no se usa la de FactPOS). El dueño
   corre en su PC `node scripts/generar-llaves-licencia.mjs`, pega la pública en
   `apps/servidor/src/licencia/nucleo.ts` y pone la privada en `LICENCIAS_CLAVE_PRIVADA` del portal.
