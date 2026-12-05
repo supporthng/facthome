@@ -147,7 +147,7 @@ export function VideosPortal() {
         </div>
         <div style={{ position: "sticky", top: 8 }}>
           <div style={grabando ? { position: "fixed", inset: 0, zIndex: 9999, background: "#000" } : { aspectRatio: "9 / 16", width: "100%", maxWidth: 360, margin: "0 auto", border: "1px solid var(--borde, #e5e7eb)", borderRadius: 12, overflow: "hidden" }}>
-            <iframe ref={marco} src={url("video/index.html?incrustado")} title="Video" style={{ width: "100%", height: "100%", border: 0, background: "#0e1b26" }} allow="autoplay" />
+            <iframe ref={marco} src={url("video/index.html?incrustado")} title="Video" style={{ width: "100%", height: "100%", border: 0, background: "#231b16" }} allow="autoplay" />
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center", marginTop: 10 }}>
             <button className="boton primario" disabled={!listo || grabando} onClick={reproducir}>{hayVoces ? "▶ Reproducir con voz IA" : "▶ Reproducir"}</button>
