@@ -350,7 +350,7 @@ function DetalleCuenta({ ajustes, config, base, cuenta, catalogo, nivel, error, 
         <section className="cuenta-lado" aria-label="Cuenta">
           <button className="enlace" onClick={onVolver}>← Todas las cuentas</button>
           {error && <p className="error">{error}</p>}
-          {aviso && <p className="suave" style={{ margin: "4px 0", color: "var(--acento, #2dd4bf)" }}>{aviso}</p>}
+          {aviso && <p className="suave" style={{ margin: "4px 0", color: "var(--acento, #b44d27)" }}>{aviso}</p>}
           <div className="pestanas" style={{ flexWrap: "wrap" }}>
             <button className={destino === null ? "activa" : ""} onClick={() => setDestino(null)}>Toda la mesa</button>
             {cuenta.asientos.map((a) => <button key={a.id} className={destino === a.id ? "activa" : ""} onClick={() => setDestino(a.id)}>{a.nombre}</button>)}
