@@ -86,7 +86,7 @@ function Verificacion({ irA }: { irA: (v: "secuencias" | "certificado" | "config
           </div>
         ))}
       </div>
-      <p className="suave pequeno">La autorización como emisor electrónico se tramita con la DGII; el avance de la certificación del software lo lleva FactPOS. Si la autenticación con la DGII pasa, es señal de que su empresa ya puede emitir.</p>
+      <p className="suave pequeno">La autorización como emisor electrónico se tramita con la DGII; el avance de la certificación del software lo lleva FactHome. Si la autenticación con la DGII pasa, es señal de que su empresa ya puede emitir.</p>
     </>
   );
 }
@@ -381,7 +381,7 @@ function RangosRegistrados({ alCambiar, avisar }: { alCambiar: () => void; avisa
 type ModoEcf = "NINGUNO" | "CERTIFICADO" | "MSELLER" | "OTRO";
 const MODOS_ECF: { id: ModoEcf; titulo: string; texto: string }[] = [
   { id: "NINGUNO", titulo: "Todavía no", texto: "Sin e-CF. Se factura con NCF serie B o sin comprobante." },
-  { id: "CERTIFICADO", titulo: "Con certificado (automático)", texto: "FactPOS firma con tu certificado y envía cada e-CF a la DGII al emitir." },
+  { id: "CERTIFICADO", titulo: "Con certificado (automático)", texto: "FactHome firma con tu certificado y envía cada e-CF a la DGII al emitir." },
   { id: "MSELLER", titulo: "Con MSeller (proveedor)", texto: "MSeller firma con tu certificado y envía cada e-CF a la DGII al emitir." },
 ];
 const modoDe = (c: any): ModoEcf => c.transmisor === "SIMULADO" ? "NINGUNO" : c.transmisor === "DGII" ? "CERTIFICADO" : /mseller/i.test(c.pseNombre ?? "") ? "MSELLER" : "OTRO";

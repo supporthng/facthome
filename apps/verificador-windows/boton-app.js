@@ -1,13 +1,13 @@
 // La app agrega esta esquina (✕ cerrar · ⓘ opciones) a la pantalla del verificador, sea cual sea la versión del servidor.
-// Todo exige la clave de salida; el puente (FactPOSApp / pywebview.api) la comprueba por su cuenta.
+// Todo exige la clave de salida; el puente (FactHomeApp / pywebview.api) la comprueba por su cuenta.
 (function () {
-  if (window.__factposEsquina) return;
-  var P = function () { return window.FactPOSApp || (window.pywebview && window.pywebview.api) || null; };
-  if (!P()) { window.addEventListener("pywebviewready", function () { if (P()) window.__factposEsquina = 0, arrancar(); }); return; }
+  if (window.__facthomeEsquina) return;
+  var P = function () { return window.FactHomeApp || (window.pywebview && window.pywebview.api) || null; };
+  if (!P()) { window.addEventListener("pywebviewready", function () { if (P()) window.__facthomeEsquina = 0, arrancar(); }); return; }
   arrancar();
   function arrancar() {
-    if (window.__factposEsquina) return;
-    window.__factposEsquina = 1;
+    if (window.__facthomeEsquina) return;
+    window.__facthomeEsquina = 1;
     var llamar = function (n) { var a = [].slice.call(arguments, 1); return Promise.resolve(P()[n].apply(P(), a)); };
     var css = "position:fixed;z-index:2147483647;font-family:system-ui,sans-serif;";
     var el = function (t, estilo, txt) { var e = document.createElement(t); e.style.cssText = estilo; if (txt) e.textContent = txt; return e; };
@@ -97,7 +97,7 @@
           caja.innerHTML = "";
           armar(30000); caja.onpointerdown = function () { armar(30000); };
           caja.appendChild(el("h2", "margin:0 0 4px;font-size:24px", "Opciones del equipo"));
-          Promise.all([llamar("plataforma"), llamar("version"), llamar("estado")]).then(function (r) { var sv = ""; try { sv = JSON.parse(r[2]).servidor || ""; } catch (e) {} caja.appendChild(el("div", "color:#5d6d7e;margin-bottom:6px;overflow-wrap:anywhere", "Verificador FactPOS " + r[0] + " " + r[1] + (sv ? " · Servidor: " + sv : ""))); });
+          Promise.all([llamar("plataforma"), llamar("version"), llamar("estado")]).then(function (r) { var sv = ""; try { sv = JSON.parse(r[2]).servidor || ""; } catch (e) {} caja.appendChild(el("div", "color:#5d6d7e;margin-bottom:6px;overflow-wrap:anywhere", "Verificador FactHome " + r[0] + " " + r[1] + (sv ? " · Servidor: " + sv : ""))); });
           var cc = btn("Cambiar la clave de este equipo", "#eef1f4", "#10202e"), cs = btn("Cambiar de servidor", "#10202e", "#fff"), sa = btn("Cerrar la app", "#c0362c", "#fff"), ca = btn("Volver", "#eef1f4", "#10202e");
           cs.onclick = function () { llamar("cambiarServidor", c); };
           sa.onclick = function () { llamar("salir", c); };

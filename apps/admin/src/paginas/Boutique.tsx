@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { api, num, rd } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
-import { JUEGOS_TALLAS, combinaciones, svgCode128, esCode128B } from "@factpos/compartido";
+import { JUEGOS_TALLAS, combinaciones, svgCode128, esCode128B } from "@facthome/compartido";
 
 /**
  * Boutique: ropa, zapatos, carteras y accesorios. Un MODELO («Sandalia Mía») con sus tallas y colores; cada combinación es un producto

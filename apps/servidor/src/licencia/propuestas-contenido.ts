@@ -6,7 +6,7 @@
 export interface TarjetaProp { i: string; t: string; d: string; l?: string[] }
 export interface AreaProp { nombre: string; titulo: string; intro: string; tarjetas: TarjetaProp[] }
 export interface PropuestaTipo {
-  /** id de la edición (EDICIONES) o «ESTANDAR» para FactPOS a secas */
+  /** id de la edición (EDICIONES) o «ESTANDAR» para FactHome a secas */
   id: string;
   slug: string;
   nombre: string;
@@ -21,7 +21,7 @@ export interface PropuestaTipo {
   viñetas: string[];
 }
 
-/** Lo que trae TODA edición de FactPOS (se muestra al final de cada propuesta). */
+/** Lo que trae TODA edición de FactHome (se muestra al final de cada propuesta). */
 export const BASE_COMUN: TarjetaProp[] = [
   { i: "🧾", t: "Facturación electrónica e-CF", d: "Comprobantes fiscales electrónicos de la DGII, con su código QR y envío por correo al cliente." },
   { i: "🏬", t: "Varias sucursales", d: "Todas sus tiendas conectadas, con inventario propio por sucursal y administración desde un solo lugar." },
@@ -40,9 +40,9 @@ export const PASOS: { t: string; d: string }[] = [
 ];
 
 export const PROPUESTAS: PropuestaTipo[] = [
-  // ------------------------------------------------------------------------------------------ FactPOS estándar
+  // ------------------------------------------------------------------------------------------ FactHome estándar
   {
-    id: "ESTANDAR", slug: "tienda", nombre: "FactPOS Comercio",
+    id: "ESTANDAR", slug: "tienda", nombre: "FactHome Comercio",
     para: "Para minimarkets, colmados, licorerías, supermercados y tiendas en general",
     titulo: "Venda más rápido y tenga su inventario bajo control",
     resumen: "Punto de venta e inventario para comercios: caja ágil con lector de código de barras, precios por nivel, ofertas y facturación electrónica.",
@@ -76,14 +76,14 @@ export const PROPUESTAS: PropuestaTipo[] = [
       { nombre: "Clientes y cobros", titulo: "Venda a crédito sin perder el control", intro: "Los clientes con crédito, sus abonos y sus estados de cuenta, en un solo lugar.", tarjetas: [
         { i: "💰", t: "Cuentas por cobrar", d: "Clientes a crédito, abonos y estados de cuenta de todas las sucursales." },
         { i: "📝", t: "Cotizaciones y pedidos", d: "Prepare cotizaciones y envíelas por correo; los pedidos al por mayor se alistan y se facturan." },
-        { i: "🧑‍💼", t: "FactPOS Vendedor", d: "El vendedor arma la venta desde su PC o su teléfono y la envía a la caja, donde el cajero cobra." },
+        { i: "🧑‍💼", t: "FactHome Vendedor", d: "El vendedor arma la venta desde su PC o su teléfono y la envía a la caja, donde el cajero cobra." },
       ] },
     ],
     viñetas: ["Cobrar rápido: escáner, pago mixto y ventas en pausa", "Facturar con e-CF ante la DGII desde la misma caja", "Tener el inventario al día, con el costo y la ganancia de cada producto", "Aplicar ofertas, 2x1 y precios por cliente de forma automática", "Seguir vendiendo aunque se caiga el internet", "Controlar varias sucursales, cuadres de caja y permisos con PIN"],
   },
   // ------------------------------------------------------------------------------------------ Mueblería
   {
-    id: "MUEBLERIA", slug: "muebleria", nombre: "FactPOS Mueblería",
+    id: "MUEBLERIA", slug: "muebleria", nombre: "FactHome Mueblería",
     para: "Para mueblerías y tiendas de electrodomésticos",
     titulo: "Venta a plazos, cobranza en ruta y entregas bajo control",
     resumen: "Todo lo del punto de venta, más planes de financiamiento, cuotas y mora, cobro en ruta, entregas con chofer y garantías por número de serie.",
@@ -120,7 +120,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
   },
   // ------------------------------------------------------------------------------------------ Farmacia
   {
-    id: "FARMACIA", slug: "farmacia", nombre: "FactPOS Farmacia",
+    id: "FARMACIA", slug: "farmacia", nombre: "FactHome Farmacia",
     para: "Para farmacias y droguerías",
     titulo: "Vencimientos con aviso, tramería ordenada y venta con receta",
     resumen: "Todo lo del punto de venta, más lotes y fechas de vencimiento con alertas, ubicación de cada producto en tramería y control de medicamentos con receta.",
@@ -158,7 +158,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
   },
   // ------------------------------------------------------------------------------------------ Bar y restaurante
   {
-    id: "BAR_RESTAURANTE", slug: "bar-restaurante", nombre: "FactPOS Bar y Restaurante",
+    id: "BAR_RESTAURANTE", slug: "bar-restaurante", nombre: "FactHome Bar y Restaurante",
     para: "Para bares, restaurantes y discotecas",
     titulo: "Mesas, comandas, cuentas abiertas y propina sin enredos",
     resumen: "Todo lo del punto de venta, más salón con mesas, comandas, cuentas abiertas por mesa, propina y delivery.",
@@ -194,7 +194,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
   },
   // ------------------------------------------------------------------------------------------ Auto Detailing
   {
-    id: "AUTOLAVADO", slug: "auto-detailing", nombre: "FactPOS Auto Detailing",
+    id: "AUTOLAVADO", slug: "auto-detailing", nombre: "FactHome Auto Detailing",
     para: "Para autolavados y centros de detailing",
     titulo: "Recepción de vehículos, órdenes de lavado y comisión por trabajador",
     resumen: "Todo lo del punto de venta, más recepción de vehículos, órdenes de lavado por bahía y comisión para quien hizo el trabajo.",
@@ -229,7 +229,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
   },
   // ------------------------------------------------------------------------------------------ Peluquería
   {
-    id: "PELUQUERIA", slug: "peluqueria", nombre: "FactPOS Peluquería",
+    id: "PELUQUERIA", slug: "peluqueria", nombre: "FactHome Peluquería",
     para: "Para peluquerías, salones de belleza, uñas y spa",
     titulo: "Citas por estilista, servicios con comisión y venta de productos",
     resumen: "Todo lo del punto de venta, más agenda de citas por estilista, servicios con duración y precio por largo de cabello, y comisión automática para cada estilista.",
@@ -266,7 +266,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
   },
   // ------------------------------------------------------------------------------------------ Barbería
   {
-    id: "BARBERIA", slug: "barberia", nombre: "FactPOS Barbería",
+    id: "BARBERIA", slug: "barberia", nombre: "FactHome Barbería",
     para: "Para barberías",
     titulo: "Turnos sin cita, citas por barbero y comisión por servicio",
     resumen: "Todo lo del punto de venta, más la cola de turnos del día, citas por barbero y comisión automática por cada corte.",
@@ -300,7 +300,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
   },
   // ------------------------------------------------------------------------------------------ Gomera
   {
-    id: "GOMERA", slug: "gomera", nombre: "FactPOS Gomera",
+    id: "GOMERA", slug: "gomera", nombre: "FactHome Gomera",
     para: "Para gomeras y casas de neumáticos, con una o varias sucursales",
     titulo: "Neumáticos por medida, DOT y ubicación, con los servicios de taller",
     resumen: "Todo lo del punto de venta, más neumáticos nuevos y usados por medida, qué sucursal tiene cada uno y en qué rack, antigüedad por DOT y servicios de taller para cualquier vehículo, hasta una bicicleta.",
@@ -336,7 +336,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
   },
   // ------------------------------------------------------------------------------------------ Boutique
   {
-    id: "BOUTIQUE", slug: "boutique", nombre: "FactPOS Boutique",
+    id: "BOUTIQUE", slug: "boutique", nombre: "FactHome Boutique",
     para: "Para tiendas de ropa, zapatos, carteras y accesorios, con una o varias sucursales",
     titulo: "Cada modelo con sus tallas y colores, y todo cuadrado",
     resumen: "Todo lo del punto de venta, más modelos con tallas y colores, existencia de cada talla por sucursal, etiquetas con código de barras y el aviso de lo que no se vende.",

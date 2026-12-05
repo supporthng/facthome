@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { estadoCuotas } from "./credito-plan.js";

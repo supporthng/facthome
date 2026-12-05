@@ -2,7 +2,7 @@ import { sucursalesDe } from "../sesion.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { SQL_MOVIMIENTO } from "./caja-movimientos.js";
 import { aplicarAbono } from "./cxc-aplicar.js";

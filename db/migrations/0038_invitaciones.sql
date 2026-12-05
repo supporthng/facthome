@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0038 · Invitaciones del portal (mensajes de WhatsApp para conocer FactPOS)
+-- 0038 · Invitaciones del portal (mensajes de WhatsApp para conocer FactHome)
 --   Solo se usa en el PORTAL. Cada invitación tiene un enlace propio para saber
 --   si la persona abrió la página y si descargó el instalador.
 -- =====================================================================

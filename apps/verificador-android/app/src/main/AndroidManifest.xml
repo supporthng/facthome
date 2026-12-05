@@ -11,9 +11,9 @@
     <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- usesCleartextTraffic: el servidor FactPOS de la sucursal responde por http en la red local. -->
+    <!-- usesCleartextTraffic: el servidor FactHome de la sucursal responde por http en la red local. -->
     <application
-        android:label="Verificador FactPOS"
+        android:label="Verificador FactHome"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
@@ -40,7 +40,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Bloqueo total (Device Owner): adb shell dpm set-device-owner com.factpos.verificador/.AdminReceiver -->
+        <!-- Bloqueo total (Device Owner): adb shell dpm set-device-owner com.facthome.verificador/.AdminReceiver -->
         <receiver
             android:name=".AdminReceiver"
             android:exported="true"

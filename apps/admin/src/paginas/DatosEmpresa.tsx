@@ -75,7 +75,7 @@ function TipoNegocio() {
     <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
       <h3 style={{ marginTop: 0 }}>Tipo de negocio</h3>
       <p style={{ margin: "0 0 6px" }}><b>{TIPOS.find(([v]) => v === tipo)?.[1] ?? tipo}</b></p>
-      <p className="suave" style={{ margin: 0 }}>Se definió al instalar y lo confirma su licencia: solo están activas las funciones de este tipo de negocio. No se cambia desde el programa; si necesita otro, comuníquese con FactPOS.</p>
+      <p className="suave" style={{ margin: 0 }}>Se definió al instalar y lo confirma su licencia: solo están activas las funciones de este tipo de negocio. No se cambia desde el programa; si necesita otro, comuníquese con FactHome.</p>
     </div>
   );
 }
@@ -93,7 +93,7 @@ function ModulosExtra() {
     try {
       const r = await api<{ extra: string[] }>("/central/empresa/modulos", { metodo: "PUT", cuerpo: { extra } });
       setD({ ...d, extra: r.extra, activos: v ? [...new Set([...d.activos, modulo])] : d.activos.filter((m) => m !== modulo || (modulo === "MESAS" && mesasDelTipo)) });
-      window.dispatchEvent(new Event("factpos:modulos"));
+      window.dispatchEvent(new Event("facthome:modulos"));
     } catch (e) { setMsg((e as Error).message); }
   };
   return (

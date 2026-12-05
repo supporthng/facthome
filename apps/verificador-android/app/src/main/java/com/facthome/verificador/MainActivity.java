@@ -1,4 +1,4 @@
-package com.factpos.verificador;
+package com.facthome.verificador;
 
 import android.app.Activity;
 import android.app.ActivityManager;
@@ -47,13 +47,13 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Verificador FactPOS: abre la pantalla /verificador del servidor de la sucursal (red local) a pantalla
+ * Verificador FactHome: abre la pantalla /verificador del servidor de la sucursal (red local) a pantalla
  * completa, como quiosco. La primera vez busca (o pide) la dirección del servidor.
  * - Pantalla siempre encendida, sin barras de Android, sin botón Atrás.
  * - Es también pantalla de inicio (HOME): el botón Inicio vuelve aquí; arranca al encender el equipo.
- * - Con Device Owner (adb shell dpm set-device-owner com.factpos.verificador/.AdminReceiver) bloquea el equipo (lock task).
+ * - Con Device Owner (adb shell dpm set-device-owner com.facthome.verificador/.AdminReceiver) bloquea el equipo (lock task).
  * - Sin Device Owner: si alguien sale, vuelve sola al frente (permiso "Mostrar sobre otras apps").
- * - Cambiar el servidor o salir de la app: solo con el PIN de un supervisor o administrador de FactPOS (✕ / ⓘ abajo).
+ * - Cambiar el servidor o salir de la app: solo con el PIN de un supervisor o administrador de FactHome (✕ / ⓘ abajo).
  */
 public class MainActivity extends Activity {
 
@@ -114,8 +114,8 @@ public class MainActivity extends Activity {
             return p == 10 || (p == 172 && q >= 16 && q <= 31) || (p == 192 && q == 168);
         } catch (Exception e) { return false; }
     }
-    /** ¿Responde un servidor FactPOS en esta dirección? */
-    private boolean esFactpos(String base) {
+    /** ¿Responde un servidor FactHome en esta dirección? */
+    private boolean esFacthome(String base) {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(base + "/descubrir").openConnection();
             c.setConnectTimeout(2500); c.setReadTimeout(2500);
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
             byte[] b = new byte[1024]; int n;
             try (InputStream in = c.getInputStream()) { while ((n = in.read(b)) > 0 && o.size() < 20000) o.write(b, 0, n); }
-            return "FactPOS".equals(new JSONObject(o.toString("UTF-8")).optString("producto"));
+            return "FactHome".equals(new JSONObject(o.toString("UTF-8")).optString("producto"));
         } catch (Exception e) { return false; }
     }
     private JSONObject apuntar(String url, String origen) throws Exception {
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
         if (u.getScheme() == null || u.getAuthority() == null || !(u.getScheme().equals("http") || u.getScheme().equals("https")) || !ipPrivada(origen))
             return new JSONObject().put("ok", false).put("error", "Orden no permitida");
         String nuevo = u.getScheme() + "://" + u.getAuthority();
-        if (!esFactpos(nuevo)) return new JSONObject().put("ok", false).put("error", "En esa dirección no responde un servidor FactPOS");
+        if (!esFacthome(nuevo)) return new JSONObject().put("ok", false).put("error", "En esa dirección no responde un servidor FactHome");
         String actual = servidor();
         if (actual.equals(nuevo) || actual.startsWith(nuevo + "/")) return new JSONObject().put("ok", true);
         prefs().edit().putString("servidor", nuevo + "/verificador").remove("pines").apply();   // los PIN eran del servidor anterior
@@ -156,10 +156,10 @@ public class MainActivity extends Activity {
                     String texto = new String(in.getData(), 0, in.getLength(), StandardCharsets.UTF_8).trim();
                     JSONObject r = null;
                     try {
-                        if (texto.equals("FACTPOS-EQUIPOS?")) {
-                            r = new JSONObject().put("producto", "FactPOS-equipo").put("tipo", "verificador").put("id", idEquipo())
+                        if (texto.equals("FACTHOME-EQUIPOS?")) {
+                            r = new JSONObject().put("producto", "FactHome-equipo").put("tipo", "verificador").put("id", idEquipo())
                                     .put("nombre", android.os.Build.MODEL).put("version", versionApp()).put("plataforma", "Android").put("servidor", servidor());
-                        } else if (texto.startsWith("FACTPOS-APUNTAR ")) {
+                        } else if (texto.startsWith("FACTHOME-APUNTAR ")) {
                             r = apuntar(new JSONObject(texto.substring(16)).optString("url"), origen);
                         }
                     } catch (Exception e) {
@@ -286,12 +286,12 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
         s.setAllowFileAccess(false);   // no afecta a file:///android_asset (la pantalla de configuración)
-        s.setUserAgentString(s.getUserAgentString() + " FactPOSVerificador/" + versionApp() + " (Android)");
+        s.setUserAgentString(s.getUserAgentString() + " FactHomeVerificador/" + versionApp() + " (Android)");
         web.setBackgroundColor(Color.rgb(16, 32, 46));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> true);
-        web.addJavascriptInterface(new Puente(), "FactPOSApp");
+        web.addJavascriptInterface(new Puente(), "FactHomeApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -324,7 +324,7 @@ public class MainActivity extends Activity {
                     if (!copia.isEmpty() && !leerCopia("copia_catalogo.json").isEmpty()) {
                         sinServidor = true;
                         String base = servidor();
-                        vista.loadDataWithBaseURL(base, copia.replaceFirst("<head>", "<head><script>window.__factposSinConexion=true;</script>"),
+                        vista.loadDataWithBaseURL(base, copia.replaceFirst("<head>", "<head><script>window.__facthomeSinConexion=true;</script>"),
                                 "text/html", "utf-8", base);
                         vigilarServidor();
                         return;

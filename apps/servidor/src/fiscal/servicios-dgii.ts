@@ -7,7 +7,7 @@ import { SignedXml } from "xml-crypto";
  * aprobación comercial) y de los XML que respondemos (ARECF, ACECF, ANECF). Sin base de datos: todo se puede probar solo.
  * Los campos siguen los formatos v1.0 de la DGII (Formato Acuse de Recibo, Aprobación Comercial y Anulación de e-NCF).
  */
-const secreto = () => process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "factpos-desarrollo-cambiar-en-produccion";
+const secreto = () => process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "facthome-desarrollo-cambiar-en-produccion";
 const hmac = (tipo: string, texto: string) => createHmac("sha256", secreto()).update(`${tipo}:${texto}`).digest("base64url");
 const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 

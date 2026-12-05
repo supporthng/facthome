@@ -8,11 +8,11 @@ def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 def codigo = (System.getenv("VERSION_CODE") ?: "1").toInteger()
 
 android {
-    namespace 'com.factpos.verificador'
+    namespace 'com.facthome.verificador'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.factpos.verificador'
+        applicationId 'com.facthome.verificador'
         minSdk 21
         targetSdk 34
         versionCode codigo
@@ -26,7 +26,7 @@ android {
             if (keystorePath) {
                 storeFile file(keystorePath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias(System.getenv("ANDROID_KEY_ALIAS") ?: "factpos")
+                keyAlias(System.getenv("ANDROID_KEY_ALIAS") ?: "facthome")
                 keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }

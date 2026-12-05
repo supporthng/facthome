@@ -1,4 +1,4 @@
-import { formatoTicket, medidasTicket, paginaTicket } from "@factpos/compartido";
+import { formatoTicket, medidasTicket, paginaTicket } from "@facthome/compartido";
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { rd } from "./api";

@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 
 /**
- * Licencias de FactPOS.
+ * Licencias de FactHome.
  *
  * El proveedor (portal) FIRMA cada licencia con su llave privada Ed25519
  * (variable LICENCIAS_CLAVE_PRIVADA, solo en el portal). Las instalaciones de
@@ -33,7 +33,7 @@ export interface DatosLicencia {
   cajas?: number;            // máximo de cajas de venta por sucursal (según el plan); ausente = sin límite
   modulos: string[];
   plan?: string;             // nombre del plan contratado (informativo)
-  edicion?: string;          // edición por tipo de negocio (MUEBLERIA, BAR_RESTAURANTE…); ausente = FactPOS estándar
+  edicion?: string;          // edición por tipo de negocio (MUEBLERIA, BAR_RESTAURANTE…); ausente = FactHome estándar
   emitida: string;           // ISO
   vence: string;             // AAAA-MM-DD (incluido)
 }
@@ -106,8 +106,8 @@ export function evaluarLicencia(token: string | null | undefined, opciones: { in
   if (dias >= DIAS_AVISO) return { estado: "VIGENTE", permiteVender: true, dias, datos, mensaje: null };
   if (dias >= 0) {
     return { estado: "POR_VENCER", permiteVender: true, dias, datos,
-      mensaje: dias === 0 ? "Su licencia de FactPOS vence hoy. Renuévela para no interrumpir la operación."
-        : `Su licencia de FactPOS vence el ${fecha(datos.vence)} (en ${dias} día${dias === 1 ? "" : "s"}). Renuévela con su proveedor.` };
+      mensaje: dias === 0 ? "Su licencia de FactHome vence hoy. Renuévela para no interrumpir la operación."
+        : `Su licencia de FactHome vence el ${fecha(datos.vence)} (en ${dias} día${dias === 1 ? "" : "s"}). Renuévela con su proveedor.` };
   }
   if (dias >= -DIAS_GRACIA) {
     const quedan = DIAS_GRACIA + dias;

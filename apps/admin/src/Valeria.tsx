@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
  */
 const API = "https://www.onetechrd.com/api/agente";
 const AVATAR = "https://www.onetechrd.com/api/valeria/avatar";
-const CLAVE = "factpos.valeria";
+const CLAVE = "facthome.valeria";
 
 type Mensaje = { rol: "usuario" | "agente"; texto: string; acciones?: { tipo: string; texto: string; url: string }[] };
 export type ContextoValeria = { empresa?: string; usuario?: string; seccion?: string; menu: string[]; tipoNegocio?: string };
 
-const SALUDO = (nombre?: string): Mensaje => ({ rol: "agente", texto: `¡Hola${nombre ? `, ${nombre}` : ""}! 👋 Soy **Valeria**, la asistente de soporte de FactPOS. Pregúnteme cómo hacer algo en el sistema o cuénteme qué problema tiene.` });
+const SALUDO = (nombre?: string): Mensaje => ({ rol: "agente", texto: `¡Hola${nombre ? `, ${nombre}` : ""}! 👋 Soy **Valeria**, la asistente de soporte de FactHome. Pregúnteme cómo hacer algo en el sistema o cuénteme qué problema tiene.` });
 const SUGERENCIAS = ["¿Cómo cargo productos desde Excel?", "¿Cómo hago una nota de crédito?", "¿Cómo cierro la caja?", "Hablar con soporte"];
 
 function Texto({ t }: { t: string }) {
@@ -44,7 +44,7 @@ export function Valeria({ contexto }: { contexto: ContextoValeria }) {
     setMensajes(lista); setTexto(""); setOcupado(true);
     try {
       const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        modo: "soporte", sistema: "factpos", prospecto: caso, pagina: `FactPOS · ${contexto.seccion ?? "Inicio"}`,
+        modo: "soporte", sistema: "facthome", prospecto: caso, pagina: `FactHome · ${contexto.seccion ?? "Inicio"}`,
         mensajes: lista.slice(1).map(({ rol, texto }) => ({ rol, texto })), contexto,
       }) });
       const d = await r.json();
@@ -72,7 +72,7 @@ export function Valeria({ contexto }: { contexto: ContextoValeria }) {
     <div className="valeria-panel" role="dialog" aria-label="Ayuda de Valeria">
       <div className="valeria-cabeza">
         <img src={AVATAR} alt="" />
-        <span style={{ flex: 1 }}><b>Valeria</b><small>Soporte de FactPOS · IA</small></span>
+        <span style={{ flex: 1 }}><b>Valeria</b><small>Soporte de FactHome · IA</small></span>
         {mensajes.length > 1 && <button type="button" title="Empezar de nuevo" onClick={() => { setMensajes([SALUDO(primerNombre)]); setCaso(null); }}>↺</button>}
         <button type="button" aria-label="Cerrar" onClick={() => setAbierto(false)}>✕</button>
       </div>

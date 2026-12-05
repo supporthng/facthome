@@ -1,4 +1,4 @@
-package com.factpos.admin;
+package com.facthome.admin;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -29,7 +29,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * FactPOS Admin: la administración de FactPOS en una app, para usarla desde fuera de la oficina.
+ * FactHome Admin: la administración de FactHome en una app, para usarla desde fuera de la oficina.
  * Abre https://factpos.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la
  * dirección completa que se le indique. La sesión (usuario y clave) la guarda la propia web.
  */
@@ -102,10 +102,10 @@ public class MainActivity extends Activity {
         abrir();
     }
 
-    /** Enlace factpos-admin://conectar/<empresa>: deja la empresa configurada sin escribirla. */
+    /** Enlace facthome-admin://conectar/<empresa>: deja la empresa configurada sin escribirla. */
     private void recibirEnlace(Intent i) {
         Uri u = i == null ? null : i.getData();
-        if (u == null || !"factpos-admin".equals(u.getScheme())) return;
+        if (u == null || !"facthome-admin".equals(u.getScheme())) return;
         String e = u.getLastPathSegment();
         if (e != null && (e.matches("[a-z0-9.-]{2,60}") || e.toUpperCase().matches("FP-?[2-9A-HJKMNP-Z]{6}"))) prefs.edit().putString("empresa", e).apply();
     }

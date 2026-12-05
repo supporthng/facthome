@@ -1,5 +1,5 @@
 -- =====================================================================
--- FactPOS · Esquema inicial de base de datos (PostgreSQL 15+)
+-- FactHome · Esquema inicial de base de datos (PostgreSQL 15+)
 -- Mismo esquema para el servidor local de cada sucursal y para la nube
 -- (Supabase).
 --

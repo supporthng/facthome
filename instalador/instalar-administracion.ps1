@@ -1,13 +1,13 @@
 ﻿<#
-  FactPOS · Aplicación de ADMINISTRACIÓN para Windows 10/11
+  FactHome · Aplicación de ADMINISTRACIÓN para Windows 10/11
 
-  Instala "FactPOS Administración" como una aplicación de escritorio:
+  Instala "FactHome Administración" como una aplicación de escritorio:
   ventana propia (sin barras del navegador), su ícono en el escritorio y en
   el menú Inicio, y se puede anclar a la barra de tareas. Usa Microsoft Edge
   o Google Chrome por debajo, con un perfil aparte (no se mezcla con el
   navegador personal). Siempre abre la versión más reciente del panel.
 
-  Uso: doble clic en "INSTALAR FactPOS Administracion.bat"
+  Uso: doble clic en "INSTALAR FactHome Administracion.bat"
     o: powershell -ExecutionPolicy Bypass -File .\instalar-administracion.ps1 [-Url nombre-de-su-empresa]
 #>
 param(
@@ -16,17 +16,17 @@ param(
   [switch]$NoInteractivo
 )
 $ErrorActionPreference = "Stop"
-if (-not $env:FACTPOS_INSTALADOR) { try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { } }
+if (-not $env:FACTHOME_INSTALADOR) { try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { } }
 function Paso($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
 function Listo($t) { Write-Host "   $t" -ForegroundColor Green }
 
-# Portal de FactPOS (lo deja el empaquetado: variable PORTAL_URL de GitHub)
+# Portal de FactHome (lo deja el empaquetado: variable PORTAL_URL de GitHub)
 $portal = "__PORTAL_URL__"
 if ($portal -like "__*") { $portal = "https://factpos.app" }
 
-Paso "Su empresa en FactPOS"
+Paso "Su empresa en FactHome"
 if (-not $Url) {
-  Write-Host "   Escriba el nombre corto de su empresa que le dio su proveedor (ej. royalliquorstore),"
+  Write-Host "   Escriba el nombre corto de su empresa que le dio su proveedor (ej. mitienda),"
   Write-Host "   o la IP del servidor de su tienda (ej. 192.168.1.10) para la administración LOCAL, que"
   Write-Host "   funciona sin internet."
   do { $Url = (Read-Host "   Empresa").Trim() } until ($Url)
@@ -60,11 +60,11 @@ if (-not $navegador) { throw "No se encontró Microsoft Edge ni Google Chrome" }
 Listo $navegador
 
 # Perfil propio: la sesión del panel y sus ajustes quedan aparte
-$carpeta = "$env:LOCALAPPDATA\FactPOS"
+$carpeta = "$env:LOCALAPPDATA\FactHome"
 $perfil = "$carpeta\Administracion"
 New-Item -ItemType Directory -Force -Path $perfil | Out-Null
-$icono = "$carpeta\factpos.ico"
-$icoOrigen = Join-Path $PSScriptRoot "factpos.ico"
+$icono = "$carpeta\facthome.ico"
+$icoOrigen = Join-Path $PSScriptRoot "facthome.ico"
 if (Test-Path $icoOrigen) { Copy-Item $icoOrigen $icono -Force }
 
 Paso "Accesos directos"
@@ -74,20 +74,20 @@ function Acceso($ruta) {
   $a.TargetPath = $navegador
   $a.Arguments = "--app=$Url --user-data-dir=`"$perfil`" --no-first-run --disable-features=Translate"
   $a.WorkingDirectory = Split-Path $navegador
-  $a.Description = "FactPOS Administración"
+  $a.Description = "FactHome Administración"
   if (Test-Path $icono) { $a.IconLocation = "$icono,0" }
   $a.Save()
 }
-Acceso "$([Environment]::GetFolderPath('Desktop'))\FactPOS Administración.lnk"
-Listo "Escritorio: FactPOS Administración"
+Acceso "$([Environment]::GetFolderPath('Desktop'))\FactHome Administración.lnk"
+Listo "Escritorio: FactHome Administración"
 if (-not $SinMenuInicio) {
-  Acceso "$([Environment]::GetFolderPath('Programs'))\FactPOS Administración.lnk"
-  Listo "Menú Inicio: FactPOS Administración"
+  Acceso "$([Environment]::GetFolderPath('Programs'))\FactHome Administración.lnk"
+  Listo "Menú Inicio: FactHome Administración"
 }
 
 Write-Host "`n   Listo. Para tenerla en la barra de tareas: ábrala, clic derecho en su ícono › Anclar a la barra de tareas." -ForegroundColor Green
 Write-Host "   En el celular: abra $Url en Chrome › menú ⋮ › «Instalar aplicación» (o en iPhone: Compartir › «Agregar a inicio»)."
 $abrir = if ($NoInteractivo) { "n" } else { Read-Host "`n   ¿Abrir la administración ahora? (S/n)" }
 if (-not $abrir -or $abrir.Trim().ToLower().StartsWith("s")) {
-  Start-Process "$([Environment]::GetFolderPath('Desktop'))\FactPOS Administración.lnk"
+  Start-Process "$([Environment]::GetFolderPath('Desktop'))\FactHome Administración.lnk"
 }

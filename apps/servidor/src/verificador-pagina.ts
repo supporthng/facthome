@@ -152,7 +152,7 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
 </head>
 <body>
   <div id="vista" class="espera"></div>
-  <div id="actualiza" role="alertdialog" aria-live="polite"><div class="caja"><h2 id="act-t">Actualizando FactPOS</h2><p id="act-p">Preparando…</p><div class="barra-act" id="act-barra"><b id="act-b"></b></div><small>No apague el equipo. Al terminar, la pantalla se abrirá sola.</small></div></div>
+  <div id="actualiza" role="alertdialog" aria-live="polite"><div class="caja"><h2 id="act-t">Actualizando FactHome</h2><p id="act-p">Preparando…</p><div class="barra-act" id="act-barra"><b id="act-b"></b></div><small>No apague el equipo. Al terminar, la pantalla se abrirá sola.</small></div></div>
   <div class="sin-conexion" id="sinconexion">Sin conexión con el servidor</div>
   <div class="barra"><input id="codigo" autocomplete="off" inputmode="none" autofocus aria-label="Código de barras"></div>
 <script>
@@ -184,9 +184,9 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
   const hora = () => new Date().toLocaleTimeString("es-DO", { hour: "numeric", minute: "2-digit" });
 
   // ---- Sin conexión con el servidor: la app (Android / Windows) guarda una copia de esta pantalla y del catálogo de precios
-  // y, si el servidor no responde, abre la copia con window.__factposSinConexion = true y consulta los precios aquí mismo.
-  const puenteApp = () => window.FactPOSApp || (window.pywebview && window.pywebview.api) || null;
-  const sinRed = !!window.__factposSinConexion;
+  // y, si el servidor no responde, abre la copia con window.__facthomeSinConexion = true y consulta los precios aquí mismo.
+  const puenteApp = () => window.FactHomeApp || (window.pywebview && window.pywebview.api) || null;
+  const sinRed = !!window.__facthomeSinConexion;
   const qsSucursal = () => (sucursal ? "?sucursal=" + encodeURIComponent(sucursal) : "");
   let copia = null, copiaT = 0;
   const sinZeros = (c) => String(c).replace(/^0+/, "");
@@ -338,7 +338,7 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
     el.style.display = activa ? "flex" : "none";
     if (activa) {
       const destino = d && d.destino ? " a la versión " + versionCliente(d.destino) : "";
-      document.getElementById("act-t").textContent = "Actualizando FactPOS" + destino;
+      document.getElementById("act-t").textContent = "Actualizando FactHome" + destino;
       document.getElementById("act-p").textContent = d ? (d.paso || "Preparando…") : "Reiniciando el servidor…";
       const pct = d && typeof d.porcentaje === "number" ? d.porcentaje : null;
       document.getElementById("act-barra").className = "barra-act" + (pct === null ? " ind" : "");

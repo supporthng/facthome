@@ -7,15 +7,15 @@
 --   conexión. Si el mismo dato se cambió en la nube después, gana el más reciente.
 --
 --   El disparador solo actúa en el servidor de sucursal (la conexión trae
---   factpos.modo = 'sucursal') y nunca mientras se aplican cambios que vienen
---   de la nube (factpos.sincronizando = 'si').
+--   facthome.modo = 'sucursal') y nunca mientras se aplican cambios que vienen
+--   de la nube (facthome.sincronizando = 'si').
 -- =====================================================================
-CREATE OR REPLACE FUNCTION factpos_cambio_local() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION facthome_cambio_local() RETURNS trigger AS $$
 DECLARE
     fila JSONB;
 BEGIN
-    IF current_setting('factpos.modo', true) IS DISTINCT FROM 'sucursal'
-       OR current_setting('factpos.sincronizando', true) = 'si' THEN
+    IF current_setting('facthome.modo', true) IS DISTINCT FROM 'sucursal'
+       OR current_setting('facthome.sincronizando', true) = 'si' THEN
         RETURN NULL;
     END IF;
     IF TG_OP = 'DELETE' THEN
@@ -44,13 +44,13 @@ BEGIN
                              'compras','compra_items','ajustes_inventario','ajuste_items','conteos_fisicos','conteo_items']
     LOOP
         EXECUTE format('DROP TRIGGER IF EXISTS tg_cambio_local ON %I', t);
-        EXECUTE format('CREATE TRIGGER tg_cambio_local AFTER INSERT OR UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION factpos_cambio_local()', t);
+        EXECUTE format('CREATE TRIGGER tg_cambio_local AFTER INSERT OR UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION facthome_cambio_local()', t);
     END LOOP;
     -- Tablas de relación donde la administración también borra
     FOREACH t IN ARRAY ARRAY['codigos_barra','precios','producto_proveedores','producto_componentes','oferta_alcance']
     LOOP
         EXECUTE format('DROP TRIGGER IF EXISTS tg_borrado_local ON %I', t);
-        EXECUTE format('CREATE TRIGGER tg_borrado_local AFTER DELETE ON %I FOR EACH ROW EXECUTE FUNCTION factpos_cambio_local()', t);
+        EXECUTE format('CREATE TRIGGER tg_borrado_local AFTER DELETE ON %I FOR EACH ROW EXECUTE FUNCTION facthome_cambio_local()', t);
     END LOOP;
 END $$;
 
@@ -58,4 +58,4 @@ END $$;
 DROP TRIGGER IF EXISTS tg_cambio_local ON kardex_movimientos;
 CREATE TRIGGER tg_cambio_local AFTER INSERT ON kardex_movimientos
     FOR EACH ROW WHEN (NEW.documento_tipo IN ('compra', 'ajuste'))
-    EXECUTE FUNCTION factpos_cambio_local();
+    EXECUTE FUNCTION facthome_cambio_local();

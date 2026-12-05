@@ -2,7 +2,7 @@ const Seguridad = lazy(() => import("./paginas/Seguridad").then((m) => ({ defaul
 const AccesoRemoto = lazy(() => import("./paginas/AccesoRemoto").then((m) => ({ default: m.AccesoRemoto })));
 import { AvisoAcceso } from "./AvisoAcceso";
 import { AvisoVencimientos } from "./paginas/Farmacia";
-import { seccionDisponible } from "@factpos/compartido";
+import { seccionDisponible } from "@facthome/compartido";
 import { fijarTituloDeTipo } from "./titulo";
 import { AvisoActualizacion } from "./AvisoActualizacion";
 import { SolicitarDispositivo } from "./SolicitarDispositivo";
@@ -90,7 +90,7 @@ const Cxc = lazy(() => import("./paginas/Cxc").then((m) => ({ default: m.Cxc }))
 const MovimientosCaja = lazy(() => import("./paginas/MovimientosCaja").then((m) => ({ default: m.MovimientosCaja })));
 const Incidentes = lazy(() => import("./paginas/Incidentes").then((m) => ({ default: m.Incidentes })));
 import { aplicarTemaAdmin } from "./tema";
-import { SimboloFactPOS } from "./Logo";
+import { SimboloFactHome } from "./Logo";
 import { Icono, type NombreIcono } from "./Iconos";
 import { Valeria } from "./Valeria";
 
@@ -169,7 +169,7 @@ const lee = (k: string) => { try { return localStorage.getItem(k); } catch { ret
 const guarda = (k: string, v: string | null) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 function useVersionMovil(cfg: CfgMovil | null) {
   const [angosta, setAngosta] = useState(() => matchMedia("(max-width: 760px)").matches);
-  const [completa, setCompleta] = useState(() => lee("factpos.versionCompleta") === "1");
+  const [completa, setCompleta] = useState(() => lee("facthome.versionCompleta") === "1");
   useEffect(() => {
     const m = matchMedia("(max-width: 760px)");
     const f = () => setAngosta(m.matches);
@@ -180,21 +180,21 @@ function useVersionMovil(cfg: CfgMovil | null) {
   const activa = cfg ? cfg.habilitada : true; // sin configurar: la versión celular viene activa
   const permitido = !cfg || cfg.aplica || admin; // los administradores siempre entran
   return { admin, angosta, activa, bloqueado: angosta && activa && !permitido, secciones: new Set(cfg?.secciones ?? SECCIONES_MOVIL_BASE),
-    movil: angosta && activa && !(admin && completa), puedeAlternar: angosta && admin && activa, alternar: () => { guarda("factpos.versionCompleta", completa ? null : "1"); setCompleta(!completa); } };
+    movil: angosta && activa && !(admin && completa), puedeAlternar: angosta && admin && activa, alternar: () => { guarda("facthome.versionCompleta", completa ? null : "1"); setCompleta(!completa); } };
 }
 /** Vendedor: solo vende, cotiza y consulta existencias; entra directo a la terminal de ventas */
 const soloVende = () => puede("admin.vender") && !puede("*") && ["admin.facturas", "admin.compras", "admin.productos", "admin.reportes", "admin.inventario", "admin.config", "admin.cierres"].every((x) => !puede(x));
 /** En el portal del proveedor solo hay clientes/licencias y su propio equipo. */
 const SECCIONES_PORTAL = [
-  { id: "clientes", titulo: "Clientes y licencias", grupo: "Portal FactPOS", C: Portal, i: "clientes", p: ["*"] },
-  { id: "certificacion", titulo: "Certificación DGII", grupo: "Portal FactPOS", C: CertificacionDgii, i: "fiscal", p: ["*"] },
-  { id: "ecfplanes", titulo: "Facturación electrónica", grupo: "Portal FactPOS", C: FacturacionElectronica, i: "fiscal", p: ["*"] },
-  { id: "mseller", titulo: "MSeller", grupo: "Portal FactPOS", C: PanelMseller, i: "fiscal", p: ["*"] },
-  { id: "instaladores", titulo: "Instaladores", grupo: "Portal FactPOS", C: InstaladoresPortal, i: "actualizaciones", p: ["*"] },
-  { id: "envios", titulo: "Envío de actualizaciones", grupo: "Portal FactPOS", C: ActualizacionesPortal, i: "actualizaciones", p: ["*"] },
-  { id: "usuarios", titulo: "Usuarios del portal", grupo: "Portal FactPOS", C: Usuarios, i: "usuarios", p: ["admin.usuarios"] },
-  { id: "videos", titulo: "Videos promocionales", grupo: "Portal FactPOS", C: VideosPortal, i: "actualizaciones", p: ["*"] },
-  { id: "correo", titulo: "Correo del portal", grupo: "Portal FactPOS", C: Correo, i: "correo", p: ["admin.config"] },
+  { id: "clientes", titulo: "Clientes y licencias", grupo: "Portal FactHome", C: Portal, i: "clientes", p: ["*"] },
+  { id: "certificacion", titulo: "Certificación DGII", grupo: "Portal FactHome", C: CertificacionDgii, i: "fiscal", p: ["*"] },
+  { id: "ecfplanes", titulo: "Facturación electrónica", grupo: "Portal FactHome", C: FacturacionElectronica, i: "fiscal", p: ["*"] },
+  { id: "mseller", titulo: "MSeller", grupo: "Portal FactHome", C: PanelMseller, i: "fiscal", p: ["*"] },
+  { id: "instaladores", titulo: "Instaladores", grupo: "Portal FactHome", C: InstaladoresPortal, i: "actualizaciones", p: ["*"] },
+  { id: "envios", titulo: "Envío de actualizaciones", grupo: "Portal FactHome", C: ActualizacionesPortal, i: "actualizaciones", p: ["*"] },
+  { id: "usuarios", titulo: "Usuarios del portal", grupo: "Portal FactHome", C: Usuarios, i: "usuarios", p: ["admin.usuarios"] },
+  { id: "videos", titulo: "Videos promocionales", grupo: "Portal FactHome", C: VideosPortal, i: "actualizaciones", p: ["*"] },
+  { id: "correo", titulo: "Correo del portal", grupo: "Portal FactHome", C: Correo, i: "correo", p: ["admin.config"] },
 ] as const;
 type Seccion = (typeof SECCIONES)[number]["id"] | (typeof SECCIONES_PORTAL)[number]["id"];
 type Item = { id: string; titulo: string; grupo: string; C: ComponentType | LazyExoticComponent<ComponentType>; i: NombreIcono; p: readonly string[] };
@@ -208,7 +208,7 @@ const DESCRIPCION: Record<string, string> = {
   ecfplanes: "Rango de e-CF por cliente, uso del mes, costo y margen",
   pantallacliente: "Segunda pantalla de la caja: productos, total y ofertas del negocio",
   mseller: "Clientes que facturan con MSeller: plan, conexión y comprobantes del mes",
-  certificacion: "Avance de la certificación de FactPOS como software ante la DGII",
+  certificacion: "Avance de la certificación de FactHome como software ante la DGII",
   facturas: "Buscar facturas, reimprimir, modificar y anular (con permiso de supervisor)",
   pedidos: "Pedidos al por mayor: se envían a una caja, se alistan y se facturan",
   resumen: "Ventas del día, alertas y existencias por reponer",
@@ -250,10 +250,10 @@ const DESCRIPCION: Record<string, string> = {
   equipos: "Impresora, gaveta, báscula y datáfono de cada terminal",
   correo: "Envío de reportes y facturas por correo",
   empresa: "Nombre, RNC, dirección, teléfono y correo de la empresa",
-  marca: "Logo de su empresa y colores: los de su logo o los de FactPOS",
+  marca: "Logo de su empresa y colores: los de su logo o los de FactHome",
   formatos: "Diseño del ticket: papel, logo, encabezado, pie y datos",
   respaldos: "Copias de seguridad: en este equipo, USB/OneDrive y la nube",
-  licencia: "Plan, vigencia y activación de FactPOS",
+  licencia: "Plan, vigencia y activación de FactHome",
   actualizaciones: "Nuevas versiones del sistema",
   clientes: "Empresas, licencias y sus instalaciones",
 };
@@ -270,7 +270,7 @@ const GRUPOS: Record<string, { slug: string; i: NombreIcono; color: string; d: s
   "Instaladores": { slug: "instaladores", i: "actualizaciones", color: "#ea580c", d: "Caja, servidor, verificador de precios y conexión remota" },
   "Cajas y equipos": { slug: "equipos", i: "ticket", color: "#0d9488", d: "Impresoras, ticket, pantalla del cliente y versiones" },
   "Sistema": { slug: "sistema", i: "ajustes", color: "#64748b", d: "Acceso remoto, seguridad, respaldos, licencia y actualizaciones" },
-  "Portal FactPOS": { slug: "portal", i: "clientes", color: "#1d4ed8", d: "Clientes, licencias y equipo del portal" },
+  "Portal FactHome": { slug: "portal", i: "clientes", color: "#1d4ed8", d: "Clientes, licencias y equipo del portal" },
 };
 /** Cada opción lleva su propio color (en orden, para que las vecinas no se parezcan): así la pantalla no queda toda del mismo tono. */
 const PALETA_OPCIONES = ["#1d4ed8", "#2563eb", "#d97706", "#7c3aed", "#16a34a", "#db2777", "#0891b2", "#ea580c", "#4f46e5", "#65a30d"];
@@ -304,8 +304,8 @@ function AppInterna() {
   const salir = () => { fijarSesion(null); setSesion(null); setCatalogo(null); };
   useEffect(() => {
     const f = () => { salir(); setError("Su sesión terminó: entre de nuevo"); };
-    window.addEventListener("factpos:sesion-vencida", f);
-    return () => window.removeEventListener("factpos:sesion-vencida", f);
+    window.addEventListener("facthome:sesion-vencida", f);
+    return () => window.removeEventListener("facthome:sesion-vencida", f);
   }, []);
 
   useEffect(() => {
@@ -318,17 +318,17 @@ function AppInterna() {
     api<CatalogoAdmin>("/central/catalogo").then(setCatalogo).catch((e) => setError(e.message));
     // Otras pantallas (p. ej. Compras al crear un producto) piden refrescar el catálogo
     const recargarCatalogo = () => { api<CatalogoAdmin>("/central/catalogo").then(setCatalogo).catch(() => {}); };
-    window.addEventListener("factpos:catalogo", recargarCatalogo);
+    window.addEventListener("facthome:catalogo", recargarCatalogo);
     api<CfgMovil>("/central/movil").then(setCfgMovil).catch(() => {});
     api<{ logo: string | null; primario: string; secundario: string | null; nombre: string; usarColores?: boolean }>("/central/marca")
       .then((m) => { aplicarTemaAdmin(m); setLogo(m.logo); })
       .catch(() => {});
-    return () => window.removeEventListener("factpos:catalogo", recargarCatalogo);
+    return () => window.removeEventListener("facthome:catalogo", recargarCatalogo);
   }, [sesion]);
   useEffect(() => {
     const f = () => { if (sesion) api<{ activos: string[] }>("/central/empresa/modulos").then((r) => setModulos(r.activos)).catch(() => {}); };
-    f(); window.addEventListener("factpos:modulos", f);
-    return () => window.removeEventListener("factpos:modulos", f);
+    f(); window.addEventListener("facthome:modulos", f);
+    return () => window.removeEventListener("facthome:modulos", f);
   }, [sesion]);
   useEffect(() => { if (sesion) api<{ tipoNegocio: string }>("/central/empresa/tipo-negocio").then((r) => { setTipoNegocio(r.tipoNegocio); fijarTituloDeTipo(r.tipoNegocio); }).catch(() => {}); }, [sesion]);
   useEffect(() => { if (location.hash.slice(1).split("?")[0] !== seccion) location.hash = seccion; window.scrollTo(0, 0); document.querySelector(".contenido")?.scrollTo(0, 0); }, [seccion]);
@@ -342,7 +342,7 @@ function AppInterna() {
   const vm = useVersionMovil(cfgMovil);
   const enEntrada = !sesion || (!catalogo && !!error);
   useEffect(() => {
-    try { (window as unknown as { factpos?: { ventana?: (m: string) => void } }).factpos?.ventana?.(enEntrada ? "entrar" : "app"); } catch { /* fuera de la app de escritorio */ }
+    try { (window as unknown as { facthome?: { ventana?: (m: string) => void } }).facthome?.ventana?.(enEntrada ? "entrar" : "app"); } catch { /* fuera de la app de escritorio */ }
   }, [enEntrada]);
   if (!sesion || !catalogo && error) {
     return <Entrar error={error} onListo={(s) => { fijarSesion(s); setError(""); setSesion(s); }} />;
@@ -351,9 +351,9 @@ function AppInterna() {
   if (vm.bloqueado && !enPortal) {
     return (
       <div className="bloqueo-movil"><div>
-        <SimboloFactPOS tamano={56} fondo />
+        <SimboloFactHome tamano={56} fondo />
         <h2>Sin acceso desde el celular</h2>
-        <p className="suave">Su usuario no está autorizado para usar FactPOS desde el celular. Pídale acceso a un administrador o entre desde una computadora.</p>
+        <p className="suave">Su usuario no está autorizado para usar FactHome desde el celular. Pídale acceso a un administrador o entre desde una computadora.</p>
         <button className="boton primario" onClick={salir}>Salir</button>
       </div></div>
     );
@@ -390,8 +390,8 @@ function AppInterna() {
         {forma === "lateral" && (
           <aside className={"lateral" + (menu ? " abierto" : "")}>
             {logo
-              ? <div className="marca-logo"><img src={logo} alt="Logo" /><small>FactPOS · Administración</small></div>
-              : <div className="marca con-icono"><SimboloFactPOS tamano={36} fondo /><span className="texto"><span className="nombre">Fact<b>POS</b></span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></span></div>}
+              ? <div className="marca-logo"><img src={logo} alt="Logo" /><small>FactHome · Administración</small></div>
+              : <div className="marca con-icono"><SimboloFactHome tamano={36} fondo /><span className="texto"><span className="nombre">Fact<b>POS</b></span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></span></div>}
             <nav>
               <div className="grupo">
                 <button className={vista === "inicio" ? "activo" : ""} title="Inicio" onClick={() => { setSeccion("inicio"); setMenu(false); }}><Icono n="inicio" /><span>Inicio</span></button>
@@ -428,7 +428,7 @@ function AppInterna() {
               </button>
             )}
             {forma === "cuadricula" && <button className="marca-superior" onClick={() => setSeccion("inicio")} title="Inicio">
-              {logo ? <img src={logo} alt="Logo" /> : <SimboloFactPOS tamano={34} fondo />}
+              {logo ? <img src={logo} alt="Logo" /> : <SimboloFactHome tamano={34} fondo />}
               {!logo && <span className="nombre">Fact<b>POS</b></span>}
             </button>}
             <nav className="migas-superior" aria-label="Ubicación">
@@ -569,17 +569,17 @@ function AppInterna() {
 type Forma = "cuadricula" | "lateral";
 /** Forma del menú elegida en este equipo (Apariencia). */
 function leerForma(): Forma {
-  try { return localStorage.getItem("factpos.admin.forma") === "lateral" ? "lateral" : "cuadricula"; } catch { return "cuadricula"; }
+  try { return localStorage.getItem("facthome.admin.forma") === "lateral" ? "lateral" : "cuadricula"; } catch { return "cuadricula"; }
 }
 /** Menú lateral contraído (solo íconos) en este equipo. */
 function leerColapsado(): boolean {
-  try { return localStorage.getItem("factpos.admin.colapsado") === "1"; } catch { return false; }
+  try { return localStorage.getItem("facthome.admin.colapsado") === "1"; } catch { return false; }
 }
 function guardarColapsado(v: boolean) {
-  try { localStorage.setItem("factpos.admin.colapsado", v ? "1" : "0"); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem("facthome.admin.colapsado", v ? "1" : "0"); } catch { /* sin almacenamiento */ }
 }
 function guardarForma(f: Forma) {
-  try { localStorage.setItem("factpos.admin.forma", f); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem("facthome.admin.forma", f); } catch { /* sin almacenamiento */ }
 }
 
 function saludo() {
@@ -590,7 +590,7 @@ function saludo() {
 /**
  * Dirección de la central por defecto:
  * - en Vercel: la variable VITE_CENTRAL_URL (la API publicada en otro proyecto);
- * - servida por el servidor FactPOS (/admin/): ese mismo servidor;
+ * - servida por el servidor FactHome (/admin/): ese mismo servidor;
  * - en desarrollo: el servidor local en el puerto 3000.
  */
 function centralPredeterminada() {
@@ -647,7 +647,7 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
   return (
     <div className="entrar entrar-dividida">
       <aside className="entrar-lado" aria-hidden="true">
-        <div className="entrar-lado-marca"><SimboloFactPOS tamano={40} fondo /><span>Fact<b>POS</b></span></div>
+        <div className="entrar-lado-marca"><SimboloFactHome tamano={40} fondo /><span>Fact<b>POS</b></span></div>
         <div className="entrar-lado-centro">
           <h2>Ventas, inventario y facturación electrónica en un solo panel.</h2>
           <p>Controla todas tus tiendas y cajas desde cualquier lugar, con respaldo y trabajo sin internet en cada sucursal.</p>
@@ -665,7 +665,7 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
       <main className="entrar-forma">
         {recuperando ? <RecuperarClave servidor={servidor} usuarioInicial={usuario} onVolver={(m) => { setRecuperando(false); if (m) setMsg(m); }} /> : (
         <form className="tarjeta-entrar" onSubmit={entrar}>
-          <span className="entrar-movil"><SimboloFactPOS tamano={56} fondo /></span>
+          <span className="entrar-movil"><SimboloFactHome tamano={56} fondo /></span>
           <div className="entrar-titulo">
             <small>{rol}</small>
             <h1>Iniciar sesión</h1>
@@ -819,8 +819,8 @@ export function App() {
   useEffect(() => {
     // La solicitud va al MISMO servidor que respondió «no autorizado» (puede diferir de uno guardado en una sesión vieja)
     const f = (e: Event) => { const d = (e as CustomEvent).detail ?? {}; setDispositivo({ estado: String(d.estado ?? "DESCONOCIDO"), servidor: String(d.servidor || servidor()), ruta: d.ruta ? String(d.ruta) : undefined, credencial: typeof d.credencial === "boolean" ? d.credencial : undefined }); };
-    window.addEventListener("factpos:dispositivo", f);
-    return () => window.removeEventListener("factpos:dispositivo", f);
+    window.addEventListener("facthome:dispositivo", f);
+    return () => window.removeEventListener("facthome:dispositivo", f);
   }, []);
   if (CONFIG.modo === "cliente" && location.hash === "#instalar") return <PaginaInstalar />;
   if (dispositivo) return <SolicitarDispositivo servidor={dispositivo.servidor} estado={dispositivo.estado} ruta={dispositivo.ruta} credencial={dispositivo.credencial} />;

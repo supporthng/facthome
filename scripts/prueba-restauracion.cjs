@@ -17,11 +17,11 @@ const { execFileSync } = require("node:child_process");
 const raiz = path.resolve(__dirname, "..");
 const origen = process.env.DATABASE_URL;
 if (!origen) { console.error("Falta DATABASE_URL"); process.exit(2); }
-const nombreDestino = "factpos_prueba_restauracion";
+const nombreDestino = "facthome_prueba_restauracion";
 const aUrl = (base) => { const u = new URL(origen); u.pathname = "/" + base; return u.toString(); };
 const destino = aUrl(nombreDestino);
 const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "restauracion-"));
-const env = { ...process.env, FACTPOS_CLAVE_RESPALDO: crypto.randomBytes(32).toString("hex") };
+const env = { ...process.env, FACTHOME_CLAVE_RESPALDO: crypto.randomBytes(32).toString("hex") };
 const bd = (...a) => execFileSync(process.execPath, [path.join(raiz, "instalador", "bd.cjs"), ...a], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120000 });
 const fallos = [];
 const verificar = (ok, texto) => { console.log(`${ok ? "OK   " : "FALLA"} ${texto}`); if (!ok) fallos.push(texto); };
@@ -59,7 +59,7 @@ async function huella(url) {
     console.log("> creando base nueva y migrando");
     await admin.query(`DROP DATABASE IF EXISTS ${nombreDestino}`);
     await admin.query(`CREATE DATABASE ${nombreDestino} TEMPLATE template0 ENCODING 'UTF8'`);
-    execFileSync("npm", ["run", "migrar", "-w", "@factpos/servidor"], { cwd: raiz, env: { ...process.env, DATABASE_URL: destino }, stdio: "inherit", timeout: 180000 });
+    execFileSync("npm", ["run", "migrar", "-w", "@facthome/servidor"], { cwd: raiz, env: { ...process.env, DATABASE_URL: destino }, stdio: "inherit", timeout: 180000 });
 
     console.log("> restaurando");
     bd("restaurar", destino, archivo);

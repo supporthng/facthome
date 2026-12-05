@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 0121 · Planes de facturación electrónica con el proveedor MSeller (ecf.mseller.app)
 --   costo_usd = lo que cobra MSeller por cuenta de cliente al mes (cada cliente tiene su propia cuenta y plan en MSeller).
---   precio_usd = lo que se cobra al cliente de FactPOS: propuesta con 50 % de margen, editable en el portal.
+--   precio_usd = lo que se cobra al cliente de FactHome: propuesta con 50 % de margen, editable en el portal.
 --   Los planes anteriores se conservan (los clientes que ya los tienen no cambian).
 -- =====================================================================
 INSERT INTO portal_ecf_planes (id, codigo, nombre, max_mes, costo_usd, precio_usd, orden)

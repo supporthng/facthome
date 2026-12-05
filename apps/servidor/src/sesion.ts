@@ -12,7 +12,7 @@ import { promisify } from "node:util";
  * funcionan igual en Vercel (muchas instancias) y en el servidor local.
  */
 const scrypt = promisify(scryptCb) as (clave: string, sal: Buffer, largo: number) => Promise<Buffer>;
-const secreto = () => process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "factpos-desarrollo-cambiar-en-produccion";
+const secreto = () => process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "facthome-desarrollo-cambiar-en-produccion";
 
 // --------------------------------------------------------------- Contraseñas
 export async function hashClave(clave: string) {
@@ -30,7 +30,7 @@ export async function verificarClave(clave: string, guardado: string | null | un
 }
 
 /** Contraseñas de la administración (las que entran por internet): 8 caracteres o más y nada obvio. Los PIN de caja son otra cosa. */
-const CLAVES_OBVIAS = new Set(["12345678", "123456789", "1234567890", "password", "contrasena", "contraseña", "admin1234", "qwertyui", "qwerty123", "11111111", "00000000", "abcd1234", "factpos1", "factpos123"]);
+const CLAVES_OBVIAS = new Set(["12345678", "123456789", "1234567890", "password", "contrasena", "contraseña", "admin1234", "qwertyui", "qwerty123", "11111111", "00000000", "abcd1234", "facthome1", "facthome123"]);
 export function claveSegura(clave: string) {
   if (clave.length < 8) return "La contraseña debe tener al menos 8 caracteres";
   if (/^(.)\1+$/.test(clave) || CLAVES_OBVIAS.has(clave.toLowerCase())) return "Esa contraseña es demasiado fácil de adivinar: elija otra";

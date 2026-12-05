@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Catalogo } from "@factpos/compartido";
+import type { Catalogo } from "@facthome/compartido";
 import { api, type Ajustes } from "./api";
 import type { ConfigCaja, Usuario } from "./App";
 import { Cuentas } from "./Cuentas";

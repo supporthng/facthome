@@ -1,5 +1,5 @@
 ﻿<#
-  FactPOS · Actualizar este servidor a una versión nueva
+  FactHome · Actualizar este servidor a una versión nueva
 
   Lo lanza el propio servidor (Administración › Actualizaciones › Instalar, o una
   sucursal que sigue al principal) como tarea de Windows de una sola vez:
@@ -14,16 +14,16 @@
 #>
 param(
   [Parameter(Mandatory)] [string]$Desde,
-  [string]$Carpeta = "C:\FactPOS",
-  [string]$Instancia = ""   # instancia propia (convive con otro FactPOS): sus tareas y su puerto; vacío = la instalación normal
+  [string]$Carpeta = "C:\FactHome",
+  [string]$Instancia = ""   # instancia propia (convive con otro FactHome): sus tareas y su puerto; vacío = la instalación normal
 )
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force -Path "$Carpeta\logs" | Out-Null
 Start-Transcript -Path "$Carpeta\logs\actualizacion.log" -Append | Out-Null
 $Instancia = ($Instancia -replace '[^A-Za-z0-9]', '')
 $sfxEsp = if ($Instancia) { " $Instancia" } else { "" }
-$tarea = "FactPOS Servidor$sfxEsp"
-$tareaActualizar = "FactPOS Actualizar$sfxEsp"
+$tarea = "FactHome Servidor$sfxEsp"
+$tareaActualizar = "FactHome Actualizar$sfxEsp"
 # Puerto de ESTE servidor (una instancia propia no usa el 3000)
 $puertoSrv = 3000
 try {
@@ -47,7 +47,7 @@ function Detener {
   # También el proceso que escucha el puerto de este servidor (un servidor viejo lanzado de otra forma)
   $escuchan = @(Get-NetTCPConnection -State Listen -LocalPort $puertoSrv -ErrorAction SilentlyContinue | ForEach-Object { $_.OwningProcess })
   if ($Instancia) {
-    # Instancia propia: SOLO lo suyo (el servidor de su puerto y su túnel). Los demás FactPOS de la PC no se tocan.
+    # Instancia propia: SOLO lo suyo (el servidor de su puerto y su túnel). Los demás FactHome de la PC no se tocan.
     Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='cloudflared.exe'" |
       Where-Object { $_.ProcessId -in $escuchan -or ($_.Name -eq 'cloudflared.exe' -and $_.CommandLine -like "*tunnel*--url*localhost:$puertoSrv*") } |
       ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -69,8 +69,8 @@ try {
   $nueva = (Get-Content -Raw "$Desde\package.json" | ConvertFrom-Json).version
   $actual = try { (Get-Content -Raw "$Carpeta\package.json" | ConvertFrom-Json).version } catch { "?" }
   $versionNueva = $nueva
-  Write-Host "Actualizando FactPOS $actual -> $nueva ($(Get-Date))"
-  Estado "EN_CURSO" "Cerrando FactPOS" 50
+  Write-Host "Actualizando FactHome $actual -> $nueva ($(Get-Date))"
+  Estado "EN_CURSO" "Cerrando FactHome" 50
   Detener
 
   # Respaldo completo de la base ANTES de tocar nada: si no se logra, no se actualiza (los datos no se arriesgan)
@@ -82,7 +82,7 @@ try {
   if (-not $urlBd) { throw "No se encontró DATABASE_URL en .env: no se actualizó nada" }
   $sello = Get-Date -Format "yyyyMMdd-HHmmss"
   $actualSeguro = $actual -replace '[^0-9A-Za-z._-]', 'x'   # el nombre del archivo no admite "?" ni otros signos
-  $copiaBd = "$dirRespaldos\factpos-antes-de-actualizar-$actualSeguro-$sello.fpbak"
+  $copiaBd = "$dirRespaldos\facthome-antes-de-actualizar-$actualSeguro-$sello.fpbak"
   $eapPrevio = $ErrorActionPreference; $ErrorActionPreference = "Continue"
   try { $salidaBd = @(& node "$Carpeta\instalador\bd.cjs" respaldar $urlBd $copiaBd 2>&1 | ForEach-Object { "$_" }); $codigoBd = $LASTEXITCODE } finally { $ErrorActionPreference = $eapPrevio }
   $salidaBd | ForEach-Object { Write-Host "  $_" }
@@ -104,7 +104,7 @@ try {
 
   # Versión nueva: el código se reemplaza completo; la configuración y los datos se conservan
   foreach ($c in $carpetasCodigo) {
-    if (Test-Path "$Desde\$c") { Estado "EN_CURSO" "Instalando archivos ($c)" (65 + 3 * [array]::IndexOf($carpetasCodigo, $c)); Write-Host "Copiando $c…"; $rc = Copiar "$Desde\$c" "$Carpeta\$c"; if ($rc -ge 8) { throw "No se pudo copiar $c (robocopy $rc). Probablemente un archivo está en uso: cierre FactPOS y vuelva a intentar." } }
+    if (Test-Path "$Desde\$c") { Estado "EN_CURSO" "Instalando archivos ($c)" (65 + 3 * [array]::IndexOf($carpetasCodigo, $c)); Write-Host "Copiando $c…"; $rc = Copiar "$Desde\$c" "$Carpeta\$c"; if ($rc -ge 8) { throw "No se pudo copiar $c (robocopy $rc). Probablemente un archivo está en uso: cierre FactHome y vuelva a intentar." } }
   }
   Get-ChildItem $Desde -File | Where-Object { $_.Name -notin ".env", "postgres-superusuario.txt" } | Copy-Item -Destination $Carpeta -Force
 
@@ -113,13 +113,13 @@ try {
     $envPath = Join-Path $Carpeta ".env"
     if (Test-Path -LiteralPath $envPath) {
       $lin = @(Get-Content -LiteralPath $envPath)
-      if ($lin | Where-Object { $_ -match '^FACTPOS_PORTAL_URL=https?://factpos\.vercel\.app/?\s*$' }) {
-        $lin = @($lin | ForEach-Object { if ($_ -match '^FACTPOS_PORTAL_URL=') { "FACTPOS_PORTAL_URL=https://factpos.app" } else { $_ } })
+      if ($lin | Where-Object { $_ -match '^FACTHOME_PORTAL_URL=https?://facthome\.vercel\.app/?\s*$' }) {
+        $lin = @($lin | ForEach-Object { if ($_ -match '^FACTHOME_PORTAL_URL=') { "FACTHOME_PORTAL_URL=https://factpos.app" } else { $_ } })
         $lin | Set-Content -LiteralPath $envPath -Encoding UTF8
         Write-Host "Dirección del portal actualizada a https://factpos.app"
       }
     }
-  } catch { Write-Host "No se pudo revisar FACTPOS_PORTAL_URL: $($_.Exception.Message)" }
+  } catch { Write-Host "No se pudo revisar FACTHOME_PORTAL_URL: $($_.Exception.Message)" }
 
   Estado "EN_CURSO" "Actualizando la base de datos" 85
   Push-Location $Carpeta
@@ -127,8 +127,8 @@ try {
   $ok = $LASTEXITCODE -eq 0
   Pop-Location
   if (-not $ok) { throw "Fallaron las migraciones de la base de datos" }
-  Estado "EN_CURSO" "Iniciando FactPOS" 95
-  Write-Host "Listo: FactPOS $nueva instalado"
+  Estado "EN_CURSO" "Iniciando FactHome" 95
+  Write-Host "Listo: FactHome $nueva instalado"
   $resultado = "OK"
 } catch {
   Write-Host "ERROR: $($_.Exception.Message). Se vuelve a la versión anterior." -ForegroundColor Red
@@ -143,10 +143,10 @@ try {
 } finally {
   if ($resultado -eq "OK") {
     # Se conservan los 3 respaldos más recientes de antes de actualizar
-    Get-ChildItem -LiteralPath "$Carpeta\respaldos" -Filter "factpos-antes-de-actualizar-*.fpbak" -ErrorAction SilentlyContinue |
+    Get-ChildItem -LiteralPath "$Carpeta\respaldos" -Filter "facthome-antes-de-actualizar-*.fpbak" -ErrorAction SilentlyContinue |
       Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 | Remove-Item -Force -ErrorAction SilentlyContinue
   }
-  if ($resultado -eq "OK") { Estado "OK" "Actualización terminada" 100 } else { Estado "ERROR" $(if ($codigoTocado) { "No se pudo actualizar; se restauró la versión anterior" } else { "No se actualizó nada: FactPOS sigue como estaba" }) 100 $motivo }
+  if ($resultado -eq "OK") { Estado "OK" "Actualización terminada" 100 } else { Estado "ERROR" $(if ($codigoTocado) { "No se pudo actualizar; se restauró la versión anterior" } else { "No se actualizó nada: FactHome sigue como estaba" }) 100 $motivo }
   Start-ScheduledTask -TaskName $tarea -ErrorAction SilentlyContinue
   Remove-Item -Recurse -Force $Desde -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName $tareaActualizar -Confirm:$false -ErrorAction SilentlyContinue

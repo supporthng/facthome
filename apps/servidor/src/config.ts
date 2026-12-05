@@ -1,7 +1,7 @@
 const enVercel = !!process.env.VERCEL;
 
 export const config = {
-  databaseUrl: process.env.DATABASE_URL ?? "postgres://factpos:factpos@localhost:5432/factpos",
+  databaseUrl: process.env.DATABASE_URL ?? "postgres://facthome:facthome@localhost:5432/facthome",
   puerto: Number(process.env.PUERTO ?? process.env.PORT ?? 3000),
   host: process.env.HOST ?? "0.0.0.0",
   /** "sucursal" = servidor local de una tienda; "central" = administración en la nube de un cliente;

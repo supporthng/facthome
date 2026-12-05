@@ -5,7 +5,7 @@ import { useDatos } from "../ui";
 interface Paso { id: string; titulo: string; detalle: string; ir: string; listo: boolean; opcional?: boolean; estado?: string }
 interface Datos { pasos: Paso[]; hechos: number; necesarios: number }
 
-const CLAVE_OCULTA = "factpos.puesta.oculta";
+const CLAVE_OCULTA = "facthome.puesta.oculta";
 const leerOculta = () => { try { return localStorage.getItem(CLAVE_OCULTA) === "1"; } catch { return false; } };
 const guardarOculta = (v: boolean) => { try { v ? localStorage.setItem(CLAVE_OCULTA, "1") : localStorage.removeItem(CLAVE_OCULTA); } catch { /* sin almacenamiento: no se recuerda */ } };
 const ir = (seccion: string) => { location.hash = seccion; };
@@ -33,7 +33,7 @@ export function PuestaEnMarcha() {
         <div className="puesta-texto">
           <h2>Puesta en marcha</h2>
           <p>{completo
-            ? "Lo necesario está listo: ya puede vender con FactPOS. Los pasos recomendados lo dejan completo."
+            ? "Lo necesario está listo: ya puede vender con FactHome. Los pasos recomendados lo dejan completo."
             : `${hechos} de ${necesarios} pasos necesarios listos. Siga en orden: cada uno toma pocos minutos.`}</p>
         </div>
         {siguiente && puede("admin.config") && <button className="puesta-seguir" onClick={() => ir(siguiente.ir)}>Seguir: {siguiente.titulo} →</button>}

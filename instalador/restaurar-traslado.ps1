@@ -1,9 +1,9 @@
 ﻿<#
-  FactPOS · Restaurar un paquete de traslado en el equipo NUEVO (Windows 10/11)
+  FactHome · Restaurar un paquete de traslado en el equipo NUEVO (Windows 10/11)
 
-  Antes: instale FactPOS en este equipo con el instalador normal (misma versión o más reciente que la del equipo anterior).
+  Antes: instale FactHome en este equipo con el instalador normal (misma versión o más reciente que la del equipo anterior).
   Luego, en PowerShell como Administrador:
-    powershell -ExecutionPolicy Bypass -File C:\FactPOS\instalador\restaurar-traslado.ps1 -Paquete "D:\FactPOS-traslado-20261101-1530"
+    powershell -ExecutionPolicy Bypass -File C:\FactHome\instalador\restaurar-traslado.ps1 -Paquete "D:\FactHome-traslado-20261101-1530"
 
   Qué hace: detiene el servidor, carga TODA la base de datos del equipo anterior, trae su configuración (.env, conservando la
   conexión a la base de datos de este equipo) y vuelve a arrancar. Después, en Administración › Licencia, se escribe el código
@@ -21,11 +21,11 @@ $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 if (-not $admin) { throw "Ejecute PowerShell como Administrador." }
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
-$respaldo = Join-Path $Paquete 'factpos.fpbak'
+$respaldo = Join-Path $Paquete 'facthome.fpbak'
 $entorno = Join-Path $Paquete 'entorno.env'
-if (-not (Test-Path $respaldo) -or -not (Test-Path $entorno)) { throw "La carpeta '$Paquete' no es un paquete de traslado (faltan factpos.fpbak y entorno.env)." }
+if (-not (Test-Path $respaldo) -or -not (Test-Path $entorno)) { throw "La carpeta '$Paquete' no es un paquete de traslado (faltan facthome.fpbak y entorno.env)." }
 $envActual = Join-Path $Carpeta '.env'
-if (-not (Test-Path $envActual)) { throw "FactPOS no está instalado en $Carpeta. Instálelo primero con el instalador." }
+if (-not (Test-Path $envActual)) { throw "FactHome no está instalado en $Carpeta. Instálelo primero con el instalador." }
 $bd = Join-Path $Carpeta 'instalador\bd.cjs'
 
 Paso "Datos de este equipo"
@@ -40,11 +40,11 @@ if (Test-Path $archivoClave) {
   if ($m) { $claveSu = $m.Matches[0].Groups[1].Value }
 }
 if (-not $claveSu) { throw "No se encontró la clave del superusuario de PostgreSQL ($archivoClave). Use el instalador normal en este equipo primero." }
-$urlSu = "postgres://postgres:$([uri]::EscapeDataString($claveSu))@localhost:$puerto/factpos"
+$urlSu = "postgres://postgres:$([uri]::EscapeDataString($claveSu))@localhost:$puerto/facthome"
 Listo "PostgreSQL en el puerto $puerto"
 
 Paso "Deteniendo el servidor de este equipo"
-Stop-ScheduledTask -TaskName 'FactPOS Servidor' -ErrorAction SilentlyContinue
+Stop-ScheduledTask -TaskName 'FactHome Servidor' -ErrorAction SilentlyContinue
 $limite = (Get-Date).AddSeconds(20)
 do {
   $escuchan = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.OwningProcess })
@@ -58,7 +58,7 @@ Paso "Cargando la base de datos del equipo anterior"
 $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 # El respaldo viene cifrado: la clave del equipo anterior viaja en el paquete (solo para esta restauración)
 $archivoClaveRespaldo = Join-Path $Paquete 'clave-respaldo.key'
-if (Test-Path $archivoClaveRespaldo) { $env:FACTPOS_CLAVE_RESPALDO = (Get-Content -LiteralPath $archivoClaveRespaldo -Raw).Trim() }
+if (Test-Path $archivoClaveRespaldo) { $env:FACTHOME_CLAVE_RESPALDO = (Get-Content -LiteralPath $archivoClaveRespaldo -Raw).Trim() }
 $salida = @(& node $bd restaurar $urlSu $respaldo 2>&1 | ForEach-Object { "$_" })
 $codigo = $LASTEXITCODE
 $ErrorActionPreference = $eap
@@ -72,14 +72,14 @@ $nuevo += $lineaBd   # la conexión a la base de datos es la de ESTE equipo
 Set-Content -LiteralPath $envActual -Value $nuevo -Encoding UTF8
 Listo "Configuración del equipo anterior aplicada (copia de la actual: .env.antes-traslado)"
 
-Paso "Arrancando FactPOS"
-Start-ScheduledTask -TaskName 'FactPOS Servidor'
+Paso "Arrancando FactHome"
+Start-ScheduledTask -TaskName 'FactHome Servidor'
 Start-Sleep -Seconds 5
 
 Write-Host ""
 Write-Host "========================================================" -ForegroundColor Green
 Write-Host " Traslado restaurado. Falta un paso:" -ForegroundColor Green
-Write-Host "   1. Abra FactPOS Administración en este equipo."
+Write-Host "   1. Abra FactHome Administración en este equipo."
 Write-Host "   2. Entre a Configuración › Licencia."
 Write-Host "   3. En 'Completar traslado' escriba el código de traslado."
 Write-Host " Hasta entonces este equipo queda solo en modo consulta."

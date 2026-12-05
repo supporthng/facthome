@@ -1,5 +1,5 @@
 name: Vendedor Windows
-# Compila Instalador_Vendedor_FactPOS.exe (terminal de ventas) y lo publica en Releases › «vendedor-windows».
+# Compila Instalador_Vendedor_FactHome.exe (terminal de ventas) y lo publica en Releases › «vendedor-windows».
 on:
   workflow_dispatch:
   push:
@@ -37,16 +37,16 @@ jobs:
       - name: Construir instalador
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION_APP" "apps\vendedor-windows\FactPOSVendedor.iss"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$env:VERSION_APP" "apps\vendedor-windows\FactHomeVendedor.iss"
       - uses: actions/upload-artifact@v4
-        with: { name: FactPOS-Vendedor-Windows, path: dist_instalador/Instalador_Vendedor_FactPOS.exe }
+        with: { name: FactHome-Vendedor-Windows, path: dist_instalador/Instalador_Vendedor_FactHome.exe }
       - name: Publicar en Releases
         if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view vendedor-windows >/dev/null 2>&1 || gh release create vendedor-windows --title "FactPOS Vendedor para Windows" --notes "Descargue Instalador_Vendedor_FactPOS.exe y ejecútelo en la PC." --latest=false
-          gh release upload vendedor-windows dist_instalador/Instalador_Vendedor_FactPOS.exe --clobber
+          gh release view vendedor-windows >/dev/null 2>&1 || gh release create vendedor-windows --title "FactHome Vendedor para Windows" --notes "Descargue Instalador_Vendedor_FactHome.exe y ejecútelo en la PC." --latest=false
+          gh release upload vendedor-windows dist_instalador/Instalador_Vendedor_FactHome.exe --clobber
           # Número de compilación vigente: lo leen las apps para actualizarse solas
-          gh release edit vendedor-windows --notes "Descargue Instalador_Vendedor_FactPOS.exe y ejecútelo en la PC. build=${{ github.run_number }}"
+          gh release edit vendedor-windows --notes "Descargue Instalador_Vendedor_FactHome.exe y ejecútelo en la PC. build=${{ github.run_number }}"

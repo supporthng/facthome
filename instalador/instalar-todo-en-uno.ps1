@@ -1,7 +1,7 @@
 ﻿<#
-  FactPOS · Servidor de la tienda (y, si se quiere, una caja en la misma PC)
+  FactHome · Servidor de la tienda (y, si se quiere, una caja en la misma PC)
 
-  Lo abre el instalador principal ("INSTALAR FactPOS.bat"). Hace todo:
+  Lo abre el instalador principal ("INSTALAR FactHome.bat"). Hace todo:
     1. Pregunta los datos (conexión con la nube, impresora).
     2. Instala el servidor de la tienda (pide permiso de Administrador una vez).
        Con la nube, lo da de alta con un CÓDIGO que se escribe en la Administración.
@@ -68,15 +68,15 @@ if ($Elevado) {
 # =====================================================================
 $total = if ($SinCaja) { 2 } else { 4 }
 if ($SinCaja) {
-  Titulo "FactPOS · Servidor de la tienda"
+  Titulo "FactHome · Servidor de la tienda"
   Write-Host "   Este asistente instala el servidor de la tienda. Las cajas lo encuentran solas en la red."
 } else {
-  Titulo "FactPOS · Servidor y caja en esta computadora"
+  Titulo "FactHome · Servidor y caja en esta computadora"
   Write-Host "   Este asistente instala el servidor de la tienda y una caja en esta misma PC."
 }
 
 if (-not (Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "apps\servidor\dist\index.js"))) {
-  Write-Host "`n   No encuentro FactPOS aquí. Descomprima el ZIP completo y abra el instalador desde esa carpeta." -ForegroundColor Red
+  Write-Host "`n   No encuentro FactHome aquí. Descomprima el ZIP completo y abra el instalador desde esa carpeta." -ForegroundColor Red
   exit 1
 }
 
@@ -84,10 +84,10 @@ if (-not (Test-Path (Join-Path (Split-Path -Parent $PSScriptRoot) "apps\servidor
 Paso "1 de $total · Conexión con la nube (Administración central)"
 $datos = [ordered]@{ Puerto = 3000; CentralUrl = ""; SucursalId = ""; CentralClave = ""; PinSecreto = ""; CodigoInstalacion = ""; Rnc = ""; Demo = $false }
 if (SiNo "¿Esta tienda se conecta con la Administración en la nube?" $true) {
-  # Cada empresa tiene SU nube; el portal de FactPOS dice dónde está con el nombre corto
+  # Cada empresa tiene SU nube; el portal de FactHome dice dónde está con el nombre corto
   $portal = "__PORTAL_URL__"
   if ($portal -like "__*") { $portal = "https://factpos.app" }
-  Write-Host "   Escriba el nombre corto de su empresa en FactPOS (ej. royalliquorstore)"
+  Write-Host "   Escriba el nombre corto de su empresa en FactHome (ej. mitienda)"
   Write-Host "   o la dirección de la API de su nube si se la dieron." -ForegroundColor DarkGray
   do {
     $url = ""
@@ -189,7 +189,7 @@ if ($impresoras.Count) {
 Paso "$($total - $(if ($SinCaja) { 0 } else { 1 })) de $total · Servidor de la tienda"
 Write-Host "   Windows va a pedir permiso de Administrador: acepte. Se abre otra ventana; espere a que termine."
 if ($datos.CentralUrl -and -not $datos.SucursalId -and -not $datos.CodigoInstalacion) { Write-Host "   Al final, esa ventana espera a que lo confirmen en la Administración (Servidores esperando alta)." -ForegroundColor White }
-$tmp = Join-Path $env:TEMP ("factpos-instalar-" + [guid]::NewGuid().ToString("N") + ".json")
+$tmp = Join-Path $env:TEMP ("facthome-instalar-" + [guid]::NewGuid().ToString("N") + ".json")
 ($datos | ConvertTo-Json) | Set-Content -Path $tmp -Encoding UTF8
 $script = $MyInvocation.MyCommand.Path
 try {
@@ -209,7 +209,7 @@ $listo = $false
 for ($i = 0; $i -lt 60 -and -not $listo; $i++) {
   try { $s = Invoke-RestMethod "$base/salud" -TimeoutSec 3; $listo = $s.estado -eq "ok" } catch { Start-Sleep -Seconds 2 }
 }
-if ($listo) { Listo "Servidor funcionando" } else { Ojo "El servidor todavía no responde; la caja lo encontrará cuando arranque (registro: C:\FactPOS\logs\servidor.log)" }
+if ($listo) { Listo "Servidor funcionando" } else { Ojo "El servidor todavía no responde; la caja lo encontrará cuando arranque (registro: C:\FactHome\logs\servidor.log)" }
 
 if ($datos.CentralUrl -and $listo) {
   # La primera sincronización baja productos, precios, usuarios y existencias de la nube
@@ -223,7 +223,7 @@ if ($SinCaja) {
   try { $ips = (Invoke-RestMethod "$base/descubrir" -TimeoutSec 3).direcciones; foreach ($d in $ips) { Write-Host "     $d/terminal/" } } catch { }
   Write-Host "   · Administración local (funciona sin internet): $base/admin/"
   if ($datos.CentralUrl -and -not $datos.SucursalId) { Write-Host "   · Estado del alta: $base/alta" }
-  Write-Host "   · Registro: C:\FactPOS\logs\servidor.log"
+  Write-Host "   · Registro: C:\FactHome\logs\servidor.log"
   exit 0
 }
 
@@ -242,11 +242,11 @@ try {
 
 Titulo "Listo: servidor y caja instalados"
 Write-Host "   · El servidor arranca solo con Windows, antes que la caja."
-Write-Host "   · En el escritorio quedó «FactPOS Caja». La primera vez elija «Caja 1» y entre con su PIN."
+Write-Host "   · En el escritorio quedó «FactHome Caja». La primera vez elija «Caja 1» y entre con su PIN."
 Write-Host "   · Administración (en esta PC): $base/admin/"
 if ($datos.CentralUrl) { Write-Host "   · Los cajeros y sus PIN vienen de la nube: si un PIN no entra, póngalo de nuevo en Administración › Usuarios." }
 Write-Host "   · Importante: con todo en una sola PC, un UPS evita que se caigan servidor y caja a la vez." -ForegroundColor Yellow
 if (SiNo "¿Abrir la caja ahora?" $true) {
-  $acceso = Join-Path ([Environment]::GetFolderPath("Desktop")) "FactPOS Caja.lnk"
+  $acceso = Join-Path ([Environment]::GetFolderPath("Desktop")) "FactHome Caja.lnk"
   if (Test-Path $acceso) { Start-Process $acceso } else { Start-Process "$base/terminal/" }
 }

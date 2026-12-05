@@ -5,7 +5,7 @@
  *  - claro / oscuro: fijo.
  * En celulares, sin haber elegido nada, el modo es «horario».
  */
-const CLAVE = "factpos.admin.modo-tema";
+const CLAVE = "facthome.admin.modo-tema";
 export type ModoTema = "sistema" | "horario" | "claro" | "oscuro";
 export interface AjusteTema { modo: ModoTema; desde: string; hasta: string }
 export const MODOS_TEMA: Record<ModoTema, string> = { sistema: "Como el equipo", horario: "Por horario", claro: "Claro", oscuro: "Oscuro" };

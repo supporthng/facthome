@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool } from "../db.js";
 import { certificado, leerP12, usarCertificado, type Certificado } from "./firma.js";
 
@@ -16,7 +16,7 @@ const VERSION = "v1";
 function llave() {
   const s = process.env.PIN_SECRETO;
   if (!s) throw new Error("Falta PIN_SECRETO en este servidor: sin él no se puede guardar ni abrir el certificado");
-  return scryptSync(s, "factpos:certificado-digital", 32);
+  return scryptSync(s, "facthome:certificado-digital", 32);
 }
 
 export function cifrar(p12: Buffer, clave: string): string {

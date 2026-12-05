@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { rncValido, cedulaValida, formatoDocumento } from "@factpos/compartido";
+import { rncValido, cedulaValida, formatoDocumento } from "@facthome/compartido";
 import { api, rd, type Ajustes } from "./api";
 import type { Usuario } from "./App";
 import { Modal, type Cliente } from "./Venta";

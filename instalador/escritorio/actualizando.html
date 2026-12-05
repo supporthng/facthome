@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>FactPOS · Actualizando</title>
+<title>FactHome · Actualizando</title>
 <style>
   head, script, style, title, meta, link { display: none; }
   html, body, div, p, h1, small { display: block; }
@@ -16,7 +16,7 @@
   .error b { background: #f59e0b; }
 </style></head>
 <body>
-  <h1 id="titulo">Actualizando FactPOS…</h1>
+  <h1 id="titulo">Actualizando FactHome…</h1>
   <p id="paso">Preparando…</p>
   <div class="barra indef" id="barra"><b id="b"></b></div>
   <small>No apague el equipo. Al terminar, el sistema se abre solo y le pedirá su usuario y contraseña.</small>
@@ -24,8 +24,8 @@
   const $ = id => document.getElementById(id);
   // Etiqueta de cara al cliente: 26.5.0 se muestra como 2.6.5 (igual que en el panel)
   function versionCliente(v) { var m = /^(\d+)(?:\.(\d))?(?:\.|$)/.exec(v == null ? '' : String(v)); if (!m || m[1].length < 2) return v == null ? '' : String(v); var e = Number(m[1]); return Math.floor(e / 10) + '.' + (e % 10) + (m[2] && m[2] !== '0' ? '.' + m[2] : ''); }
-  window.factpos.alActualizar(m => {
-    if (m.destino) $('titulo').textContent = 'Actualizando FactPOS a la versión ' + versionCliente(m.destino);
+  window.facthome.alActualizar(m => {
+    if (m.destino) $('titulo').textContent = 'Actualizando FactHome a la versión ' + versionCliente(m.destino);
     if (m.paso) $('paso').textContent = m.reiniciando ? 'Reiniciando el servidor…' : m.paso;
     const indef = m.porcentaje == null || m.reiniciando;
     $('barra').classList.toggle('indef', indef);

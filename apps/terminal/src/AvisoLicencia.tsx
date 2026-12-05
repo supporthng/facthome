@@ -10,7 +10,7 @@ interface Estado { estado: string; permiteVender: boolean; mensaje: string | nul
 export function AvisoLicencia({ servidor }: { servidor: string }) {
   const [e, setE] = useState<Estado | null>(null);
   const hoy = new Date().toISOString().slice(0, 10);
-  const [cerrado, setCerrado] = useState(() => { try { return localStorage.getItem("factpos.licencia.cerrado") === hoy; } catch { return false; } });
+  const [cerrado, setCerrado] = useState(() => { try { return localStorage.getItem("facthome.licencia.cerrado") === hoy; } catch { return false; } });
   useEffect(() => {
     const cargar = () => fetch(`${servidor}/licencia/estado`, { signal: AbortSignal.timeout(5000) })
       .then((r) => (r.ok ? r.json() : null)).then((d) => d && setE(d)).catch(() => {});
@@ -25,7 +25,7 @@ export function AvisoLicencia({ servidor }: { servidor: string }) {
     <div className={"aviso-licencia-caja" + (grave ? " grave" : "")} role="status">
       <span>{e.mensaje}</span>
       {!grave && (
-        <button onClick={() => { setCerrado(true); try { localStorage.setItem("factpos.licencia.cerrado", hoy); } catch { /* sin almacenamiento */ } }}>
+        <button onClick={() => { setCerrado(true); try { localStorage.setItem("facthome.licencia.cerrado", hoy); } catch { /* sin almacenamiento */ } }}>
           Entendido
         </button>
       )}

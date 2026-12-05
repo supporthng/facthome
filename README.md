@@ -1,4 +1,4 @@
-# FactPOS
+# FactHome
 
 Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiendas de abarrotes** en República Dominicana, con **terminales punto de venta** para facturar y **facturación electrónica (e-CF)** de la DGII.
 
@@ -7,7 +7,7 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
 ```
                          ☁️  NUBE  (MODO=central)
    ┌──────────────────────────────────────────────────────────┐
-   │  FactPOS Administración  (/admin, web instalable)          │
+   │  FactHome Administración  (/admin, web instalable)          │
    │  Sucursales · Inventario · Precios · Ofertas · Traspasos  │
    │  Facturación electrónica · Delivery · Reportes · Marca    │
    └──────────────────────────▲───────────────────────────────┘
@@ -94,7 +94,7 @@ Requisitos: **Node.js 22 LTS** (o 20.12+) y **PostgreSQL 16** (instalado, o con 
 
 ```bash
 npm install                      # 1. dependencias
-docker compose up -d db          # 2. base de datos (o instale PostgreSQL: usuario/clave/base "factpos")
+docker compose up -d db          # 2. base de datos (o instale PostgreSQL: usuario/clave/base "facthome")
 copy .env.example .env           # 3. configuración (en Mac/Linux: cp .env.example .env)
 npm run preparar                 # 4. compila todo y carga los datos de demostración
 npm start                        # 5. inicia el servidor (Ctrl+C para detenerlo)
@@ -116,21 +116,21 @@ npm test         # pruebas del motor de precios, impuestos, ofertas y colores
 
 ## Instalar en una sucursal (Windows)
 
-`npm run empaquetar` (o la tarea **Paquete de instalación** de GitHub al publicar una versión `v1.2.3`) arma `FactPOS-Servidor-<versión>.zip`: servidor compilado, caja, administración, migraciones, dependencias de producción e instaladores. Los pasos están en `instalador/LEEME.txt`.
+`npm run empaquetar` (o la tarea **Paquete de instalación** de GitHub al publicar una versión `v1.2.3`) arma `FactHome-Servidor-<versión>.zip`: servidor compilado, caja, administración, migraciones, dependencias de producción e instaladores. Los pasos están en `instalador/LEEME.txt`.
 
-- **`instalador/instalar-servidor.ps1`** (como Administrador): instala Node.js 22 y PostgreSQL 16 con winget, copia a `C:\FactPOS`, crea la base con clave aleatoria y el `.env`, aplica migraciones, deja el servidor **arrancando con Windows** (tarea programada que se reinicia si falla) y abre el firewall **solo para la red local**.
-- **`instalador/instalar-caja.ps1`**: **encuentra solo el servidor** en la red y crea el acceso *FactPOS Caja* en pantalla completa con **impresión directa** a la térmica, y que se abre al encender.
+- **`instalador/instalar-servidor.ps1`** (como Administrador): instala Node.js 22 y PostgreSQL 16 con winget, copia a `C:\FactHome`, crea la base con clave aleatoria y el `.env`, aplica migraciones, deja el servidor **arrancando con Windows** (tarea programada que se reinicia si falla) y abre el firewall **solo para la red local**.
+- **`instalador/instalar-caja.ps1`**: **encuentra solo el servidor** en la red y crea el acceso *FactHome Caja* en pantalla completa con **impresión directa** a la térmica, y que se abre al encender.
 
 **Cómo encuentran las cajas al servidor**
-1. El servidor responde al nombre **`factpos.local`** (mDNS; Windows 10/11 lo resuelve solo) y anuncia el servicio `_factpos._tcp`.
+1. El servidor responde al nombre **`facthome.local`** (mDNS; Windows 10/11 lo resuelve solo) y anuncia el servicio `_facthome._tcp`.
 2. Responde a la búsqueda por broadcast UDP en el puerto 41234 (la usa el instalador de la caja).
-3. La pantalla de la caja, si no la abre el propio servidor, prueba `factpos.local` y recorre las redes locales más comunes.
+3. La pantalla de la caja, si no la abre el propio servidor, prueba `facthome.local` y recorre las redes locales más comunes.
 
-Con dos servidores en la misma red, cada uno lleva su `NOMBRE_RED` (`factpos-norte.local`, …).
+Con dos servidores en la misma red, cada uno lleva su `NOMBRE_RED` (`facthome-norte.local`, …).
 
 ## Padrón de RNC de la DGII
 
-La DGII publica el listado de contribuyentes (`DGII_RNC.zip`, ~770 mil registros, 11 columnas separadas por `|`). FactPOS guarda una copia en cada servidor (~100 MB) para completar nombres por RNC o cédula **sin internet** (unos 3 ms por consulta).
+La DGII publica el listado de contribuyentes (`DGII_RNC.zip`, ~770 mil registros, 11 columnas separadas por `|`). FactHome guarda una copia en cada servidor (~100 MB) para completar nombres por RNC o cédula **sin internet** (unos 3 ms por consulta).
 
 - Servidor de sucursal: se actualiza **solo una vez por semana** si hay internet (`PADRON_AUTOMATICO=no` lo apaga).
 - Administración › Configuración › **Padrón de RNC (DGII)**: estado, *Descargar ahora* o *Subir archivo* (el .zip de la DGII o el .txt).
@@ -225,8 +225,8 @@ La revisión periódica en la nube la hace la tarea **Vigilancia de sucursales**
 ## En la nube: GitHub + Supabase + Vercel
 
 ```
-GitHub (código) ──► Vercel: proyecto "factpos-api"    (apps/servidor, MODO=central) ──► Supabase (PostgreSQL)
-               └──► Vercel: proyecto "factpos-admin"  (apps/admin)  ── usa la API ──┘
+GitHub (código) ──► Vercel: proyecto "facthome-api"    (apps/servidor, MODO=central) ──► Supabase (PostgreSQL)
+               └──► Vercel: proyecto "facthome-admin"  (apps/admin)  ── usa la API ──┘
 Sucursal: servidor local + cajas (rápido y sin depender de internet) ── se sincroniza con la API cada 15 s
 ```
 
@@ -238,7 +238,7 @@ Sucursal: servidor local + cajas (rápido y sin depender de internet) ── se 
 6. Abra la Administración, escriba el identificador de la empresa y la `CLAVE_ACCESO`.
 
 Notas:
-- La migración `0014` quita el acceso de la API pública de Supabase (roles `anon` y `authenticated`) a las tablas: FactPOS se conecta directo a PostgreSQL.
+- La migración `0014` quita el acceso de la API pública de Supabase (roles `anon` y `authenticated`) a las tablas: FactHome se conecta directo a PostgreSQL.
 - En Vercel no se aplican migraciones ni corre la cola del e-CF: las migraciones las aplica GitHub Actions y los e-CF se firman en cada sucursal.
 - Sin `CLAVE_ACCESO`, la API no arranca en Vercel.
 
@@ -250,8 +250,8 @@ Notas:
 
 ### Un instalador por edición
 
-`npm run empaquetar` arma, además de `FactPOS-Setup.exe` (estándar), un instalador por cada edición de `ediciones.ts`
-(`FactPOS-Muebleria-Setup.exe`, `FactPOS-Farmacia-Setup.exe`, `FactPOS-Bar-restaurante-Setup.exe`, `FactPOS-Auto-detailing-Setup.exe`).
+`npm run empaquetar` arma, además de `FactHome-Setup.exe` (estándar), un instalador por cada edición de `ediciones.ts`
+(`FactHome-Muebleria-Setup.exe`, `FactHome-Farmacia-Setup.exe`, `FactHome-Bar-restaurante-Setup.exe`, `FactHome-Auto-detailing-Setup.exe`).
 Es el mismo programa: trae el tipo de negocio ya fijado y el nombre de la edición en el asistente. La licencia sigue decidiendo la
 edición al activar. El portal los ofrece con `?edicion=<slug>` en la descarga (`/licencias/descargar-instalador?edicion=farmacia`);
 sin edición, o si no existe, entrega el estándar.
@@ -269,7 +269,7 @@ npm run demos -- --reiniciar       # borra y vuelve a crear los datos de demostr
 
 | Edición | Puerto |
 |---|---|
-| FactPOS: abarrotes, supermercados y licorerías (`abarrotes`) | 3001 |
+| FactHome: abarrotes, supermercados y licorerías (`abarrotes`) | 3001 |
 | Mueblería (`muebleria`) | 3002 |
 | Farmacia (`farmacia`) | 3003 |
 | Bar y Restaurante, Comida Rápida (`bar-restaurante`) | 3004 |
@@ -281,12 +281,12 @@ npm run demos -- --reiniciar       # borra y vuelve a crear los datos de demostr
 
 La mueblería también sirve para probar el modo «una sola persona»: se enciende en Administración › Datos de la empresa.
 
-Cada una abre en `http://localhost:<puerto>/terminal/` (caja) y `/admin/` (administración). Requiere PostgreSQL con el usuario `factpos` (`docker compose up -d db`).
+Cada una abre en `http://localhost:<puerto>/terminal/` (caja) y `/admin/` (administración). Requiere PostgreSQL con el usuario `facthome` (`docker compose up -d db`).
 
 ## Instalador único y alta de servidores con código
 
-`FactPOS-Instalador.zip` (GitHub › Releases › «FactPOS · Última versión») trae un solo
-**INSTALAR FactPOS.bat** que pregunta qué es la computadora:
+`FactHome-Instalador.zip` (GitHub › Releases › «FactHome · Última versión») trae un solo
+**INSTALAR FactHome.bat** que pregunta qué es la computadora:
 
 1. **Servidor de la tienda**, que se da de alta de una de estas formas:
    - **Código de instalación**: la Administración lo genera al crear la sucursal (o en
@@ -298,14 +298,14 @@ Cada una abre en `http://localhost:<puerto>/terminal/` (caja) y `/admin/` (admin
    - **A mano**: identificador, clave `fps_` y `PIN_SECRETO`.
    En todos los casos el servidor recibe su `SUCURSAL_ID`, una clave de conexión nueva y
    el `PIN_SECRETO`, los guarda en su `.env` y empieza a sincronizar sin reiniciar.
-2. **Caja**: busca sola el servidor en la red local (UDP 41234 y `factpos.local`).
+2. **Caja**: busca sola el servidor en la red local (UDP 41234 y `facthome.local`).
 3. **Servidor y caja** en la misma PC.
 4. **Administración**: la app de escritorio que abre el panel de la nube (`ADMIN_URL`).
 
 Cada sucursal opera por su cuenta (su servidor, sus cajas, su inventario y sus almacenes)
 y todas se administran juntas desde la nube.
 
-## FactPOS como producto: portal, clientes y licencias
+## FactHome como producto: portal, clientes y licencias
 
 ```
 PORTAL DEL PROVEEDOR (MODO=portal) · https://factpos.app
@@ -337,7 +337,7 @@ SERVIDORES DE SUS SUCURSALES (MODO=sucursal) + cajas
   solo, sin internet. Al portal solo viaja: licencia, instalación, versión y sucursales activas.
 
 ### Dar de alta un cliente nuevo
-1. **Portal › Clientes y licencias › Nuevo cliente**: nombre, nombre corto (`royalliquorstore`),
+1. **Portal › Clientes y licencias › Nuevo cliente**: nombre, nombre corto (`mitienda`),
    sucursales y vencimiento. Copie la **clave de activación** (se muestra una vez).
 2. **Supabase (cuenta del cliente)**: proyecto nuevo; copie la cadena *Session pooler* (5432) y la
    *Transaction pooler* (6543).
@@ -348,7 +348,7 @@ SERVIDORES DE SUS SUCURSALES (MODO=sucursal) + cajas
    también en cada actualización. Al abrir su administración por primera vez aparece la
    **Configuración inicial** (pide la `CLAVE_ACCESO`): empresa, RNC, primera sucursal y usuario administrador.
 5. En el portal ponga la **dirección de su API** en el cliente. Su administración queda en
-   `https://factpos.app/royalliquorstore/`.
+   `https://factpos.app/mitienda/`.
 6. El cliente entra, va a **Licencia** y activa con la clave. Luego instala sus servidores (instalador,
    opción Servidor, con el nombre corto de su empresa) y sus cajas.
 
@@ -358,7 +358,7 @@ Cada servidor de sucursal sirve también la administración en `http://<servidor
 mismas rutas `/central/*` sobre su base local y limitada a esa sucursal (`SUCURSAL_ID`).
 - Lo que se cambia ahí (catálogo, precios, ofertas, usuarios, roles, marca, almacenes, compras, ajustes,
   conteos y sus movimientos de inventario) lo anota un disparador en `sync_outbox` como `local:<tabla>`
-  (migración 0030; solo con `factpos.modo=sucursal` y nunca al aplicar cambios de la nube) y sube con la
+  (migración 0030; solo con `facthome.modo=sucursal` y nunca al aplicar cambios de la nube) y sube con la
   sincronización. La nube lo aplica con `sync/subida-local.ts`: gana el más reciente, los documentos se
   insertan una vez y un número de ajuste repetido se renumera.
 - Con nube, las escrituras que afectan a otras sucursales o a toda la empresa responden 409
@@ -366,7 +366,7 @@ mismas rutas `/central/*` sobre su base local y limitada a esa sucursal (`SUCURS
   cuentas por cobrar, terminales, alta de servidores y licencia.
 - Una tienda sin nube (sin `CENTRAL_URL`) lo hace todo localmente, incluida la configuración inicial y la licencia.
 
-## Servidor master y FactPOS-Setup.exe
+## Servidor master y FactHome-Setup.exe
 
 Cada negocio tiene un **servidor principal (master)** en su oficina o tienda principal: es el modo
 `central` instalado en una PC (no en Vercel), con su base local, la administración completa y sus propias
@@ -378,16 +378,16 @@ cajas. Por defecto no hace falta nube por cliente.
   `/central/*`, `/admin/*` y `/salud` (cabecera `cf-connecting-ip`); las cajas, solo en la red local.
 - **Web del dueño**: `https://<portal>/<empresa>/` (el portal sirve la administración y le pasa la
   dirección actual del túnel).
-- **Sucursales** (`FACTPOS_EMPRESA`): si el master no responde, preguntan al portal su dirección actual
+- **Sucursales** (`FACTHOME_EMPRESA`): si el master no responde, preguntan al portal su dirección actual
   (`GET /licencias/cliente/:slug`) y la guardan en el `.env`.
 - **Licencia**: el instalador deja `LICENCIA_CLAVE` y el master la activa solo al tener internet.
-- **Actualizaciones** (`src/actualizacion.ts`): el portal lee GitHub Releases `vX.Y.Z` (`FACTPOS_REPO`,
+- **Actualizaciones** (`src/actualizacion.ts`): el portal lee GitHub Releases `vX.Y.Z` (`FACTHOME_REPO`,
   `GITHUB_TOKEN` si el repo es privado) y entrega la descarga solo a licencias válidas. Administración ›
   Actualizaciones › Instalar: descarga, descomprime y corre `instalador/actualizar.ps1` como tarea de
   Windows (detiene, copia, migra, arranca; si falla vuelve a la anterior). Las sucursales siguen al master
   en un momento sin ventas.
   **Publicar una versión**: suba `version` en `package.json` y cree la etiqueta `vX.Y.Z` en GitHub.
-- **FactPOS-Setup.exe** (`instalador/setup/FactPOS.nsi`, NSIS, 64 bits): asistente gráfico con
+- **FactHome-Setup.exe** (`instalador/setup/FactHome.nsi`, NSIS, 64 bits): asistente gráfico con
   Servidor principal, Servidor de sucursal, Caja y Administración; corre los `.ps1` con `-NoInteractivo`.
   Se arma en CI (`apt install nsis`) o localmente con `npm run empaquetar` si hay `makensis`.
   Sin firma de código, Windows SmartScreen muestra «Windows protegió su PC» › «Más información» › «Ejecutar de todas formas».
@@ -395,9 +395,9 @@ cajas. Por defecto no hace falta nube por cliente.
 ### Túnel fijo con factpos.app
 
 Con la licencia activa, el master pide su túnel fijo (`POST /licencias/tunel/fijo`). El portal lo crea en
-Cloudflare (`src/licencia/cloudflare.ts`): túnel `factpos-<empresa>`, regla `<empresa>.factpos.app →
+Cloudflare (`src/licencia/cloudflare.ts`): túnel `facthome-<empresa>`, regla `<empresa>.factpos.app →
 http://localhost:<puerto>` y registro DNS CNAME con proxy. El master guarda `TUNEL_TOKEN` y `TUNEL_URL` en su
 `.env` y pasa a `cloudflared tunnel run --token …`. Mientras tanto (o si el portal no tiene Cloudflare
 configurado) usa el túnel rápido. Variables del portal: `CLOUDFLARE_API_TOKEN` (Account › Cloudflare Tunnel ›
-Edit + Zone › DNS › Edit), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `FACTPOS_DOMINIO=factpos.app`.
+Edit + Zone › DNS › Edit), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `FACTHOME_DOMINIO=factpos.app`.
 El dueño entra por `https://factpos.app/<empresa>/` o directo a `https://<empresa>.factpos.app/admin/`.

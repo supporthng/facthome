@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Cupon } from "@factpos/compartido";
+import type { Cupon } from "@facthome/compartido";
 import { api, rd, type Ajustes } from "./api";
 import type { Usuario } from "./App";
 import { Modal, type Cliente } from "./Venta";

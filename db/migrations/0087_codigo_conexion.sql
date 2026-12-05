@@ -1,4 +1,4 @@
--- Código de conexión corto de cada empresa (p. ej. FP-K7M4QX): se escribe en las apps FactPOS Admin
+-- Código de conexión corto de cada empresa (p. ej. FP-K7M4QX): se escribe en las apps FactHome Admin
 -- en lugar del nombre corto o la dirección. Sin 0/O/1/I/L para que no se confunda al dictarlo.
 CREATE OR REPLACE FUNCTION codigo_conexion() RETURNS TEXT LANGUAGE sql VOLATILE AS $$
   SELECT 'FP-' || string_agg(substr('23456789ABCDEFGHJKMNPQRSTUVWXYZ', 1 + floor(random() * 31)::int, 1), '')

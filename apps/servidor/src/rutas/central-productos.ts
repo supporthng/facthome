@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { uuidv7, TIPOS_NEGOCIO, MODULOS_EMPRESA, modulosDeEmpresa } from "@factpos/compartido";
+import { uuidv7, TIPOS_NEGOCIO, MODULOS_EMPRESA, modulosDeEmpresa } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 
 /**
@@ -416,7 +416,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
   });
 
   /**
-   * Alta rápida por código de barras: primero busca en FactPOS; si no existe,
+   * Alta rápida por código de barras: primero busca en FactHome; si no existe,
    * consulta Open Food Facts (base pública de productos) para sugerir nombre,
    * marca e imagen. Requiere internet en la central; si no hay, no pasa nada.
    */
@@ -446,7 +446,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     if (propio.rowCount) return { existe: true, producto: propio.rows[0] };
     try {
       const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}.json?fields=product_name,product_name_es,brands,image_front_url,quantity`, {
-        headers: { "user-agent": "FactPOS/1.0" }, signal: AbortSignal.timeout(5000),
+        headers: { "user-agent": "FactHome/1.0" }, signal: AbortSignal.timeout(5000),
       });
       const d: any = await r.json();
       if (d?.status !== 1) return { existe: false, sugerencia: null };
@@ -485,7 +485,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     const vacio = (motivo: string) => ({ imagen: null as string | null, motivo, nombre: null as string | null });
     try {
       const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}.json?fields=code,product_name,product_name_es,brands,quantity,image_front_url,image_front_small_url`, {
-        headers: { "user-agent": "FactPOS/1.0" }, signal: AbortSignal.timeout(6000),
+        headers: { "user-agent": "FactHome/1.0" }, signal: AbortSignal.timeout(6000),
       });
       const d: any = await r.json();
       if (d?.status !== 1) return vacio("no está en Open Food Facts");
@@ -497,7 +497,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
         let u: URL;
         try { u = new URL(url); } catch { continue; }
         if (u.protocol !== "https:" || !/(^|\.)openfoodfacts\.org$/.test(u.hostname)) continue;
-        const img = await fetch(u, { headers: { "user-agent": "FactPOS/1.0" }, signal: AbortSignal.timeout(8000) });
+        const img = await fetch(u, { headers: { "user-agent": "FactHome/1.0" }, signal: AbortSignal.timeout(8000) });
         const tipo = (img.headers.get("content-type") ?? "").split(";")[0].trim();
         if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(tipo)) continue;
         const bytes = Buffer.from(await img.arrayBuffer());
@@ -610,7 +610,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
   });
   /** El tipo de negocio lo fijan el instalador y la licencia: el cliente no lo cambia. Soporte puede abrirlo con PERMITIR_CAMBIO_TIPO_NEGOCIO=1 en el .env. */
   app.put("/central/empresa/tipo-negocio", async (req) => {
-    if (process.env.PERMITIR_CAMBIO_TIPO_NEGOCIO !== "1") throw new ErrorNegocio("El tipo de negocio lo define la instalación y su licencia: no se cambia desde aquí. Si necesita otro, comuníquese con FactPOS.", 403);
+    if (process.env.PERMITIR_CAMBIO_TIPO_NEGOCIO !== "1") throw new ErrorNegocio("El tipo de negocio lo define la instalación y su licencia: no se cambia desde aquí. Si necesita otro, comuníquese con FactHome.", 403);
     const { tipoNegocio } = z.object({ tipoNegocio: z.enum(TIPOS_NEGOCIO) }).parse(req.body);
     await pool.query("UPDATE empresas SET tipo_negocio = $2 WHERE id = $1", [empresaDe(req), tipoNegocio]);
     return { tipoNegocio };

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { uuidv7, IDS_EDICION } from "@factpos/compartido";
+import { uuidv7, IDS_EDICION } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { asegurarTunel, cloudflareListo } from "./cloudflare.js";
 import { rutasInvitaciones } from "./invitaciones.js";
@@ -21,7 +21,7 @@ import { firmarLicencia, leerLicencia, DIAS_AVISO, DIAS_GRACIA, type DatosLicenc
 /**
  * PORTAL DEL PROVEEDOR (MODO=portal) — p. ej. https://factpos.app
  *
- * Aquí se administran los clientes que compraron FactPOS y sus licencias.
+ * Aquí se administran los clientes que compraron FactHome y sus licencias.
  * NO se guarda ningún dato de los clientes (ventas, productos, clientes…):
  * cada cliente tiene su propia nube (su Vercel + su Supabase).
  *
@@ -35,7 +35,7 @@ import { firmarLicencia, leerLicencia, DIAS_AVISO, DIAS_GRACIA, type DatosLicenc
  *    /<cliente>/   → administración web del cliente, conectada a SU nube
  */
 const uuid = z.string().uuid();
-export const huella = (t: string) => createHash("sha256").update(`factpos:licencia:${t}`).digest("hex");
+export const huella = (t: string) => createHash("sha256").update(`facthome:licencia:${t}`).digest("hex");
 export const igual = (a: string | null, b: string) => !!a && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const nuevaClave = () => "FPS-" + Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ALFABETO[randomInt(ALFABETO.length)]).join("")).join("-");
@@ -262,7 +262,7 @@ export async function rutasPortal(app: FastifyInstance) {
     // Onetech es la matriz de precios: la tabla de ediciones y niveles viene de ahí (con respaldo local si no responde)
     const onetech = await preciosOnetech().catch(() => null);
     return { descuentoAnual: d, tasa: cfg?.tasa ? Number(cfg.tasa) : null, planes, comprobantes,
-      onetech: onetech ? { sincronizadoEn: onetech.sincronizadoEn, tasa: onetech.datos.tasa, ediciones: onetech.datos.productos.factpos.ediciones } : null,
+      onetech: onetech ? { sincronizadoEn: onetech.sincronizadoEn, tasa: onetech.datos.tasa, ediciones: onetech.datos.productos.facthome.ediciones } : null,
       contacto: { nombre: cfg?.n ?? null, whatsapp: cfg?.w ?? null, correo: cfg?.c ?? null, telefono: cfg?.t ?? null } };
   });
 
@@ -368,7 +368,7 @@ export async function rutasPortal(app: FastifyInstance) {
     const ya = (await pool.query("SELECT 1 FROM portal_licencias WHERE onetech_ref = $1", [b.referencia])).rowCount;
     if (ya) return { entrega: { tipo: "pendiente", mensaje: "Esta compra ya estaba activada. Si perdiste tu clave, escríbenos y te damos una nueva." } };
 
-    // Edición de Onetech → edición de FactPOS; el nivel (basico, pro, empresarial) → plan «nivel-…» del portal
+    // Edición de Onetech → edición de FactHome; el nivel (basico, pro, empresarial) → plan «nivel-…» del portal
     const EDICION: Record<string, string | null> = { base: null, farmacia: "FARMACIA", muebleria: "MUEBLERIA", "bar-restaurante": "BAR_RESTAURANTE", "auto-detailing": "AUTOLAVADO" };
     const edicion = b.edicion && b.edicion in EDICION ? EDICION[b.edicion] : null;
     await preciosOnetech().catch(() => null);   // deja al día los planes «nivel-…» (precio y límite de cajas) antes de buscar el del comprador
@@ -394,7 +394,7 @@ export async function rutasPortal(app: FastifyInstance) {
       return { clave };
     });
     rep.code(201);
-    return { entrega: { tipo: "clave", valor: r.clave, mensaje: "Instala FactPOS desde las descargas (o abre el que ya tienes en prueba), entra a Administración › Licencia y escribe esta clave en «¿Ya tiene una clave de activación?». Todo lo que configuraste en la prueba se queda." } };
+    return { entrega: { tipo: "clave", valor: r.clave, mensaje: "Instala FactHome desde las descargas (o abre el que ya tienes en prueba), entra a Administración › Licencia y escribe esta clave en «¿Ya tiene una clave de activación?». Todo lo que configuraste en la prueba se queda." } };
   });
 
   /** El servidor MASTER de un cliente informa la dirección actual de su túnel. */
@@ -417,10 +417,10 @@ export async function rutasPortal(app: FastifyInstance) {
     const r = (await pool.query(
       "SELECT autorizado, to_char(autorizado_fecha, 'YYYY-MM-DD') AS fecha, software_nombre AS nombre, software_version AS version, pasos FROM portal_certificacion_dgii WHERE id = 1")).rows[0];
     const hechos = Object.values((r?.pasos ?? {}) as Record<string, { estado?: string }>).filter((x) => x.estado === "HECHO").length;
-    return { autorizado: !!r?.autorizado, fecha: r?.fecha ?? null, software: r?.nombre ?? "FactPOS", version: r?.version ?? null, pasosHechos: hechos, totalPasos: 15 };
+    return { autorizado: !!r?.autorizado, fecha: r?.fecha ?? null, software: r?.nombre ?? "FactHome", version: r?.version ?? null, pasosHechos: hechos, totalPasos: 15 };
   });
 
-  /** Última versión publicada de FactPOS (GitHub Releases con etiqueta v1.2.3). */
+  /** Última versión publicada de FactHome (GitHub Releases con etiqueta v1.2.3). */
   app.get("/licencias/version", async (req) => {
     const r = await ultimaVersion();
     if (!r) throw new ErrorNegocio(`Todavía no hay versiones publicadas${motivoUltimaVersion() ? ` (${motivoUltimaVersion()})` : ""}`, 404);
@@ -463,7 +463,7 @@ export async function rutasPortal(app: FastifyInstance) {
       const l = (await pool.query<FilaLicencia>(`${SELECT_LIC} WHERE l.id = $1`, [leerLicencia(token).id])).rows[0];
       if (l && !(await versionHabilitada(l, v.version))) throw new ErrorNegocio("Esta versión todavía no está habilitada para su empresa. Su proveedor se la enviará.", 403);
     }
-    // tipo=setup: el instalador completo (FactPOS-Setup.exe); por omisión, el paquete de actualización (.zip)
+    // tipo=setup: el instalador completo (FactHome-Setup.exe); por omisión, el paquete de actualización (.zip)
     const tipo = String((req.query as { tipo?: string }).tipo ?? "");
     if (tipo === "setup") {
       // ?edicion=farmacia → instalador de esa edición; si no existe (o no se pide), el estándar
@@ -635,13 +635,13 @@ export async function rutasPortal(app: FastifyInstance) {
   });
 
   const esquemaCliente = z.object({
-    slug: z.string().trim().toLowerCase().refine(slugValido, "Nombre corto: 3 a 40 letras minúsculas, números o guiones (ej. royalliquorstore)"),
+    slug: z.string().trim().toLowerCase().refine(slugValido, "Nombre corto: 3 a 40 letras minúsculas, números o guiones (ej. mitienda)"),
     nombre: z.string().trim().min(2).max(120),
     rnc: z.string().trim().regex(/^\d{9}(\d{2})?$/, "RNC de 9 u 11 dígitos").nullable().optional().or(z.literal("").transform(() => null)),
     contacto: z.string().trim().max(120).nullable().optional(),
     correo: z.string().trim().max(120).nullable().optional(),
     telefono: z.string().trim().max(30).nullable().optional(),
-    apiUrl: z.string().trim().url("Dirección de la API inválida (ej. https://royalliquorstore-api.vercel.app)").max(200).nullable().optional()
+    apiUrl: z.string().trim().url("Dirección de la API inválida (ej. https://mitienda-api.vercel.app)").max(200).nullable().optional()
       .or(z.literal("").transform(() => null)),
     notas: z.string().max(1000).nullable().optional(),
     edicion: z.enum(IDS_EDICION).nullable().optional().or(z.literal("").transform(() => null)),
@@ -953,8 +953,8 @@ export async function rutasPortal(app: FastifyInstance) {
     };
   });
 
-  // ---- Certificación del software ante la DGII (una sola para todo FactPOS) ----
-  /** ¿Puede FactPOS facturar con e-CF? Requisito por requisito, con lo que falta paso a paso. */
+  // ---- Certificación del software ante la DGII (una sola para todo FactHome) ----
+  /** ¿Puede FactHome facturar con e-CF? Requisito por requisito, con lo que falta paso a paso. */
   app.get("/central/portal/verificacion-ecf", async () => verificarSoftware(app));
   app.get("/central/portal/certificacion-dgii", async () => (await pool.query(
     `SELECT tipo_registro AS "tipoRegistro", software_nombre AS "softwareNombre", software_version AS "softwareVersion",
@@ -1113,15 +1113,15 @@ let cacheVersion: { v: Publicada | null; t: number } | null = null;
 let motivoVersion: string | null = null;
 export const motivoUltimaVersion = () => motivoVersion;
 const encabezadosGitHub = (extra: Record<string, string> = {}) => ({
-  "user-agent": "factpos-portal", accept: "application/vnd.github+json",
+  "user-agent": "facthome-portal", accept: "application/vnd.github+json",
   ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}), ...extra,
 });
 export async function ultimaVersion(): Promise<Publicada | null> {
   if (cacheVersion && Date.now() - cacheVersion.t < 10 * 60_000) return cacheVersion.v;
-  const repo = process.env.FACTPOS_REPO || "supporthng/factpos";
+  const repo = process.env.FACTHOME_REPO || "supporthng/facthome";
   try {
     const pedir = (conToken: boolean) => fetch(`https://api.github.com/repos/${repo}/releases?per_page=20`, {
-      headers: conToken ? encabezadosGitHub() : { "user-agent": "factpos-portal", accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15_000) });
+      headers: conToken ? encabezadosGitHub() : { "user-agent": "facthome-portal", accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15_000) });
     let r = await pedir(true);
     // Un token vencido o revocado hace que GitHub rechace la consulta aunque el repositorio sea público: se reintenta sin token
     if (!r.ok && process.env.GITHUB_TOKEN) r = await pedir(false);
@@ -1132,8 +1132,8 @@ export async function ultimaVersion(): Promise<Publicada | null> {
     // La versión efectiva se obtiene del nombre del ZIP publicado.
     const candidatas = lista.filter((x) => !x.draft && (x.tag_name === "ultima" || /^v\d+\.\d+\.\d+$/.test(x.tag_name)));
     const publicadas = candidatas.flatMap((rel) => rel.assets
-      .filter((a) => /^FactPOS-Instalador-\d+\.\d+\.\d+\.zip$/i.test(a.name))
-      .map((asset) => ({ rel, asset, version: asset.name.match(/FactPOS-Instalador-(\d+\.\d+\.\d+)\.zip/i)![1] })));
+      .filter((a) => /^FactHome-Instalador-\d+\.\d+\.\d+\.zip$/i.test(a.name))
+      .map((asset) => ({ rel, asset, version: asset.name.match(/FactHome-Instalador-(\d+\.\d+\.\d+)\.zip/i)![1] })));
     publicadas.sort((a, b) => {
       const aa = a.version.split(".").map(Number), bb = b.version.split(".").map(Number);
       return (bb[0] - aa[0]) || (bb[1] - aa[1]) || (bb[2] - aa[2]);
@@ -1141,17 +1141,17 @@ export async function ultimaVersion(): Promise<Publicada | null> {
     const encontrada = publicadas[0];
     const v = encontrada ? { version: encontrada.version, notas: encontrada.rel.body, publicada: encontrada.asset.updated_at ?? encontrada.rel.published_at, // la etiqueta «ultima» se reutiliza: su fecha propia no cambia, la del archivo sí
       asset: { url: encontrada.asset.url, descarga: encontrada.asset.browser_download_url },
-      setup: (() => { const a = encontrada.rel.assets.find((x) => /^FactPOS-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
+      setup: (() => { const a = encontrada.rel.assets.find((x) => /^FactHome-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
       // Instalador solo de Caja (sin servidor ni base de datos)
-      caja: (() => { const a = encontrada.rel.assets.find((x) => /^FactPOS-Caja-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
+      caja: (() => { const a = encontrada.rel.assets.find((x) => /^FactHome-Caja-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
       // Instalador «Mono Caja» (antes Una PC) para negocios pequeños (servidor + caja + administración sin preguntar qué es el equipo)
-      unaPc: (() => { const a = encontrada.rel.assets.find((x) => /^FactPOS-(?:MonoCaja|UnaPC)-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
-      // Instaladores por edición (FactPOS-Farmacia-Setup.exe…), por su slug en minúsculas: «farmacia», «auto-detailing»…
+      unaPc: (() => { const a = encontrada.rel.assets.find((x) => /^FactHome-(?:MonoCaja|UnaPC)-Setup(-.*)?\.exe$/i.test(x.name)); return a ? { url: a.url, descarga: a.browser_download_url, nombre: a.name } : null; })(),
+      // Instaladores por edición (FactHome-Farmacia-Setup.exe…), por su slug en minúsculas: «farmacia», «auto-detailing»…
       ediciones: Object.fromEntries(encontrada.rel.assets.flatMap((x) => {
-        const m = x.name.match(/^FactPOS-(?!Caja-|UnaPC-|MonoCaja-|Individual-|Setup)(.+)-Setup\.exe$/i);
+        const m = x.name.match(/^FactHome-(?!Caja-|UnaPC-|MonoCaja-|Individual-|Setup)(.+)-Setup\.exe$/i);
         return m ? [[m[1].toLowerCase(), { url: x.url, descarga: x.browser_download_url, nombre: x.name }]] : [];
       })) as Record<string, { url: string; descarga: string; nombre: string }> } : null;
-    motivoVersion = v ? null : "no hay un FactPOS-Instalador-X.Y.Z.zip en «ultima» ni en una publicación vX.Y.Z";
+    motivoVersion = v ? null : "no hay un FactHome-Instalador-X.Y.Z.zip en «ultima» ni en una publicación vX.Y.Z";
     cacheVersion = { v, t: Date.now() };
     return v;
   } catch (e) {
@@ -1173,23 +1173,23 @@ export async function urlDescarga(a: { url: string; descarga: string }) {
 
 /** Apps del verificador (Android / Windows): la última publicada en su etiqueta de Releases. */
 const APPS_VERIFICADOR = {
-  android: { tag: "verificador-android", nombre: /^FactPOS-Verificador\.apk$/i },
-  windows: { tag: "verificador-windows", nombre: /^Instalador_Verificador_FactPOS\.exe$/i },
-  // Apps de administración remota (FactPOS Admin)
-  "admin-android": { tag: "admin-android", nombre: /^FactPOS-Admin\.apk$/i },
-  "admin-windows": { tag: "admin-windows", nombre: /^Instalador_Admin_FactPOS\.exe$/i },
-  // Terminal de ventas del vendedor (FactPOS Vendedor): abre la pantalla Vender del servidor de la tienda en la red local
-  "vendedor-android": { tag: "vendedor-android", nombre: /^FactPOS-Vendedor\.apk$/i },
-  "vendedor-windows": { tag: "vendedor-windows", nombre: /^Instalador_Vendedor_FactPOS\.exe$/i },
+  android: { tag: "verificador-android", nombre: /^FactHome-Verificador\.apk$/i },
+  windows: { tag: "verificador-windows", nombre: /^Instalador_Verificador_FactHome\.exe$/i },
+  // Apps de administración remota (FactHome Admin)
+  "admin-android": { tag: "admin-android", nombre: /^FactHome-Admin\.apk$/i },
+  "admin-windows": { tag: "admin-windows", nombre: /^Instalador_Admin_FactHome\.exe$/i },
+  // Terminal de ventas del vendedor (FactHome Vendedor): abre la pantalla Vender del servidor de la tienda en la red local
+  "vendedor-android": { tag: "vendedor-android", nombre: /^FactHome-Vendedor\.apk$/i },
+  "vendedor-windows": { tag: "vendedor-windows", nombre: /^Instalador_Vendedor_FactHome\.exe$/i },
   // Importador de datos desde otro sistema (WilPOS): un solo .exe portable
-  importador: { tag: "importador", nombre: /^Importador-FactPOS\.exe$/i },
+  importador: { tag: "importador", nombre: /^Importador-FactHome\.exe$/i },
 } as const;
 export async function urlDescargaVerificador(so: string) {
   const app = APPS_VERIFICADOR[so as keyof typeof APPS_VERIFICADOR];
   if (!app) throw new ErrorNegocio("Plataforma no válida", 404);
-  const repo = process.env.FACTPOS_REPO || "supporthng/factpos";
+  const repo = process.env.FACTHOME_REPO || "supporthng/facthome";
   const pedir = (conToken: boolean) => fetch(`https://api.github.com/repos/${repo}/releases/tags/${app.tag}`, {
-    headers: conToken ? encabezadosGitHub() : { "user-agent": "factpos-portal", accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15_000) });
+    headers: conToken ? encabezadosGitHub() : { "user-agent": "facthome-portal", accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15_000) });
   let r = await pedir(true);
   if (!r.ok && process.env.GITHUB_TOKEN) r = await pedir(false); // token vencido: el repositorio es público
   if (!r.ok) throw new ErrorNegocio(`Todavía no hay una versión publicada (GitHub ${r.status})`, 404);
@@ -1201,12 +1201,12 @@ export async function urlDescargaVerificador(so: string) {
 
 /** Catálogo de instaladores que el portal ofrece al proveedor, con lo último publicado de cada uno. */
 const CATALOGO_INSTALADORES = [
-  { id: "setup", titulo: "Instalador completo de FactPOS", para: "Servidor, cajas y administración de escritorio", plataforma: "Windows" },
+  { id: "setup", titulo: "Instalador completo de FactHome", para: "Servidor, cajas y administración de escritorio", plataforma: "Windows" },
   { id: "caja", titulo: "Instalador de Caja", para: "Solo la caja de venta (sin servidor ni base de datos)", plataforma: "Windows" },
-  { id: "admin-windows", titulo: "FactPOS Admin para Windows", para: "Administración remota en computadora", plataforma: "Windows" },
-  { id: "admin-android", titulo: "FactPOS Admin para Android", para: "Administración remota en celular o tableta", plataforma: "Android (APK)" },
-  { id: "vendedor-windows", titulo: "FactPOS Vendedor para Windows", para: "Terminal de ventas del vendedor (busca sola el servidor de la tienda)", plataforma: "Windows" },
-  { id: "vendedor-android", titulo: "FactPOS Vendedor para Android", para: "Terminal de ventas en celular o tableta, por el Wi-Fi de la tienda", plataforma: "Android (APK)" },
+  { id: "admin-windows", titulo: "FactHome Admin para Windows", para: "Administración remota en computadora", plataforma: "Windows" },
+  { id: "admin-android", titulo: "FactHome Admin para Android", para: "Administración remota en celular o tableta", plataforma: "Android (APK)" },
+  { id: "vendedor-windows", titulo: "FactHome Vendedor para Windows", para: "Terminal de ventas del vendedor (busca sola el servidor de la tienda)", plataforma: "Windows" },
+  { id: "vendedor-android", titulo: "FactHome Vendedor para Android", para: "Terminal de ventas en celular o tableta, por el Wi-Fi de la tienda", plataforma: "Android (APK)" },
   { id: "verificador-windows", titulo: "Verificador de precios para Windows", para: "PC con pantalla táctil", plataforma: "Windows" },
   { id: "verificador-android", titulo: "Verificador de precios para Android", para: "Tabletas y pantallas Android", plataforma: "Android (APK)" },
   { id: "importador", titulo: "Importador de datos", para: "Pasa productos, clientes e historial desde el sistema anterior", plataforma: "Windows (portable)" },
@@ -1219,7 +1219,7 @@ const CLAVE_APP: Record<string, keyof typeof APPS_VERIFICADOR> = {
 };
 
 async function releasePorEtiqueta(tag: string) {
-  const repo = process.env.FACTPOS_REPO || "supporthng/factpos";
+  const repo = process.env.FACTHOME_REPO || "supporthng/facthome";
   const r = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, { headers: encabezadosGitHub(), signal: AbortSignal.timeout(15_000) });
   if (!r.ok) return null;
   return (await r.json()) as { body?: string | null; published_at?: string | null; assets: { name: string; url: string; browser_download_url: string; updated_at?: string; size?: number }[] };
@@ -1262,7 +1262,7 @@ export async function enlaceInstalador(id: string) {
 export async function versionVerificador(so: string): Promise<number> {
   const app = APPS_VERIFICADOR[so as keyof typeof APPS_VERIFICADOR];
   if (!app) throw new ErrorNegocio("Plataforma no válida", 404);
-  const repo = process.env.FACTPOS_REPO || "supporthng/factpos";
+  const repo = process.env.FACTHOME_REPO || "supporthng/facthome";
   const r = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${app.tag}`, { headers: encabezadosGitHub(), signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new ErrorNegocio(`Todavía no hay una versión publicada (GitHub ${r.status})`, 404);
   const rel = (await r.json()) as { body?: string };
@@ -1293,7 +1293,7 @@ async function rutasPaginas(app: FastifyInstance) {
 
   const pagina = (rep: FastifyReply, conf: Record<string, unknown>) => {
     if (!html) return rep.code(503).type("text/plain; charset=utf-8").send("La administración no está incluida en esta compilación (npm run build).");
-    const script = `<script>window.__FACTPOS__=${JSON.stringify(conf).replace(/</g, "\\u003c")}</script>`;
+    const script = `<script>window.__FACTHOME__=${JSON.stringify(conf).replace(/</g, "\\u003c")}</script>`;
     return rep.type("text/html; charset=utf-8").header("cache-control", "no-cache").send(html.replace("<head>", `<head>${script}`));
   };
   const archivo = (rep: FastifyReply, ruta: string) => {
@@ -1304,10 +1304,10 @@ async function rutasPaginas(app: FastifyInstance) {
   };
 
   // Portal
-  // La página web de FactPOS vive en Onetech (www.onetechrd.com/factpos): la raíz y las páginas informativas redirigen allá.
-  // Aquí quedan el portal (/entrar), la demo (/demo) y las propuestas (/propuesta). Con FACTPOS_WEB_PROPIA=1 vuelve la página de antes.
-  const ONETECH = "https://www.onetechrd.com/factpos";
-  const webPropia = process.env.FACTPOS_WEB_PROPIA === "1";
+  // La página web de FactHome vive en Onetech (www.onetechrd.com/facthome): la raíz y las páginas informativas redirigen allá.
+  // Aquí quedan el portal (/entrar), la demo (/demo) y las propuestas (/propuesta). Con FACTHOME_WEB_PROPIA=1 vuelve la página de antes.
+  const ONETECH = "https://www.onetechrd.com/facthome";
+  const webPropia = process.env.FACTHOME_WEB_PROPIA === "1";
   app.get("/", (req, rep) => {
     if (!webPropia) return rep.redirect(ONETECH, 302);
     // Los enlaces absolutos de «compartir» (Open Graph) salen del dominio con el que se entró
@@ -1333,12 +1333,12 @@ async function rutasPaginas(app: FastifyInstance) {
   for (const r of ["/assets/*", "/iconos/*", "/sw.js", "/manifest.webmanifest"]) {
     app.get(r, (req, rep) => archivo(rep, req.url.split("?")[0].slice(1)) ?? rep.code(404).send({ error: "No encontrado" }));
   }
-  app.get("/favicon.ico", (_req, rep) => archivo(rep, "iconos/factpos.ico") ?? rep.code(404).send());
+  app.get("/favicon.ico", (_req, rep) => archivo(rep, "iconos/facthome.ico") ?? rep.code(404).send());
 
   // Clientes
   const cliente = async (slug: string) =>
     slugValido(slug) ? (await pool.query("SELECT nombre, slug, codigo, api_url, tunel_host FROM portal_clientes WHERE slug = $1 AND activo", [slug])).rows[0] : null;
-  /** factpos.app/c/FP-K7M4QX → la administración de esa empresa (lo que usan las apps FactPOS Admin con el código corto) */
+  /** factpos.app/c/FP-K7M4QX → la administración de esa empresa (lo que usan las apps FactHome Admin con el código corto) */
   app.get("/c/:codigo", async (req, rep) => {
     const codigo = String((req.params as { codigo: string }).codigo).toUpperCase();
     const c = CODIGO_CONEXION.test(codigo) ? (await pool.query("SELECT slug FROM portal_clientes WHERE codigo = $1 AND activo", [codigo])).rows[0] : null;
@@ -1395,8 +1395,8 @@ function leerCarpetaAdmin() {
 }
 
 const simple = (titulo: string, texto: string) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${titulo} · FactPOS</title><style>body{font:16px/1.5 system-ui,sans-serif;background:#f4f6f8;color:#1d2733;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}
+<title>${titulo} · FactHome</title><style>body{font:16px/1.5 system-ui,sans-serif;background:#f4f6f8;color:#1d2733;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}
 main{background:#fff;border-radius:14px;padding:32px 36px;max-width:480px;box-shadow:0 2px 12px rgba(20,40,60,.08)}h1{font-size:20px;margin:0 0 10px}</style></head>
 <body><main><h1>${titulo}</h1><p>${texto}</p></main></body></html>`;
-const noExiste = () => simple("No encontramos esa administración", "Revise la dirección que le dio su proveedor de FactPOS.");
-const sinNube = (nombre: string) => simple(nombre.replace(/[<>&]/g, ""), "La administración de esta empresa todavía se está configurando. Vuelva a intentarlo más tarde o comuníquese con su proveedor de FactPOS.");
+const noExiste = () => simple("No encontramos esa administración", "Revise la dirección que le dio su proveedor de FactHome.");
+const sinNube = (nombre: string) => simple(nombre.replace(/[<>&]/g, ""), "La administración de esta empresa todavía se está configurando. Vuelva a intentarlo más tarde o comuníquese con su proveedor de FactHome.");

@@ -36,7 +36,7 @@ function EnlaceInstalacion() {
       <h3 style={{ marginTop: 0 }}>Instalar la app en un celular o PC</h3>
       {CONFIG.codigo && (
         <p style={{ margin: "0 0 12px" }}>Código de conexión de tu empresa: <b className="mono" style={{ fontSize: 22, letterSpacing: 2 }}>{CONFIG.codigo}</b>
-          <span className="suave pequeno"> · escríbelo en FactPOS Admin (Windows o Android) en lugar del nombre de la página.</span></p>
+          <span className="suave pequeno"> · escríbelo en FactHome Admin (Windows o Android) en lugar del nombre de la página.</span></p>
       )}
       <p className="suave pequeno">Envía este enlace (o muestra el QR) a quien vaya a usar la app. Descarga la app y la deja conectada a tu empresa, sin escribir nada.</p>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
@@ -68,20 +68,20 @@ export function AccesoRemoto() {
   useEffect(() => {
     // La campana (o otro administrador) puede resolver solicitudes: se refresca sola
     const t = setInterval(() => { if (!document.hidden) recargarEquipos(); }, 20_000);
-    window.addEventListener("factpos:acceso-remoto-resuelto", recargarEquipos);
-    return () => { clearInterval(t); window.removeEventListener("factpos:acceso-remoto-resuelto", recargarEquipos); };
+    window.addEventListener("facthome:acceso-remoto-resuelto", recargarEquipos);
+    return () => { clearInterval(t); window.removeEventListener("facthome:acceso-remoto-resuelto", recargarEquipos); };
   }, [recargarEquipos]);
   const lista = disp.datos ?? [];
   const pendientes = lista.filter((x) => x.estado === "PENDIENTE");
 
   const resolver = async (x: Dispositivo, estado: "AUTORIZADO" | "DENEGADO" | "REVOCADO") => {
     setMsg(null);
-    try { await api(`/central/dispositivos/${x.id}`, { metodo: "PUT", cuerpo: { estado } }); await disp.recargar(); window.dispatchEvent(new Event("factpos:acceso-remoto")); }
+    try { await api(`/central/dispositivos/${x.id}`, { metodo: "PUT", cuerpo: { estado } }); await disp.recargar(); window.dispatchEvent(new Event("facthome:acceso-remoto")); }
     catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
   };
   const quitar = async (x: Dispositivo) => {
     if (!confirm(`¿Quitar «${x.nombre}» de la lista? Si vuelve a pedir acceso, tendrá que autorizarse otra vez.`)) return;
-    try { await api(`/central/dispositivos/${x.id}`, { metodo: "DELETE" }); await disp.recargar(); window.dispatchEvent(new Event("factpos:acceso-remoto")); }
+    try { await api(`/central/dispositivos/${x.id}`, { metodo: "DELETE" }); await disp.recargar(); window.dispatchEvent(new Event("facthome:acceso-remoto")); }
     catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
   };
   const cambiarRegla = async (clave: "acceso_web" | "exigir_dispositivo", habilitada: boolean) => {
@@ -181,7 +181,7 @@ export function AccesoRemoto() {
           {(d.codigo || CONFIG.codigo) && (
             <div className="web-enlace">
               <div><b>Código de conexión</b>
-                <p className="suave pequeno" style={{ margin: "2px 0 8px" }}>Escríbelo en FactPOS Admin (Windows o Android) en lugar del nombre de la página.</p>
+                <p className="suave pequeno" style={{ margin: "2px 0 8px" }}>Escríbelo en FactHome Admin (Windows o Android) en lugar del nombre de la página.</p>
                 <span className="mono" style={{ fontSize: 24, letterSpacing: 2 }}>{d.codigo || CONFIG.codigo}</span></div>
               <span className="en-linea"><button className="boton" onClick={() => copiar((d.codigo || CONFIG.codigo)!, "codigo")}>{copiado === "codigo" ? "Copiado" : "Copiar"}</button></span>
             </div>

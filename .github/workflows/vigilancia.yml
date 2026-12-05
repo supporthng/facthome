@@ -3,13 +3,12 @@
 # (Vercel no tiene procesos de fondo; su cron del plan gratis es solo diario.)
 #
 # Secretos del repositorio (Settings › Secrets › Actions):
-#   CENTRAL_URL   dirección de la API, ej. https://factpos-api.vercel.app
+#   CENTRAL_URL   dirección de la API, ej. https://facthome-api.vercel.app
 #   CRON_SECRET   el mismo valor de la variable CRON_SECRET en Vercel
 name: Vigilancia de sucursales
 
+# DESACTIVADO en FactHome hasta configurar sus propios secretos (CENTRAL_URL, CRON_SECRET): solo corre a mano.
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 jobs:

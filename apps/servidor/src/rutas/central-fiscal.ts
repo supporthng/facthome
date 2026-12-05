@@ -1,18 +1,18 @@
 import { sucursalesDe } from "../sesion.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { guardarCertificado, huellaEnUso, cifrarTexto, descifrarTexto } from "../fiscal/certificado-guardado.js";
 import { usarCertificado, quitarCertificado, certificado, rncDelCertificado } from "../fiscal/firma.js";
 import { dgii, transmisorPse, leerCredencialesMseller } from "../fiscal/transmisor.js";
-import { rncValido } from "@factpos/compartido";
+import { rncValido } from "@facthome/compartido";
 import { construirAcecf, construirAnecf } from "../fiscal/servicios-dgii.js";
 import { firmarXml } from "../fiscal/firma.js";
 import { PORTAL_URL } from "../licencia/cliente.js";
 import { estadoTunel, tunelActivo } from "../tunel.js";
 
-/** Estado de la certificación del software en el portal de FactPOS (caché de 10 min). */
+/** Estado de la certificación del software en el portal de FactHome (caché de 10 min). */
 let cacheCert: { t: number; v: { autorizado: boolean; fecha: string | null; software: string; pasosHechos: number; totalPasos: number } | null } | null = null;
 async function certificacionSoftware() {
   if (cacheCert && Date.now() - cacheCert.t < 600_000) return cacheCert.v;
@@ -448,11 +448,11 @@ export async function rutasCentralFiscal(app: FastifyInstance) {
     const idxAut = items.length;
     poner("autorizacion", "Autorización de la DGII para emitir e-CF", "falta", "", "");
 
-    // 0b. Certificación del software (FactPOS) ante la DGII: la lleva el proveedor en su portal
+    // 0b. Certificación del software (FactHome) ante la DGII: la lleva el proveedor en su portal
     const sw = await certificacionSoftware();
-    if (!sw) poner("software", "Certificación de FactPOS ante la DGII", "info", "No se pudo consultar el portal de FactPOS (sin internet).");
-    else if (sw.autorizado) poner("software", "Certificación de FactPOS ante la DGII", "ok", `${sw.software} está autorizado por la DGII${sw.fecha ? ` desde el ${new Date(sw.fecha + "T12:00:00").toLocaleDateString("es-DO")}` : ""}.`);
-    else poner("software", "Certificación de FactPOS ante la DGII", "aviso", `${sw.software} está en proceso de certificación: ${sw.pasosHechos} de ${sw.totalPasos} pasos completados.`, "Lo gestiona FactPOS; no necesita hacer nada. Hasta entonces no se garantiza la emisión de e-CF en producción.");
+    if (!sw) poner("software", "Certificación de FactHome ante la DGII", "info", "No se pudo consultar el portal de FactHome (sin internet).");
+    else if (sw.autorizado) poner("software", "Certificación de FactHome ante la DGII", "ok", `${sw.software} está autorizado por la DGII${sw.fecha ? ` desde el ${new Date(sw.fecha + "T12:00:00").toLocaleDateString("es-DO")}` : ""}.`);
+    else poner("software", "Certificación de FactHome ante la DGII", "aviso", `${sw.software} está en proceso de certificación: ${sw.pasosHechos} de ${sw.totalPasos} pasos completados.`, "Lo gestiona FactHome; no necesita hacer nada. Hasta entonces no se garantiza la emisión de e-CF en producción.");
 
     // 1. Datos del emisor
     const rnc = String(emp.rnc ?? "").replace(/\D/g, "");
@@ -573,7 +573,7 @@ export async function rutasCentralFiscal(app: FastifyInstance) {
       } else {
         const cuando = emp.autOk ? ` Última autenticación exitosa en producción: ${new Date(emp.autOk).toLocaleString("es-DO")}.` : "";
         it.detalle = `Todavía no se confirma con la DGII.${cuando} Se confirma cuando la autenticación en producción funciona.`;
-        it.accion = "Pase la configuración a producción (ECF) con envío «DGII» y revise la conexión con la DGII más abajo. El avance de la certificación del software lo lleva FactPOS.";
+        it.accion = "Pase la configuración a producción (ECF) con envío «DGII» y revise la conexión con la DGII más abajo. El avance de la certificación del software lo lleva FactHome.";
       }
     }
 
@@ -586,7 +586,7 @@ export async function rutasCentralFiscal(app: FastifyInstance) {
     else if (n(["CONTINGENCIA", "SIN_FIRMA"]) > 0) poner("envios", "Comprobantes de los últimos 7 días", "aviso", `${n(["CONTINGENCIA", "SIN_FIRMA"])} sin enviar (contingencia o sin firma).`, "Revíselos en Fiscal › Envíos a la DGII y reintente.");
     else poner("envios", "Comprobantes de los últimos 7 días", "ok", n(["ACEPTADO", "ACEPTADO_COND"]) ? `${n(["ACEPTADO", "ACEPTADO_COND"])} aceptado(s), sin rechazos.` : "Sin envíos recientes.");
 
-    poner("tipos", "Tipos de e-CF que emite FactPOS", "info", "FactPOS genera los 10 tipos (E31, E32, E33, E34, E41, E43, E44, E45, E46, E47) según los esquemas oficiales de la DGII. En caja hoy se emiten E31, E32 y E34; los demás tipos se habilitan al conectarlos a su módulo.");
+    poner("tipos", "Tipos de e-CF que emite FactHome", "info", "FactHome genera los 10 tipos (E31, E32, E33, E34, E41, E43, E44, E45, E46, E47) según los esquemas oficiales de la DGII. En caja hoy se emiten E31, E32 y E34; los demás tipos se habilitan al conectarlos a su módulo.");
 
     const faltas = items.filter((i) => i.estado === "falta");
     const avisos = items.filter((i) => i.estado === "aviso");

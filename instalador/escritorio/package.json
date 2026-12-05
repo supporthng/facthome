@@ -1,8 +1,8 @@
 {
-  "name": "@factpos/escritorio",
+  "name": "@facthome/escritorio",
   "version": "0.1.0",
   "private": true,
-  "description": "Ventana de escritorio para FactPOS Caja y Administración",
+  "description": "Ventana de escritorio para FactHome Caja y Administración",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
@@ -13,12 +13,12 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.factpos.escritorio",
-    "productName": "FactPOS Escritorio",
+    "appId": "com.facthome.escritorio",
+    "productName": "FactHome Escritorio",
     "asar": true,
-    "files": ["main.cjs", "app.cjs", "preload.cjs", "actualizando.html", "factpos.ico", "codigo-version.txt", "package.json"],
+    "files": ["main.cjs", "app.cjs", "preload.cjs", "actualizando.html", "facthome.ico", "codigo-version.txt", "package.json"],
     "directories": { "output": "out" },
     "extraResources": [{ "from": "../../apps/terminal/dist", "to": "terminal-ui" }],
-    "win": { "target": ["dir"], "icon": "factpos.ico", "executableName": "FactPOS-Escritorio" }
+    "win": { "target": ["dir"], "icon": "facthome.ico", "executableName": "FactHome-Escritorio" }
   }
 }

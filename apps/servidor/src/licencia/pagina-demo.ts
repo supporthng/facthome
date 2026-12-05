@@ -1,5 +1,5 @@
 /**
- * Demo pública de FactPOS (/demo): recorre las pantallas del sistema con datos de ejemplo, todo dentro del navegador.
+ * Demo pública de FactHome (/demo): recorre las pantallas del sistema con datos de ejemplo, todo dentro del navegador.
  * No habla con ningún servidor ni toca datos reales; lo que se «vende» aquí desaparece al recargar.
  * OJO: es una plantilla de texto: sin comillas invertidas, sin «${» y sin barras invertidas en el HTML ni en el script.
  */
@@ -8,7 +8,7 @@ export const PAGINA_DEMO = /* html */ `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Demo · FactPOS</title>
+<title>Demo · FactHome</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico">
 <style>
@@ -333,7 +333,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
     if (actual === "caja") pintarCarro();
     Array.prototype.forEach.call(document.querySelectorAll("button.nv"), function(b){ b.classList.toggle("on", b.getAttribute("data-id") === actual); });
     $("lat").classList.remove("ab");
-    document.title = titulos[actual] + " · Demo FactPOS";
+    document.title = titulos[actual] + " · Demo FactHome";
     window.scrollTo(0, 0);
   }
   PAGS.forEach(function(g){

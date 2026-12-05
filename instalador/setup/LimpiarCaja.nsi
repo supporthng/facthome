@@ -1,9 +1,9 @@
 ﻿; =====================================================================
-; FactPOS · Desinstalador / limpieza total de una Caja (FactPOS-Caja-Limpiar.exe)
+; FactHome · Desinstalador / limpieza total de una Caja (FactHome-Caja-Limpiar.exe)
 ; Un solo archivo: lleva dentro instalador\desinstalar-caja.ps1 y lo ejecuta.
 ; Devuelve Windows a la normalidad (Explorador, Administrador de tareas, teclado) y borra
 ; accesos, configuración, caché y registros de la caja de este equipo.
-;   makensis -DVERSION=0.1.0 -DPAQUETE=../../paquete/FactPOS -DSALIDA=../../paquete/FactPOS-Caja-Limpiar-0.1.0.exe LimpiarCaja.nsi
+;   makensis -DVERSION=0.1.0 -DPAQUETE=../../paquete/FactHome -DSALIDA=../../paquete/FactHome-Caja-Limpiar-0.1.0.exe LimpiarCaja.nsi
 ; =====================================================================
 ManifestDPIAware true
 SetCompressor lzma
@@ -13,34 +13,34 @@ RequestExecutionLevel admin
   !define VERSION "0.0.0"
 !endif
 !ifndef PAQUETE
-  !define PAQUETE "..\..\paquete\FactPOS"
+  !define PAQUETE "..\..\paquete\FactHome"
 !endif
 !ifndef SALIDA
-  !define SALIDA "FactPOS-Caja-Limpiar.exe"
+  !define SALIDA "FactHome-Caja-Limpiar.exe"
 !endif
 
-Name "FactPOS Caja · Limpieza"
-Caption "FactPOS ${VERSION} · Desinstalar y limpiar la Caja"
+Name "FactHome Caja · Limpieza"
+Caption "FactHome ${VERSION} · Desinstalar y limpiar la Caja"
 OutFile "${SALIDA}"
-BrandingText "FactPOS ${VERSION}"
+BrandingText "FactHome ${VERSION}"
 ShowInstDetails show
 
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "FactPOS"
-VIAddVersionKey "FileDescription" "Desinstalador y limpieza de la Caja de FactPOS"
+VIAddVersionKey "ProductName" "FactHome"
+VIAddVersionKey "FileDescription" "Desinstalador y limpieza de la Caja de FactHome"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "FactPOS"
+VIAddVersionKey "LegalCopyright" "FactHome"
 
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 
-!define MUI_ICON "factpos.ico"
+!define MUI_ICON "facthome.ico"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Spanish"
 
 Function .onInit
-  MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Se va a borrar TODO lo de la caja FactPOS de esta computadora: accesos, configuración, caché y registros.$\r$\n$\r$\nLas ventas y los datos del negocio están en el servidor y no se tocan. Windows (barra de tareas, Administrador de tareas, teclado) queda como normal.$\r$\n$\r$\n¿Continuar?" IDYES siguiente
+  MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Se va a borrar TODO lo de la caja FactHome de esta computadora: accesos, configuración, caché y registros.$\r$\n$\r$\nLas ventas y los datos del negocio están en el servidor y no se tocan. Windows (barra de tareas, Administrador de tareas, teclado) queda como normal.$\r$\n$\r$\n¿Continuar?" IDYES siguiente
   Quit
   siguiente:
 FunctionEnd
@@ -57,7 +57,7 @@ Section "Limpiar"
   nsExec::ExecToLog `"$0" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\desinstalar-caja.ps1" -Silencioso`
   Pop $1
   ${If} $1 == "0"
-    MessageBox MB_OK|MB_ICONINFORMATION "Caja desinstalada y limpia.$\r$\n$\r$\nPara volver a instalarla use FactPOS-Caja-Setup."
+    MessageBox MB_OK|MB_ICONINFORMATION "Caja desinstalada y limpia.$\r$\n$\r$\nPara volver a instalarla use FactHome-Caja-Setup."
   ${Else}
     MessageBox MB_OK|MB_ICONEXCLAMATION "La limpieza terminó, pero algo no se pudo borrar (vea el detalle en la ventana).$\r$\n$\r$\nReinicie el equipo y ejecute esta limpieza otra vez."
   ${EndIf}

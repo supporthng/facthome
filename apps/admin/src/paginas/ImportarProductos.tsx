@@ -22,7 +22,7 @@ const CAMPOS: { id: Campo; t: string; req?: boolean; adivina: RegExp }[] = [
   { id: "existencia", t: "Existencia inicial", adivina: /exist|stock|cantidad|qty|inventario|saldo|disponible/i },
   { id: "minimo", t: "Existencia mínima", adivina: /m[ií]n|reorden|punto/i },
 ];
-const CLAVE_MAPA = "factpos.importar.mapa";
+const CLAVE_MAPA = "facthome.importar.mapa";
 
 interface Linea { fila: number; sku: string; nombre: string; codigo: string; categoria: string; marca: string; costo: number; p: [number, number, number]; existencia: number; minimo: number; existenteId?: string; error?: string; aviso?: string }
 
@@ -86,7 +86,7 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
     const csv = "﻿Codigo de barras,SKU,Nombre,Categoria,Marca,Costo,Precio detalle,Precio mayorista,Precio distribuidor,Existencia,Existencia minima\r\n7461234567890,RON-001,Ron Brugal Extra Viejo 700 ml,Licores,Brugal,520,780,740,700,24,6\r\n";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    a.download = "plantilla-productos-factpos.csv"; a.click();
+    a.download = "plantilla-productos-facthome.csv"; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 
@@ -237,7 +237,7 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
             <p className="suave pequeno" style={{ marginTop: 0 }}><b>{nombreArchivo}</b> · {datos.length} filas · {nCols} columnas</p>
             <label className="regla" style={{ marginBottom: 12 }}><input type="checkbox" checked={filaTitulos} onChange={(e) => cambiarTitulos(e.target.checked)} /><span><b>La primera fila son los títulos de las columnas</b></span></label>
             <div className="imp-mapa">
-              <span className="cab">Dato en FactPOS</span><span className="cab">Columna de su archivo</span><span className="cab">Ejemplo</span>
+              <span className="cab">Dato en FactHome</span><span className="cab">Columna de su archivo</span><span className="cab">Ejemplo</span>
               {CAMPOS.map((c) => (
                 <FilaMapa key={c.id} c={c} valor={mapa[c.id]} nCols={nCols} tituloDe={tituloDe} ejemplo={(i) => datos.slice(0, 3).map((f) => f[i]).filter(Boolean).join("  ·  ")} poner={poner} />
               ))}

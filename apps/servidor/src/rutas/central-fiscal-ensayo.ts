@@ -17,10 +17,10 @@ const ORDEN: TipoEcf[] = ["E31", "E32", "E41", "E43", "E44", "E45", "E46", "E47"
 
 function lineaDe(tipo: TipoEcf): DatosEcf["lineas"][number] {
   if (tipo === "E43" || tipo === "E47") {
-    return { nombre: "Ensayo FactPOS", cantidad: "1", precioUnitario: "500.00", descuento: "0", tasaItbis: "0", base: "500.00", itbis: "0.00", total: "500.00",
+    return { nombre: "Ensayo FactHome", cantidad: "1", precioUnitario: "500.00", descuento: "0", tasaItbis: "0", base: "500.00", itbis: "0.00", total: "500.00",
       ...(tipo === "E47" ? { retencion: { isr: "50.00" } } : {}) };
   }
-  return { nombre: "Ensayo FactPOS", cantidad: "1", precioUnitario: "1180.00", descuento: "0", tasaItbis: "0.18", base: "1000.00", itbis: "180.00", total: "1180.00" };
+  return { nombre: "Ensayo FactHome", cantidad: "1", precioUnitario: "1180.00", descuento: "0", tasaItbis: "0.18", base: "1000.00", itbis: "180.00", total: "1180.00" };
 }
 
 /**

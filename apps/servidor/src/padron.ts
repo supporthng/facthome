@@ -82,7 +82,7 @@ export async function actualizarPadronDesdeDgii(url = process.env.DGII_URL_PADRO
   await pool.query("UPDATE padron_rnc_info SET estado = 'CARGANDO', mensaje = 'Descargando de la DGII' WHERE id = 1");
   let datos: Uint8Array;
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(3 * 60_000), headers: { "user-agent": "FactPOS/1.0" } });
+    const r = await fetch(url, { signal: AbortSignal.timeout(3 * 60_000), headers: { "user-agent": "FactHome/1.0" } });
     if (!r.ok) throw new Error(`la DGII respondió ${r.status}`);
     datos = new Uint8Array(await r.arrayBuffer());
   } catch (e) {

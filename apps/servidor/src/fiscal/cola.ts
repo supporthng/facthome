@@ -16,7 +16,7 @@ async function transmisorDe(empresaId: string): Promise<Transmisor> {
   const r = await pool.query("SELECT transmisor, ambiente, pse_url, pse_token, pse_nombre FROM configuracion_fiscal WHERE empresa_id = $1", [empresaId]);
   const cfg = r.rows[0] ?? { transmisor: "SIMULADO", ambiente: "SIMULADO" };
   if (cfg.transmisor === "DGII" && cfg.ambiente !== "SIMULADO") return dgii(cfg.ambiente);
-  // La dirección del proveedor la pone FactPOS (PSE_URL del servidor); la de la empresa solo manda si la tiene
+  // La dirección del proveedor la pone FactHome (PSE_URL del servidor); la de la empresa solo manda si la tiene
   if (cfg.transmisor === "PSE") {
     const t = transmisorPse(cfg, cfg.pse_token ? descifrarTexto(cfg.pse_token) : null);
     if (t) return t;

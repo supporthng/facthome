@@ -1,10 +1,10 @@
 /**
  * Datos de demostración: una empresa, una sucursal con 2 cajas, productos
  * típicos de colmado/licorera, precios y existencia inicial.
- * Uso: npm run semilla -w @factpos/servidor
+ * Uso: npm run semilla -w @facthome/servidor
  */
 import "./entorno.js";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { enTransaccion, pool } from "./db.js";
 import { migrar } from "./migrar.js";
 import { hashPin } from "./autorizacion.js";

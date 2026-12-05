@@ -1,8 +1,8 @@
 ﻿<#
-  FactPOS · Restaurar un respaldo (lo lanza Administración › Respaldos › Restaurar, como tarea de Windows de una sola vez).
+  FactHome · Restaurar un respaldo (lo lanza Administración › Respaldos › Restaurar, como tarea de Windows de una sola vez).
   Detiene el servidor, carga el respaldo (reemplaza TODOS los datos actuales), y vuelve a arrancar.
-  Antes de restaurar, la Administración ya guardó una copia de seguridad del estado actual (factpos-antes-restaurar-*.fpbak).
-  Registro: C:\FactPOS\logs\restaurar.log
+  Antes de restaurar, la Administración ya guardó una copia de seguridad del estado actual (facthome-antes-restaurar-*.fpbak).
+  Registro: C:\FactHome\logs\restaurar.log
 #>
 param([Parameter(Mandatory = $true)][string]$Archivo, [string]$Carpeta = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Continue'
@@ -18,9 +18,9 @@ try {
   if ($lineaBd -match '@[^:/]+:(\d+)/') { $puerto = [int]$Matches[1] }
   $m = Select-String -Path (Join-Path $Carpeta 'postgres-superusuario.txt') -Pattern '^Clave:\s*(\S+)' | Select-Object -First 1
   if (-not $m) { throw "No se encontró la clave del superusuario de PostgreSQL" }
-  $urlSu = "postgres://postgres:$([uri]::EscapeDataString($m.Matches[0].Groups[1].Value))@localhost:$puerto/factpos"
+  $urlSu = "postgres://postgres:$([uri]::EscapeDataString($m.Matches[0].Groups[1].Value))@localhost:$puerto/facthome"
 
-  Stop-ScheduledTask -TaskName 'FactPOS Servidor' -ErrorAction SilentlyContinue
+  Stop-ScheduledTask -TaskName 'FactHome Servidor' -ErrorAction SilentlyContinue
   $limite = (Get-Date).AddSeconds(20)
   do {
     $escuchan = @(Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.OwningProcess })
@@ -38,6 +38,6 @@ try {
 } catch { Anotar "ERROR: $($_.Exception.Message)" }
 finally {
   if ((Split-Path $Archivo -Leaf) -like 'restaurar-temp-*') { Remove-Item -LiteralPath $Archivo -Force -ErrorAction SilentlyContinue }
-  Start-ScheduledTask -TaskName 'FactPOS Servidor' -ErrorAction SilentlyContinue
-  Unregister-ScheduledTask -TaskName 'FactPOS Restaurar' -Confirm:$false -ErrorAction SilentlyContinue
+  Start-ScheduledTask -TaskName 'FactHome Servidor' -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName 'FactHome Restaurar' -Confirm:$false -ErrorAction SilentlyContinue
 }

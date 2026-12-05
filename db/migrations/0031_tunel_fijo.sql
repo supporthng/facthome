@@ -5,5 +5,5 @@
 -- =====================================================================
 ALTER TABLE portal_clientes
     ADD COLUMN tunel_id        TEXT,          -- id del túnel en Cloudflare
-    ADD COLUMN tunel_host      TEXT,          -- ej. royalliquorstore.factpos.app
+    ADD COLUMN tunel_host      TEXT,          -- ej. mitienda.factpos.app
     ADD COLUMN tunel_creado_en TIMESTAMPTZ;

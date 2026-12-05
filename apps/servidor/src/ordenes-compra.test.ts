@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { seccionDisponible } from "@factpos/compartido";
+import { seccionDisponible } from "@facthome/compartido";
 import { permisoDeRuta } from "./sesion.js";
 
 const leer = (ruta: string) => readFileSync(new URL(ruta, import.meta.url), "utf8");

@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 0077 · Prospectos del portal
---   Quien quiere probar FactPOS llena una solicitud en la página web (nombre, negocio, WhatsApp) y recién entonces recibe
+--   Quien quiere probar FactHome llena una solicitud en la página web (nombre, negocio, WhatsApp) y recién entonces recibe
 --   el instalador. Así cada instalación de prueba llega al portal con un contacto real.
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS portal_prospectos (

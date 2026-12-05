@@ -1,7 +1,7 @@
 import { documento } from "./sitio-web.js";
 
 /**
- * Página «Funciones»: el catálogo completo de lo que hace FactPOS, ordenado por áreas del negocio.
+ * Página «Funciones»: el catálogo completo de lo que hace FactHome, ordenado por áreas del negocio.
  * Los textos salen de las pantallas reales de la administración y de la caja.
  */
 interface Tarjeta { i: string; t: string; d: string; l?: string[]; nuevo?: boolean }
@@ -34,7 +34,7 @@ const AREAS: Area[] = [
       { i: "🏷️", t: "Series y garantías", d: "Registre los números de serie y las garantías de lo que vende." },
       { i: "👥", t: "Clientes y niveles de precio", d: "Cada cliente tiene su Precio 1, 2 o 3: el cajero no elige el nivel, lo trae la ficha." },
       { i: "💰", t: "Cuentas por cobrar", d: "Clientes a crédito, abonos y estados de cuenta. Ventas por cobrar de todas las sucursales en un solo lugar." },
-      { i: "🧑‍💼", t: "FactPOS Vendedor", d: "El vendedor arma la venta con los precios del cliente desde su PC o su teléfono Android y la envía a la caja, donde el cajero cobra." },
+      { i: "🧑‍💼", t: "FactHome Vendedor", d: "El vendedor arma la venta con los precios del cliente desde su PC o su teléfono Android y la envía a la caja, donde el cajero cobra." },
     ],
   },
   {
@@ -147,8 +147,8 @@ const area = (a: Area) =>
 
 const cuerpo = `
 <div class="ph"><div class="cont">
-  <span class="etq"><i></i>Todo FactPOS, módulo por módulo</span>
-  <h1>Todo lo que hace FactPOS</h1>
+  <span class="etq"><i></i>Todo FactHome, módulo por módulo</span>
+  <h1>Todo lo que hace FactHome</h1>
   <p>Caja, inventario, precios, facturación electrónica e-CF, varias sucursales y control del negocio. Este es el recorrido completo, por áreas.</p>
   <div class="acc"><a class="btn p" href="/demo">Probar la demo</a><a class="btn s" href="/#descargar">Descargar</a><a class="btn s" href="/facturacion-electronica">Ver facturación electrónica</a></div>
 </div></div>
@@ -163,7 +163,7 @@ ${AREAS.map(area).join("\n")}
 export const PAGINA_FUNCIONES = documento({
   ruta: "/funciones",
   activa: "funciones",
-  titulo: "Funciones · FactPOS",
-  descripcion: "Todo lo que hace FactPOS: caja rápida, inventario, precios y ofertas, facturación electrónica e-CF de la DGII, restaurantes y bares, varias sucursales y seguridad.",
+  titulo: "Funciones · FactHome",
+  descripcion: "Todo lo que hace FactHome: caja rápida, inventario, precios y ofertas, facturación electrónica e-CF de la DGII, restaurantes y bares, varias sucursales y seguridad.",
   cuerpo,
 });

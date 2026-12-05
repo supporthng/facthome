@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { config } from "../config.js";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { crearToken, puedeAdministrar, verificarClave } from "../sesion.js";
@@ -178,7 +178,7 @@ export async function rutasCentralEmpresas(app: FastifyInstance) {
         detalle: "La cuenta desde la que se envían facturas y avisos. Pruébela con «Enviar prueba».",
         estado: correo?.prueba_ok ? correo.remitente_correo ?? "Configurado" : correo ? "Configurado sin probar" : "Sin configurar" },
       { id: "respaldos", titulo: "Respaldos", ir: "respaldos", listo: !!resp?.activo && (!!resp.nube_activa || !!resp.carpeta_extra), opcional: true,
-        detalle: "Una copia diaria fuera de la caja: carpeta externa (USB, OneDrive, Google Drive) o la nube de FactPOS.",
+        detalle: "Una copia diaria fuera de la caja: carpeta externa (USB, OneDrive, Google Drive) o la nube de FactHome.",
         estado: resp?.nube_activa ? "Copia cifrada en la nube" : resp?.carpeta_extra ? `Copia extra en ${resp.carpeta_extra}` : "Solo en este equipo" },
     );
     const necesarios = pasos.filter((x) => !x.opcional);

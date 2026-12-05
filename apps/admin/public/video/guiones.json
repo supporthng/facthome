@@ -6,13 +6,13 @@
    "fps": 30
   },
   "marca": {
-   "nombre": "FactPOS",
+   "nombre": "FactHome",
    "color": "#2563eb",
    "fondo": "#0e1b26",
    "web": "factpos.app",
    "lema": "Mueblería y electrodomésticos"
   },
-  "salida": "factpos-promo-muebleria-vertical-v2",
+  "salida": "facthome-promo-muebleria-vertical-v2",
   "escenas": [
    {
     "tipo": "gancho",
@@ -29,9 +29,9 @@
     "tipo": "titulo",
     "dur": 3.2,
     "sup": "Presentamos",
-    "titulo": "FactPOS",
+    "titulo": "FactHome",
     "sub": "El sistema para mueblerías y tiendas de electrodomésticos",
-    "voz": "Presentamos FactPOS, el sistema para mueblerías y tiendas de electrodomésticos."
+    "voz": "Presentamos FactHome, el sistema para mueblerías y tiendas de electrodomésticos."
    },
    {
     "tipo": "funcion",
@@ -163,7 +163,7 @@
     "titular": "Ponga en orden su negocio",
     "sub": "Entre a factpos.app y vea cómo funciona",
     "boton": "Pida su demostración",
-    "voz": "Ponga en orden su negocio. Entre a factpos punto app y vea cómo funciona."
+    "voz": "Ponga en orden su negocio. Entre a facthome punto app y vea cómo funciona."
    }
   ]
  }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as EventoPuntero, ReactElement } from "react";
-import type { Catalogo } from "@factpos/compartido";
+import type { Catalogo } from "@facthome/compartido";
 import { api, rd, type Ajustes } from "./api";
 import { Modal } from "./Venta";
 import { EncabezadoTicket } from "./Ticket";

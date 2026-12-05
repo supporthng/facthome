@@ -1,10 +1,10 @@
 ﻿<#
-  FactPOS · Instalador de una CAJA (Windows 10/11)
+  FactHome · Instalador de una CAJA (Windows 10/11)
 
   Qué hace:
     1. Busca el servidor de la sucursal en la red (no hay que escribir direcciones):
-       pregunta a toda la red por UDP y, si no contesta, prueba factpos.local.
-    2. Crea en el escritorio el acceso "FactPOS Caja", que abre la caja en
+       pregunta a toda la red por UDP y, si no contesta, prueba facthome.local.
+    2. Crea en el escritorio el acceso "FactHome Caja", que abre la caja en
        pantalla completa (modo kiosco) con IMPRESIÓN DIRECTA a la impresora
        predeterminada, sin la ventana de imprimir.
     3. Hace que la caja se abra sola al encender el equipo.
@@ -22,7 +22,7 @@ param(
   [string]$Impresora = "",
   [switch]$Ventana,
   [switch]$SinInicioAutomatico,
-  [switch]$NoInteractivo   # sin preguntas (lo usa FactPOS-Setup.exe)
+  [switch]$NoInteractivo   # sin preguntas (lo usa FactHome-Setup.exe)
 )
 $ErrorActionPreference = "Stop"
 function Paso($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
@@ -35,7 +35,7 @@ function Buscar-Servidores {
   try {
     $udp.EnableBroadcast = $true
     $udp.Client.ReceiveTimeout = 700
-    $msg = [Text.Encoding]::ASCII.GetBytes("FACTPOS?")
+    $msg = [Text.Encoding]::ASCII.GetBytes("FACTHOME?")
     # Broadcast general y el de cada red del equipo (algunos routers no pasan el general)
     $destinos = @([Net.IPAddress]::Broadcast)
     foreach ($ip in Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" }) {
@@ -50,7 +50,7 @@ function Buscar-Servidores {
       try {
         $desde = New-Object Net.IPEndPoint([Net.IPAddress]::Any, 0)
         $resp = [Text.Encoding]::UTF8.GetString($udp.Receive([ref]$desde)) | ConvertFrom-Json
-        if ($resp.producto -eq "FactPOS") {
+        if ($resp.producto -eq "FactHome") {
           $url = "http://$($desde.Address):$($resp.puerto)"
           $hallados[$url] = $resp
         }
@@ -59,15 +59,15 @@ function Buscar-Servidores {
   } finally { $udp.Close() }
   if ($hallados.Count -eq 0) {
     try {
-      $r = Invoke-RestMethod "http://factpos.local:3000/descubrir" -TimeoutSec 4
-      if ($r.producto -eq "FactPOS") { $hallados["http://factpos.local:3000"] = $r }
+      $r = Invoke-RestMethod "http://facthome.local:3000/descubrir" -TimeoutSec 4
+      if ($r.producto -eq "FactHome") { $hallados["http://facthome.local:3000"] = $r }
     } catch { }
   }
   return $hallados
 }
 
 # Segunda búsqueda, igual que el verificador: prueba el puerto 3000 de cada equipo de la red local (/24) y pregunta /descubrir.
-# Sirve cuando el router no deja pasar el aviso por UDP ni resuelve factpos.local.
+# Sirve cuando el router no deja pasar el aviso por UDP ni resuelve facthome.local.
 function Buscar-PorRed {
   $hallados = @{}
   $redes = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
@@ -85,7 +85,7 @@ function Buscar-PorRed {
       if ($x.t.IsCompleted -and -not $x.t.IsFaulted -and -not $x.t.IsCanceled -and $x.c.Connected) {
         try {
           $r = Invoke-RestMethod "http://${ip}:3000/descubrir" -TimeoutSec 3
-          if ($r.producto -eq "FactPOS") { $hallados["http://${ip}:3000"] = $r }
+          if ($r.producto -eq "FactHome") { $hallados["http://${ip}:3000"] = $r }
         } catch { }
       }
       try { $x.c.Close() } catch { }
@@ -94,7 +94,7 @@ function Buscar-PorRed {
   return $hallados
 }
 
-Paso "Buscando el servidor FactPOS en la red local"
+Paso "Buscando el servidor FactHome en la red local"
 $SinServidor = $false
 while (-not $Servidor) {
   Write-Host "   Buscando..."
@@ -107,9 +107,9 @@ while (-not $Servidor) {
     $Servidor = $lista[0]
   } elseif ($lista.Count -gt 1 -and $NoInteractivo) {
     $Servidor = $lista[0]
-    Write-Host "   Hay varios servidores FactPOS en esta red; se usa $Servidor. Si no es el de esta tienda, vuelva a instalar escribiendo su IP." -ForegroundColor Yellow
+    Write-Host "   Hay varios servidores FactHome en esta red; se usa $Servidor. Si no es el de esta tienda, vuelva a instalar escribiendo su IP." -ForegroundColor Yellow
   } elseif ($lista.Count -gt 1) {
-    Write-Host "   Hay varios servidores FactPOS en esta red:"
+    Write-Host "   Hay varios servidores FactHome en esta red:"
     for ($i = 0; $i -lt $lista.Count; $i++) {
       $d = $hallados[$lista[$i]]
       Write-Host ("   [{0}] {1} · {2} · {3}" -f ($i + 1), $d.empresa, ($d.sucursales -join ", "), $lista[$i])
@@ -119,7 +119,7 @@ while (-not $Servidor) {
   } else {
     if ($NoInteractivo) {
       # La caja queda instalada igual: al abrirla busca el servidor sola y, si no lo halla, deja escribir su dirección.
-      Write-Host "   No se encontró el servidor FactPOS en la red (¿está encendido y en la misma red?). La caja se instala igual y lo buscará al abrirse." -ForegroundColor Yellow
+      Write-Host "   No se encontró el servidor FactHome en la red (¿está encendido y en la misma red?). La caja se instala igual y lo buscará al abrirse." -ForegroundColor Yellow
       $SinServidor = $true
       break
     }
@@ -137,24 +137,24 @@ if (-not $SinServidor) {
   $Servidor = $Servidor.Trim().TrimEnd("/")
   if ($Servidor -notmatch '^https?://') { $Servidor = "http://$Servidor" }
   if ($Servidor -notmatch ':\d+$') { $Servidor = "$($Servidor):3000" }
-  try { $info = Invoke-RestMethod "$Servidor/descubrir" -TimeoutSec 5 } catch { throw "No responde un servidor FactPOS en $Servidor" }
+  try { $info = Invoke-RestMethod "$Servidor/descubrir" -TimeoutSec 5 } catch { throw "No responde un servidor FactHome en $Servidor" }
   Listo "Servidor: $Servidor  ($($info.empresa) · $($info.sucursales -join ', '))"
-  # El instalador (FactPOS-Caja-Setup) lee esta dirección para crear el acceso «FactPOS Caja» ya apuntando a este servidor
+  # El instalador (FactHome-Caja-Setup) lee esta dirección para crear el acceso «FactHome Caja» ya apuntando a este servidor
   try {
-    $dirFactpos = Join-Path $env:LOCALAPPDATA "FactPOS"
-    New-Item -ItemType Directory -Force -Path $dirFactpos | Out-Null
-    [IO.File]::WriteAllText((Join-Path $dirFactpos "servidor-detectado.txt"), $Servidor, [Text.Encoding]::ASCII)
+    $dirFacthome = Join-Path $env:LOCALAPPDATA "FactHome"
+    New-Item -ItemType Directory -Force -Path $dirFacthome | Out-Null
+    [IO.File]::WriteAllText((Join-Path $dirFacthome "servidor-detectado.txt"), $Servidor, [Text.Encoding]::ASCII)
   } catch { }
 }
 
 # --------------------------------------------------------- Acceso de Caja
 # En el instalador NSIS integrado, Electron crea los accesos. No crear
 # un acceso de Edge/Chrome que pueda reemplazar el de escritorio.
-if ($env:FACTPOS_INSTALADOR -eq '1') {
+if ($env:FACTHOME_INSTALADOR -eq '1') {
   Paso "Caja de escritorio"
-  Listo "El instalador principal creara el acceso FactPOS Caja con Electron."
+  Listo "El instalador principal creara el acceso FactHome Caja con Electron."
 } else {
-  if ($SinServidor) { throw "No se encontró el servidor FactPOS en la red; escriba su dirección con -Servidor." }
+  if ($SinServidor) { throw "No se encontró el servidor FactHome en la red; escriba su dirección con -Servidor." }
   # --------------------------------------------------------- Navegador
   Paso "Navegador"
   $candidatos = @(
@@ -169,7 +169,7 @@ if ($env:FACTPOS_INSTALADOR -eq '1') {
   Listo $navegador
 
   # Perfil propio de la caja: así el modo kiosco y la impresión directa no chocan con el navegador personal
-  $perfil = "$env:LOCALAPPDATA\FactPOS\Caja"
+  $perfil = "$env:LOCALAPPDATA\FactHome\Caja"
   New-Item -ItemType Directory -Force -Path $perfil | Out-Null
   $url = "$Servidor/terminal/"
   $esEdge = $navegador -like "*msedge.exe"
@@ -193,13 +193,13 @@ if ($env:FACTPOS_INSTALADOR -eq '1') {
     $a.TargetPath = $navegador
     $a.Arguments = $argumentos
     $a.WorkingDirectory = Split-Path $navegador
-    $a.Description = "FactPOS Caja ($Servidor)"
+    $a.Description = "FactHome Caja ($Servidor)"
     $a.Save()
   }
-  Acceso "$([Environment]::GetFolderPath('Desktop'))\FactPOS Caja.lnk"
-  Listo "Escritorio: FactPOS Caja"
+  Acceso "$([Environment]::GetFolderPath('Desktop'))\FactHome Caja.lnk"
+  Listo "Escritorio: FactHome Caja"
   if (-not $SinInicioAutomatico) {
-    Acceso "$([Environment]::GetFolderPath('Startup'))\FactPOS Caja.lnk"
+    Acceso "$([Environment]::GetFolderPath('Startup'))\FactHome Caja.lnk"
     Listo "Se abrirá sola al encender el equipo"
   }
 
@@ -221,6 +221,6 @@ if ($Impresora) {
 }
 
 Write-Host "`n========================================================" -ForegroundColor Green
-Write-Host " Caja lista. Abra 'FactPOS Caja' en el escritorio y elija qué caja es."
+Write-Host " Caja lista. Abra 'FactHome Caja' en el escritorio y elija qué caja es."
 Write-Host " Para salir del modo pantalla completa: Alt + F4."
 Write-Host "========================================================`n" -ForegroundColor Green

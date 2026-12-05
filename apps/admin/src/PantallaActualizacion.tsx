@@ -14,7 +14,7 @@ interface Estado {
 const vcorta = (v: string | null | undefined) => versionCliente(v);
 // La versión vista se guarda POR SERVIDOR: si la pantalla habla con dos (p. ej. antes y después de iniciar sesión en otro),
 // comparar entre ellos cerraba la sesión sin motivo en un ciclo.
-const CLAVE_VERSION = "factpos.version-vista";
+const CLAVE_VERSION = "facthome.version-vista";
 const leer = (base: string) => { try { return localStorage.getItem(`${CLAVE_VERSION}:${base}`); } catch { return null; } };
 const guardar = (base: string, v: string) => { try { localStorage.setItem(`${CLAVE_VERSION}:${base}`, v); } catch { /* sin almacenamiento */ } };
 
@@ -63,9 +63,9 @@ export function PantallaActualizacion({ servidor, alCambiarVersion }: { servidor
           // Recargar la vuelve a buscar. Como mucho una vez cada 5 minutos para no entrar en un ciclo.
           sinRespuestaDesde.current ??= Date.now();
           if (Date.now() - sinRespuestaDesde.current > 90_000) {
-            let ultima = 0; try { ultima = Number(sessionStorage.getItem("factpos.recarga-actualizacion") ?? 0); } catch { /* sin almacenamiento */ }
+            let ultima = 0; try { ultima = Number(sessionStorage.getItem("facthome.recarga-actualizacion") ?? 0); } catch { /* sin almacenamiento */ }
             if (Date.now() - ultima > 5 * 60_000) {
-              try { sessionStorage.setItem("factpos.recarga-actualizacion", String(Date.now())); } catch { /* sin almacenamiento */ }
+              try { sessionStorage.setItem("facthome.recarga-actualizacion", String(Date.now())); } catch { /* sin almacenamiento */ }
               location.reload(); return;
             }
           }
@@ -113,7 +113,7 @@ export function PantallaActualizacion({ servidor, alCambiarVersion }: { servidor
   return (
     <div className="actualizando-fondo" role="alertdialog" aria-live="polite">
       <div className="actualizando-caja">
-        <h2>Actualizando FactPOS{e?.destino ? ` a la versión ${vcorta(e.destino)}` : ""}</h2>
+        <h2>Actualizando FactHome{e?.destino ? ` a la versión ${vcorta(e.destino)}` : ""}</h2>
         <p>{sinConexion ? "Reiniciando el servidor…" : e?.paso ?? "Preparando…"}</p>
         <div className={"actualizando-barra" + (pct == null || sinConexion ? " indeterminada" : "")}><b style={{ width: pct != null && !sinConexion ? `${Math.max(4, pct)}%` : undefined }} /></div>
         <p className="suave pequeno">No apague el equipo. Al terminar, el sistema se abrirá solo y le pedirá su usuario y contraseña.</p>

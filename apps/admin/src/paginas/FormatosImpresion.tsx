@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FORMATO_TICKET_BASE, PAPELES_TICKET, esHoja, formatoTicket, medidasTicket, type FormatoTicket } from "@factpos/compartido";
+import { FORMATO_TICKET_BASE, PAPELES_TICKET, esHoja, formatoTicket, medidasTicket, type FormatoTicket } from "@facthome/compartido";
 import { api } from "../api";
 import { Aviso, Encabezado } from "../ui";
 

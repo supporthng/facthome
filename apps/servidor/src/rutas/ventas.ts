@@ -5,7 +5,7 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import {
   validarPagos, uuidv7, cotizarCarrito, ErrorCarrito, tieneMesas, esFarmacia, type LineaCotizada as LineaCotizadaBase,
-} from "@factpos/compartido";
+} from "@facthome/compartido";
 import { enTransaccion, ErrorNegocio, pool } from "../db.js";
 import { contextoCaja, SQL_PRESENTACION, type ContextoCaja, type PresentacionVenta } from "../contexto.js";
 import { ofertasPara, validarCupon, bloquearOfertasConTope } from "../promociones.js";

@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { repartirPorLotes } from "../lotes.js";
 import { exigirFuncion } from "./central-seguridad.js";
@@ -175,7 +175,7 @@ export async function rutasCentralInventario(app: FastifyInstance) {
   });
 
   /**
-   * Lo que una importación anterior dejó en FactPOS (productos por prefijo de SKU y clientes con documento) con su existencia
+   * Lo que una importación anterior dejó en FactHome (productos por prefijo de SKU y clientes con documento) con su existencia
    * en la sucursal: el importador lo usa para ACTUALIZAR en vez de duplicar al cargar un backup nuevo (sin el tope de 500 de las listas).
    */
   app.get("/central/importacion/existentes", async (req) => {

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import { renovarSiToca } from "./licencia/cliente.js";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { avisoIncidentePorCorreo, incidentesPorCorreo, procesarEnvios } from "./correo/envios.js";
 import { versionActual } from "./actualizacion.js";
 import { pool } from "./db.js";
@@ -73,7 +73,7 @@ export function textoAviso(i: Incidente & { sucursal?: string | null; caja?: str
   const lugar = [i.empresa, i.sucursal, i.caja].filter(Boolean).join(" · ");
   const d = i.detalle ?? {};
   const lineas = [
-    `${fin ? "✅ RESUELTO" : i.gravedad === "ALTA" ? "🔴 ALERTA" : "🟡 AVISO"} FactPOS — ${fin ? i.titulo.replace("no se comunica con la nube", "volvió a comunicarse con la nube") : i.titulo}`,
+    `${fin ? "✅ RESUELTO" : i.gravedad === "ALTA" ? "🔴 ALERTA" : "🟡 AVISO"} FactHome — ${fin ? i.titulo.replace("no se comunica con la nube", "volvió a comunicarse con la nube") : i.titulo}`,
     lugar && `📍 ${lugar}`,
     `🕒 Desde ${hora(i.desde)}${i.hasta ? ` hasta ${hora(i.hasta)} (${duracion(i.desde, i.hasta)})` : ` · lleva ${duracion(i.desde, null)}`}`,
     typeof d.ventas === "number" && `🧾 Ventas hechas sin servidor: ${d.ventas}${d.monto ? ` (RD$${Number(d.monto).toLocaleString("es-DO", { minimumFractionDigits: 2 })})` : ""}`,
@@ -84,8 +84,8 @@ export function textoAviso(i: Incidente & { sucursal?: string | null; caja?: str
     i.tipo === "ERROR_SISTEMA" && typeof d.mensaje === "string" && `⚠ ${d.mensaje}`,
     i.tipo === "ERROR_SISTEMA" && typeof d.version === "string" && `🏷 Versión ${d.version}${typeof d.veces === "number" && d.veces > 1 ? ` · se repitió ${d.veces} veces` : ""}`,
     !fin && i.tipo === "ERROR_SISTEMA" && "El sistema detectó un error inesperado y lo reportó solo. Si se repite o afecta las ventas, reenvíe este mensaje al servicio técnico.",
-    !fin && i.tipo === "SUCURSAL_SIN_COMUNICACION" && "Revise: luz e internet de la tienda, que la PC del servidor esté encendida y el servicio «FactPOS Servidor» corriendo.",
-    !fin && i.tipo === "CAJA_SIN_SERVIDOR" && `La caja siguió vendiendo y ya envió sus ventas.${typeof d.causa === "string" ? "" : " Revise por qué se cayó el servidor (registro: C:\\FactPOS\\logs\\servidor.log)."}`,
+    !fin && i.tipo === "SUCURSAL_SIN_COMUNICACION" && "Revise: luz e internet de la tienda, que la PC del servidor esté encendida y el servicio «FactHome Servidor» corriendo.",
+    !fin && i.tipo === "CAJA_SIN_SERVIDOR" && `La caja siguió vendiendo y ya envió sus ventas.${typeof d.causa === "string" ? "" : " Revise por qué se cayó el servidor (registro: C:\\FactHome\\logs\\servidor.log)."}`,
     !fin && i.tipo === "RESPALDO_ATRASADO" && "Hace más de 24 horas que no se hace un respaldo. Revise el disco (espacio libre) y que el servidor esté encendido; en Administración › Respaldos puede hacer uno ahora.",
     !fin && i.tipo === "SERVIDOR_APAGADO" && "El servidor de la tienda estuvo apagado o reiniciándose. Revise la luz, el UPS y Windows Update.",
   ];
@@ -118,7 +118,7 @@ async function enviar(texto: string, i: unknown, empresaId: string | null) {
     tareas.push(fetch("https://api.resend.com/emails", {
       method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${resend}` },
       body: JSON.stringify({
-        from: process.env.CORREO_DESDE ?? "FactPOS <onboarding@resend.dev>",
+        from: process.env.CORREO_DESDE ?? "FactHome <onboarding@resend.dev>",
         to: correo.split(",").map((x) => x.trim()),
         subject: texto.split("\n")[0], text: texto,
       }), signal: AbortSignal.timeout(15000),
@@ -323,10 +323,10 @@ export async function causaProbable(desde: string, hasta: string, fallo?: string
   const lo = fallo ? ` (${TEXTO_FALLO[fallo] ?? fallo})` : "";
   if (e?.tipo === "SERVIDOR_LENTO") return { codigo: "SERVIDOR_LENTO", causa: `El servidor se quedó ocupado unos ${e.detalle?.segundos ?? "varios"} segundos sin responder (una tarea pesada: respaldo, reporte grande o la PC saturada). Si se repite, revise que la PC del servidor no esté haciendo otras cosas pesadas.` };
   switch (e?.motivo) {
-    case "ACTUALIZACION": return { codigo: "ACTUALIZACION", causa: "El servidor se reinició para instalar una actualización de FactPOS. Es normal y dura 1 o 2 minutos." };
+    case "ACTUALIZACION": return { codigo: "ACTUALIZACION", causa: "El servidor se reinició para instalar una actualización de FactHome. Es normal y dura 1 o 2 minutos." };
     case "ERROR_FATAL": return { codigo: "ERROR_FATAL", causa: `El servidor se cerró por un error interno: «${String(e.detalle?.error ?? "sin detalle")}». Reenvíe este aviso al servicio técnico.` };
     case "REINICIO_WINDOWS": return { codigo: "REINICIO_WINDOWS", causa: "La PC del servidor se reinició o se apagó (Windows Update, corte de luz o reinicio manual). Revise el UPS y desactive el reinicio automático por actualizaciones de Windows." };
-    case "SERVICIO_REINICIADO": return { codigo: "SERVICIO_REINICIADO", causa: "El programa del servidor se detuvo y volvió a arrancar sin reiniciar la PC (alguien lo cerró, el antivirus o una falla que no dejó error). Revise C:\\FactPOS\\logs\\servidor.log." };
+    case "SERVICIO_REINICIADO": return { codigo: "SERVICIO_REINICIADO", causa: "El programa del servidor se detuvo y volvió a arrancar sin reiniciar la PC (alguien lo cerró, el antivirus o una falla que no dejó error). Revise C:\\FactHome\\logs\\servidor.log." };
   }
   return { codigo: "RED", causa: `El servidor no se reinició ni se bloqueó en ese rato${lo}: lo más probable es la red entre esa caja y el servidor (WiFi, cable, switch o router) o la propia caja.` };
 }

@@ -1,7 +1,7 @@
-// FactPOS Caja: guarda la pantalla de la caja para poder abrirla aunque el
+// FactHome Caja: guarda la pantalla de la caja para poder abrirla aunque el
 // servidor de la sucursal esté caído (contingencia). Los datos nunca se guardan
 // aquí: los maneja la caja en su almacén local.
-const CACHE = "factpos-caja-v4";
+const CACHE = "facthome-caja-v4";
 const BASE = new URL("./", self.location).pathname; // /terminal/
 
 // Al instalar se guarda la página y TODOS sus archivos (js, css, letras, íconos)
@@ -31,7 +31,7 @@ self.addEventListener("install", (e) => {
 });
 self.addEventListener("message", (e) => { if (e.data === "guardar") guardarTodo().catch(() => {}); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("factpos-caja-") && k !== CACHE).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("facthome-caja-") && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

@@ -1,7 +1,7 @@
 import { ImpresionTerminal, hayModuloImpresion } from "./Impresion";
 import { abrirPantallaCliente } from "./pantalla-cliente";
 import { useEffect, useMemo, useState } from "react";
-import { precioPara, type Catalogo, type ProductoCatalogo } from "@factpos/compartido";
+import { precioPara, type Catalogo, type ProductoCatalogo } from "@facthome/compartido";
 import { api, rd, type Ajustes } from "./api";
 import type { ConfigCaja, Usuario } from "./App";
 import { Modal, TamanoPantalla, type Cliente } from "./Venta";

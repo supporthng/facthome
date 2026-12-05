@@ -225,7 +225,7 @@ export async function crearApp() {
 
     // Caja: toda operación que cambia algo necesita la sesión del cajero en ESA caja
     const esCaja = ruta.startsWith("/cajas/") || ruta.startsWith("/delivery/");
-    // Cerrar FactPOS desde la pantalla del PIN (nadie ha entrado todavía): el PIN del supervisor o administrador es la prueba
+    // Cerrar FactHome desde la pantalla del PIN (nadie ha entrado todavía): el PIN del supervisor o administrador es la prueba
     const permisoPedido = (req.body as { permiso?: unknown } | null | undefined)?.permiso;
     const salirSinSesion = metodo === "POST" && /^\/cajas\/[^/]+\/autorizar$/.test(ruta)
       && (permisoPedido === "caja.salir" || permisoPedido === "caja.cambiar_servidor");
@@ -256,7 +256,7 @@ export async function crearApp() {
     return rep.code(500).send({ error: "Error interno del servidor" });
   });
 
-  /** Para que las cajas (y quien instala) confirmen que esto es un servidor FactPOS y vean sus direcciones. */
+  /** Para que las cajas (y quien instala) confirmen que esto es un servidor FactHome y vean sus direcciones. */
   app.get("/descubrir", async () => datosDescubrimiento(config.puerto));
 
   app.get("/salud", async (req, rep) => {

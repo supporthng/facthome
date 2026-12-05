@@ -1,5 +1,5 @@
 /**
- * Sitio web público de FactPOS: lo que comparten todas sus páginas (estilos, menú y pie).
+ * Sitio web público de FactHome: lo que comparten todas sus páginas (estilos, menú y pie).
  * Las páginas son plantillas de texto: sin comillas invertidas, sin «${» y sin barras invertidas en el HTML ni en el script.
  * El texto «__BASE__» se cambia, al servir la página, por el dominio con el que se entró.
  */
@@ -183,7 +183,7 @@ export function cabecera(activa: string): string {
   const arriba = ENLACES.filter((e) => e[2] !== "inicio").map((e) => `<a href="${e[0]}"${e[2] === activa ? ' class="on"' : ""}>${e[1]}</a>`).join("");
   const movil = ENLACES.map((e) => `<a href="${e[0]}"${e[2] === activa ? ' class="on"' : ""}>${e[1]}</a>`).join("");
   return `<header class="nav"><div class="cont">
-  <a class="logo" href="/"><img src="/iconos/factpos-192.png" alt="" width="32" height="32"><span>Fact<b>POS</b></span></a>
+  <a class="logo" href="/"><img src="/iconos/facthome-192.png" alt="" width="32" height="32"><span>Fact<b>POS</b></span></a>
   <nav aria-label="Principal">${arriba}</nav>
   <a class="btn p" href="/entrar#inicio">Iniciar sesión</a>
   <details class="menu-mov"><summary>Menú</summary><div>${movil}</div></details>
@@ -191,7 +191,7 @@ export function cabecera(activa: string): string {
 }
 
 export function pie(): string {
-  return `<footer><div class="cont"><span>© FactPOS · Punto de venta y facturación electrónica</span><span style="display:flex;gap:18px;flex-wrap:wrap"><a href="/funciones">Funciones</a><a href="/facturacion-electronica">Facturación electrónica</a><a href="/demo">Demo</a><a href="/entrar#inicio">Iniciar sesión</a></span></div></footer>`;
+  return `<footer><div class="cont"><span>© FactHome · Punto de venta y facturación electrónica</span><span style="display:flex;gap:18px;flex-wrap:wrap"><a href="/funciones">Funciones</a><a href="/facturacion-electronica">Facturación electrónica</a><a href="/demo">Demo</a><a href="/entrar#inicio">Iniciar sesión</a></span></div></footer>`;
 }
 
 /** Documento completo de una página del sitio. `ruta` es la dirección (por ejemplo «/funciones»). */
@@ -205,12 +205,12 @@ export function documento(o: { ruta: string; titulo: string; descripcion: string
 <meta name="description" content="${o.descripcion}">
 <link rel="canonical" href="__BASE__${o.ruta}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="FactPOS">
+<meta property="og:site_name" content="FactHome">
 <meta property="og:locale" content="es_DO">
 <meta property="og:title" content="${o.titulo}">
 <meta property="og:description" content="${o.descripcion}">
 <meta property="og:url" content="__BASE__${o.ruta}">
-<meta property="og:image" content="__BASE__/iconos/factpos-512.png">
+<meta property="og:image" content="__BASE__/iconos/facthome-512.png">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#0b1218">
 <link rel="icon" href="/favicon.ico">

@@ -1,4 +1,4 @@
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool } from "../db.js";
 import { reporteTurno } from "../rutas/cierre.js";
 import { correoListo, enviarCorreo } from "./transporte.js";
@@ -33,7 +33,7 @@ export async function marcaDe(empresaId: string): Promise<Marca> {
     [empresaId],
   );
   const f = r.rows[0];
-  return { empresa: f?.empresa ?? "FactPOS", color: f?.color ?? "#0f766e", logo: f?.logo ?? null };
+  return { empresa: f?.empresa ?? "FactHome", color: f?.color ?? "#0f766e", logo: f?.logo ?? null };
 }
 
 /** Arma el correo de un envío a partir de su tipo y su clave (el id del turno, la fecha…). */

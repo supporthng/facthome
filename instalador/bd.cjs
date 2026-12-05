@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /*
- * Herramientas de base de datos del instalador de FactPOS (reemplazan a psql y pg_dump,
+ * Herramientas de base de datos del instalador de FactHome (reemplazan a psql y pg_dump,
  * que no vienen con el PostgreSQL incluido en el instalador).
- * Usa la librería "pg" de FactPOS: se ejecuta desde C:\FactPOS\instalador\bd.cjs.
+ * Usa la librería "pg" de FactHome: se ejecuta desde C:\FactHome\instalador\bd.cjs.
  *
  *   node bd.cjs probar     <url>                         → código 0 si conecta
  *   node bd.cjs sql        <url> "<sentencia>"           → imprime la primera columna de la primera fila
- *   node bd.cjs preparar   <url-postgres> <clave-factpos> → crea/actualiza el usuario y la base factpos
+ *   node bd.cjs preparar   <url-postgres> <clave-facthome> → crea/actualiza el usuario y la base facthome
  *   node bd.cjs respaldar  <url> <archivo.fpbak>          → copia de los datos (comprimida y CIFRADA)
  *   node bd.cjs restaurar  <url-postgres> <archivo.fpbak> → carga la copia en una base con las mismas migraciones
  *   node bd.cjs descifrar  <archivo.fpbak> <destino>      → copia sin cifrar (solo gzip)
@@ -25,11 +25,11 @@ const readline = require("node:readline");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 
-const FORMATO = "factpos-respaldo-1";
+const FORMATO = "facthome-respaldo-1";
 
 /*
  * Cifrado de los respaldos (AES-256-GCM). Archivo: MARCA (9 bytes) + IV (12) + datos cifrados (gzip) + etiqueta (16).
- * La clave es propia de cada instalación: variable FACTPOS_CLAVE_RESPALDO (64 hex) o el archivo clave-respaldo.key
+ * La clave es propia de cada instalación: variable FACTHOME_CLAVE_RESPALDO (64 hex) o el archivo clave-respaldo.key
  * junto a .env (solo administradores). Sin la clave el respaldo no se puede leer ni restaurar: guárdela aparte
  * (node instalador\bd.cjs clave). Los respaldos anteriores, sin cifrar, se siguen pudiendo restaurar.
  */
@@ -57,14 +57,14 @@ function conReparo(accion) {
   }
 }
 function claveRespaldo(crear) {
-  const env = (process.env.FACTPOS_CLAVE_RESPALDO || "").trim();
-  if (env) { if (!HEX64.test(env)) throw new Error("FACTPOS_CLAVE_RESPALDO no es una clave válida (64 caracteres hexadecimales)"); return Buffer.from(env, "hex"); }
+  const env = (process.env.FACTHOME_CLAVE_RESPALDO || "").trim();
+  if (env) { if (!HEX64.test(env)) throw new Error("FACTHOME_CLAVE_RESPALDO no es una clave válida (64 caracteres hexadecimales)"); return Buffer.from(env, "hex"); }
   if (existeClave()) {
     const t = conReparo(() => fs.readFileSync(ARCHIVO_CLAVE, "utf8")).trim();
     if (!HEX64.test(t)) throw new Error(`El archivo ${ARCHIVO_CLAVE} no tiene una clave válida`);
     return Buffer.from(t, "hex");
   }
-  if (!crear) throw new Error(`Este respaldo está cifrado y no hay clave: falta ${ARCHIVO_CLAVE} (o la variable FACTPOS_CLAVE_RESPALDO con la clave de la instalación que lo hizo)`);
+  if (!crear) throw new Error(`Este respaldo está cifrado y no hay clave: falta ${ARCHIVO_CLAVE} (o la variable FACTHOME_CLAVE_RESPALDO con la clave de la instalación que lo hizo)`);
   const k = crypto.randomBytes(32);
   fs.writeFileSync(ARCHIVO_CLAVE, k.toString("hex") + "\r\n", { mode: 0o600 });
   restringir(ARCHIVO_CLAVE);
@@ -123,18 +123,18 @@ async function sql(url, sentencia) {
   } finally { await c.end(); }
 }
 
-/** Usuario factpos con la clave dada y base factpos de su propiedad; comprueba que entra. */
+/** Usuario facthome con la clave dada y base facthome de su propiedad; comprueba que entra. */
 async function preparar(urlAdmin, clave) {
-  if (!/^[A-Za-z0-9]{8,}$/.test(clave)) throw new Error("La clave de factpos debe ser alfanumérica (8 o más caracteres)");
+  if (!/^[A-Za-z0-9]{8,}$/.test(clave)) throw new Error("La clave de facthome debe ser alfanumérica (8 o más caracteres)");
   const c = await conectar(urlAdmin);
   try {
-    const rol = await c.query("SELECT 1 FROM pg_roles WHERE rolname = 'factpos'");
-    await c.query(`${rol.rowCount ? "ALTER" : "CREATE"} ROLE factpos WITH LOGIN PASSWORD ${literal(clave)}`);
-    const base = await c.query("SELECT 1 FROM pg_database WHERE datname = 'factpos'");
-    if (!base.rowCount) await c.query("CREATE DATABASE factpos OWNER factpos ENCODING 'UTF8' TEMPLATE template0");
+    const rol = await c.query("SELECT 1 FROM pg_roles WHERE rolname = 'facthome'");
+    await c.query(`${rol.rowCount ? "ALTER" : "CREATE"} ROLE facthome WITH LOGIN PASSWORD ${literal(clave)}`);
+    const base = await c.query("SELECT 1 FROM pg_database WHERE datname = 'facthome'");
+    if (!base.rowCount) await c.query("CREATE DATABASE facthome OWNER facthome ENCODING 'UTF8' TEMPLATE template0");
   } finally { await c.end(); }
   const u = new URL(urlAdmin);
-  u.username = "factpos"; u.password = clave; u.pathname = "/factpos";
+  u.username = "facthome"; u.password = clave; u.pathname = "/facthome";
   await probar(u.toString());
 }
 
@@ -208,7 +208,7 @@ async function restaurar(urlAdmin, archivo) {
       }
       const o = JSON.parse(linea);
       if (!cab) {
-        if (o.formato !== FORMATO) throw new Error("El archivo no es un respaldo de FactPOS");
+        if (o.formato !== FORMATO) throw new Error("El archivo no es un respaldo de FactHome");
         cab = o;
         const tiene = (await c.query("SELECT nombre FROM schema_migraciones ORDER BY nombre")).rows.map((r) => r.nombre);
         const faltan = cab.migraciones.filter((m) => !tiene.includes(m));
@@ -249,7 +249,7 @@ function limpiar(carpeta, dias) {
   const limite = Date.now() - Number(dias) * 86400e3;
   let borrados = 0;
   for (const n of fs.existsSync(carpeta) ? fs.readdirSync(carpeta) : []) {
-    if (!/^factpos-auto-.*\.(fpbak|dump)$/.test(n)) continue;   // solo los automáticos
+    if (!/^facthome-auto-.*\.(fpbak|dump)$/.test(n)) continue;   // solo los automáticos
     const f = path.join(carpeta, n);
     if (fs.statSync(f).mtimeMs < limite) { fs.rmSync(f); borrados++; }
   }

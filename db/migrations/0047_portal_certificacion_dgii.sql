@@ -1,8 +1,8 @@
--- Portal de FactPOS: avance de la certificación del SOFTWARE ante la DGII (una sola, no por cliente).
+-- Portal de FactHome: avance de la certificación del SOFTWARE ante la DGII (una sola, no por cliente).
 CREATE TABLE IF NOT EXISTS portal_certificacion_dgii (
     id               INT PRIMARY KEY CHECK (id = 1),
     tipo_registro    VARCHAR(20) NOT NULL DEFAULT 'EMISOR' CHECK (tipo_registro IN ('EMISOR','PROVEEDOR')),
-    software_nombre  VARCHAR(80) NOT NULL DEFAULT 'FactPOS',
+    software_nombre  VARCHAR(80) NOT NULL DEFAULT 'FactHome',
     software_version VARCHAR(40),
     url_recepcion    TEXT,
     url_aprobacion   TEXT,

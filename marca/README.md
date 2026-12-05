@@ -1,10 +1,10 @@
-# Marca FactPOS
+# Marca FactHome
 
-- `factpos.svg` · ícono principal (app, escritorio, pestaña)
-- `factpos-simbolo.svg` · símbolo sin fondo, para fondos oscuros
-- `factpos-maskable.svg` · ícono para instalar en Android (zona segura)
-- `factpos-mono.svg` · un solo color (ticket térmico, sellos, documentos)
-- `factpos.ico` · Windows, 10 tamaños (16 a 256 px)
+- `facthome.svg` · ícono principal (app, escritorio, pestaña)
+- `facthome-simbolo.svg` · símbolo sin fondo, para fondos oscuros
+- `facthome-maskable.svg` · ícono para instalar en Android (zona segura)
+- `facthome-mono.svg` · un solo color (ticket térmico, sellos, documentos)
+- `facthome.ico` · Windows, 10 tamaños (16 a 256 px)
 
 Idea: la **F** de Factura dentro de un anillo (la facturación electrónica es el corazón
 del sistema). El anillo de cuatro colores representa el sistema camaleón; dentro de la

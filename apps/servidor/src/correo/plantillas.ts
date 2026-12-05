@@ -38,7 +38,7 @@ function base(m: Marca, titulo: string, subtitulo: string, cuerpo: string, pie: 
   <div style="font-size:14px;color:${COLOR.suave}">${subtitulo}</div>
 </td></tr>
 <tr><td style="padding:12px 24px 22px">${cuerpo}</td></tr>
-<tr><td style="padding:14px 24px;border-top:1px solid ${COLOR.borde};font-size:12px;color:${COLOR.suave};line-height:1.5">${pie}${paraCliente ? "" : `<br>Enviado por FactPOS · <span style="color:${acento}">Administración › Correo y envíos</span> para cambiar quién lo recibe.`}</td></tr>
+<tr><td style="padding:14px 24px;border-top:1px solid ${COLOR.borde};font-size:12px;color:${COLOR.suave};line-height:1.5">${pie}${paraCliente ? "" : `<br>Enviado por FactHome · <span style="color:${acento}">Administración › Correo y envíos</span> para cambiar quién lo recibe.`}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -175,11 +175,11 @@ ${d.incidentes.length ? seccion("Incidentes") + `<p style="font-size:14px;line-h
 
 // ------------------------------------------------------------------ PRUEBA
 export function correoPrueba(m: Marca, usuario: string) {
-  const cuerpo = `<p style="font-size:15px;line-height:1.6;margin:0">Si está leyendo esto, la conexión de correo de FactPOS funciona. Los cierres de caja y los resúmenes diarios saldrán desde esta misma cuenta.</p>`;
+  const cuerpo = `<p style="font-size:15px;line-height:1.6;margin:0">Si está leyendo esto, la conexión de correo de FactHome funciona. Los cierres de caja y los resúmenes diarios saldrán desde esta misma cuenta.</p>`;
   return {
-    asunto: "Correo de prueba de FactPOS",
+    asunto: "Correo de prueba de FactHome",
     html: base(m, "La conexión de correo funciona", `Prueba enviada por ${esc(usuario)}`, cuerpo, ""),
-    texto: `La conexión de correo de FactPOS funciona. Prueba enviada por ${usuario}.`,
+    texto: `La conexión de correo de FactHome funciona. Prueba enviada por ${usuario}.`,
   };
 }
 
@@ -189,7 +189,7 @@ export function correoRecuperacion(m: Marca, nombre: string, codigo: string) {
 <p style="font-size:30px;letter-spacing:8px;font-weight:700;margin:0 0 14px;font-family:monospace">${esc(codigo)}</p>
 <p style="font-size:13px;line-height:1.6;margin:0;color:#64748b">Si usted no lo pidió, ignore este correo: su contraseña sigue igual.</p>`;
   return {
-    asunto: "Código para recuperar su contraseña de FactPOS",
+    asunto: "Código para recuperar su contraseña de FactHome",
     html: base(m, "Recupere su contraseña", "Código de un solo uso", cuerpo, ""),
     texto: `Hola ${nombre}, su código para elegir una contraseña nueva es ${codigo}. Vale 15 minutos y sirve una sola vez. Si usted no lo pidió, ignore este correo.`,
   };
@@ -277,12 +277,12 @@ ${f.notas ? `<p style="font-size:14px;line-height:1.5;margin:0 0 6px"><b>Notas:<
 export function correoVencimiento(m: Marca, cliente: string, vence: string, dias: number) {
   const cuando = dias <= 0 ? "vence hoy" : dias === 1 ? "vence mañana" : `vence en ${dias} días`;
   const cuerpo = `<p style="font-size:15px;line-height:1.6;margin:0 0 10px">Hola, ${esc(cliente)}.</p>
-<p style="font-size:15px;line-height:1.6;margin:0 0 10px">Le avisamos que su licencia de FactPOS <b>${cuando}</b> (${esc(fechaLarga(vence))}).</p>
+<p style="font-size:15px;line-height:1.6;margin:0 0 10px">Le avisamos que su licencia de FactHome <b>${cuando}</b> (${esc(fechaLarga(vence))}).</p>
 <p style="font-size:15px;line-height:1.6;margin:0">Para renovarla sin interrupciones, responda este correo o comuníquese con nosotros. Su sistema seguirá funcionando mientras tanto.</p>`;
   return {
-    asunto: dias <= 0 ? "Su licencia de FactPOS vence hoy" : `Su licencia de FactPOS vence en ${dias} día${dias === 1 ? "" : "s"}`,
+    asunto: dias <= 0 ? "Su licencia de FactHome vence hoy" : `Su licencia de FactHome vence en ${dias} día${dias === 1 ? "" : "s"}`,
     html: base(m, "Su licencia está por vencer", esc(cliente), cuerpo, ""),
-    texto: `Hola, ${cliente}. Su licencia de FactPOS ${cuando} (${vence}). Para renovarla, responda este correo o comuníquese con nosotros.`,
+    texto: `Hola, ${cliente}. Su licencia de FactHome ${cuando} (${vence}). Para renovarla, responda este correo o comuníquese con nosotros.`,
   };
 }
 

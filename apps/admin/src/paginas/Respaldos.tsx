@@ -3,7 +3,7 @@ import { api, puede } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
 
 /**
- * Respaldos: copia automática en este equipo, copia extra (USB, OneDrive o Google Drive) y copia cifrada en la nube de FactPOS.
+ * Respaldos: copia automática en este equipo, copia extra (USB, OneDrive o Google Drive) y copia cifrada en la nube de FactHome.
  * Desde aquí también se restaura un respaldo.
  */
 interface Fila { id: string; archivo: string; tipo: "AUTO" | "MANUAL" | "SEGURIDAD"; tamano: number; filas: number | null; creado: string; borrado: boolean; extra: string; extraError: string | null; nube: string; nubeError: string | null }
@@ -105,7 +105,7 @@ export function Respaldos() {
           Cada respaldo se copia también a esta carpeta. Si es una carpeta de OneDrive o de Google Drive, esa aplicación la sube a la nube de su cuenta.
           Para una memoria USB, déjela conectada.
         </p>
-        <input className="mono" style={{ width: "100%" }} value={f.carpetaExtra ?? ""} placeholder="Ej.: E:\Respaldos  o  C:\Users\Dueño\OneDrive\FactPOS-Respaldos" disabled={!admin}
+        <input className="mono" style={{ width: "100%" }} value={f.carpetaExtra ?? ""} placeholder="Ej.: E:\Respaldos  o  C:\Users\Dueño\OneDrive\FactHome-Respaldos" disabled={!admin}
           onChange={(e) => setF({ ...f, carpetaExtra: e.target.value })} />
         {datos.onedrive.length > 0 && (
           <div className="en-linea" style={{ marginTop: 6, flexWrap: "wrap" }}>
@@ -113,9 +113,9 @@ export function Respaldos() {
           </div>
         )}
 
-        <h3>Copia en la nube de FactPOS</h3>
+        <h3>Copia en la nube de FactHome</h3>
         <p className="suave pequeno" style={{ marginTop: 0 }}>
-          Va incluida en su plan. El respaldo sale <b>cifrado</b> de este equipo: ni FactPOS puede leerlo. Si se pierde el equipo, se recupera con la clave de recuperación.
+          Va incluida en su plan. El respaldo sale <b>cifrado</b> de este equipo: ni FactHome puede leerlo. Si se pierde el equipo, se recupera con la clave de recuperación.
         </p>
         <label className="en-linea"><input type="checkbox" checked={f.nubeActiva} disabled={!admin} onChange={(e) => setF({ ...f, nubeActiva: e.target.checked })} /> Guardar una copia cifrada en la nube</label>
         {datos.config.nubeConClave && <button className="boton" style={{ marginTop: 6 }} disabled={!admin} onClick={verClave}>Ver clave de recuperación</button>}
@@ -157,7 +157,7 @@ export function Respaldos() {
 
       {datos.config.nubeActiva && (
         <div className="panel">
-          <h3 style={{ marginTop: 0 }}>Respaldos en la nube de FactPOS</h3>
+          <h3 style={{ marginTop: 0 }}>Respaldos en la nube de FactHome</h3>
           {errNube && <p className="texto-alerta">{errNube}</p>}
           {nube && <p className={nube.usadoMb / (nube.maxGb * 1024) >= 0.8 ? "texto-alerta pequeno" : "suave pequeno"} style={{ marginTop: 0 }}>
             Usa {nube.usadoMb} MB de {nube.maxGb} GB{nube.usadoMb / (nube.maxGb * 1024) >= 0.8 ? " · le queda poco espacio" : ""}. Se conservan los últimos 30 y uno por mes durante un año.{" "}

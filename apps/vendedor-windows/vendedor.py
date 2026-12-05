@@ -1,8 +1,8 @@
-"""FactPOS Vendedor para Windows: la terminal de ventas (pantalla «Vender») del servidor de la tienda, en una ventana propia.
+"""FactHome Vendedor para Windows: la terminal de ventas (pantalla «Vender») del servidor de la tienda, en una ventana propia.
 
-Busca solo el servidor de FactPOS en la red de la tienda (aviso por UDP, «factpos.local» y, si hace falta, un barrido de la
+Busca solo el servidor de FactHome en la red de la tienda (aviso por UDP, «facthome.local» y, si hace falta, un barrido de la
 red local) y abre http://<servidor>:3000/admin/#vender. La dirección encontrada se recuerda en
-%APPDATA%\\FactPOSVendedor\\config.json; si el servidor cambia de dirección se vuelve a buscar. Todo funciona sin internet.
+%APPDATA%\\FactHomeVendedor\\config.json; si el servidor cambia de dirección se vuelve a buscar. Todo funciona sin internet.
 """
 import concurrent.futures
 import json
@@ -21,7 +21,7 @@ VERSION = "1.0.0"
 PORTAL = "https://factpos.app/"
 PUERTO = 3000
 PUERTO_AVISO = 41234
-CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FactPOSVendedor")
+CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FactHomeVendedor")
 CONFIG = os.path.join(CARPETA, "config.json")
 WEBVIEW = os.path.join(CARPETA, "webview")
 
@@ -33,10 +33,10 @@ button.s{background:#e8edf1;color:#10202e}#e{color:#c0362c;font-weight:700;min-h
 
 PAGINA_BUSCANDO = """<!doctype html><meta charset="utf-8">""" + ESTILO + """<body style="flex-direction:column;font-weight:600;font-size:22px;text-align:center">
 <div style="width:36px;height:36px;border:4px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:g 1s linear infinite;margin-bottom:18px"></div>
-FactPOS Vendedor<div style="font-weight:400;font-size:14px;opacity:.75;margin-top:6px">Buscando el servidor de la tienda…</div><style>@keyframes g{to{transform:rotate(360deg)}}</style>"""
+FactHome Vendedor<div style="font-weight:400;font-size:14px;opacity:.75;margin-top:6px">Buscando el servidor de la tienda…</div><style>@keyframes g{to{transform:rotate(360deg)}}</style>"""
 
 PAGINA_MANUAL = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">""" + ESTILO + """</head><body><form class="c" id="f">
-<h1>FactPOS Vendedor</h1>
+<h1>FactHome Vendedor</h1>
 <p>No encontramos el servidor de la tienda en esta red. Revisa que la computadora esté conectada al mismo Wi-Fi o cable que el servidor y que este encendido. Si lo conoces, escribe su dirección (por ejemplo <b>192.168.1.10</b>).</p>
 <input id="v" placeholder="192.168.1.10" value="__VALOR__">
 <div id="e">__ERROR__</div>
@@ -85,23 +85,23 @@ def normalizar(texto):
     return "%s://%s:%d" % (u.scheme, u.hostname, u.port or PUERTO)
 
 
-def es_factpos(base, espera=1.5):
-    """True si en esa dirección responde un servidor FactPOS (/descubrir)."""
+def es_facthome(base, espera=1.5):
+    """True si en esa dirección responde un servidor FactHome (/descubrir)."""
     try:
         with urllib.request.urlopen(base + "/descubrir", timeout=espera) as r:
-            return json.load(r).get("producto") == "FactPOS"
+            return json.load(r).get("producto") == "FactHome"
     except Exception:
         return False
 
 
 def por_aviso(espera=2.0):
-    """Pregunta por UDP («FACTPOS?») a toda la red: el servidor contesta con sus direcciones."""
+    """Pregunta por UDP («FACTHOME?») a toda la red: el servidor contesta con sus direcciones."""
     hallados = []
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         s.settimeout(0.4)
-        s.sendto(b"FACTPOS?", ("255.255.255.255", PUERTO_AVISO))
+        s.sendto(b"FACTHOME?", ("255.255.255.255", PUERTO_AVISO))
         fin = time.time() + espera
         while time.time() < fin:
             try:
@@ -112,7 +112,7 @@ def por_aviso(espera=2.0):
                 d = json.loads(datos.decode("utf-8"))
             except Exception:
                 continue
-            if d.get("producto") != "FactPOS":
+            if d.get("producto") != "FactHome":
                 continue
             hallados.extend(d.get("direcciones") or ["http://%s:%s" % (quien[0], d.get("puerto", PUERTO))])
     except Exception:
@@ -141,23 +141,23 @@ def barrido():
     prefijo = ip.rsplit(".", 1)[0]
     candidatas = ["http://%s.%d:%d" % (prefijo, n, PUERTO) for n in range(1, 255)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=64) as ex:
-        for base, ok in zip(candidatas, ex.map(lambda b: es_factpos(b, 0.8), candidatas)):
+        for base, ok in zip(candidatas, ex.map(lambda b: es_facthome(b, 0.8), candidatas)):
             if ok:
                 return base
     return None
 
 
 def encontrar_servidor():
-    """Orden: la última dirección que funcionó → aviso por UDP → factpos.local → barrido de la red."""
+    """Orden: la última dirección que funcionó → aviso por UDP → facthome.local → barrido de la red."""
     guardada = leer_config().get("servidor")
-    if guardada and es_factpos(guardada):
+    if guardada and es_facthome(guardada):
         return guardada
     for d in por_aviso():
         b = normalizar(d)
-        if b and es_factpos(b):
+        if b and es_facthome(b):
             return b
-    b = "http://factpos.local:%d" % PUERTO
-    if es_factpos(b, 2.5):
+    b = "http://facthome.local:%d" % PUERTO
+    if es_facthome(b, 2.5):
         return b
     return barrido()
 
@@ -171,8 +171,8 @@ class Api:
 
     def manual(self, texto):
         b = normalizar(texto)
-        if not b or not es_factpos(b, 3):
-            return {"error": "No hay un servidor FactPOS en esa dirección. Revísala e inténtalo de nuevo."}
+        if not b or not es_facthome(b, 3):
+            return {"error": "No hay un servidor FactHome en esa dirección. Revísala e inténtalo de nuevo."}
         guardar_config(b)
         self.ventana.load_url(direccion_venta(b))
         return {"ok": True}
@@ -214,12 +214,12 @@ def hay_version_nueva(actual, publicada):
 
 
 def compilacion_publicada():
-    r = urllib.request.urlopen(urllib.request.Request(PORTAL + "licencias/version-verificador/vendedor-windows", headers={"User-Agent": "FactPOSVendedor/" + VERSION}), timeout=15)
+    r = urllib.request.urlopen(urllib.request.Request(PORTAL + "licencias/version-verificador/vendedor-windows", headers={"User-Agent": "FactHomeVendedor/" + VERSION}), timeout=15)
     return int(json.load(r)["version"])
 
 
 def descargar_instalador(destino):
-    pedido = urllib.request.Request(PORTAL + "licencias/descargar-verificador/vendedor-windows", headers={"User-Agent": "FactPOSVendedor/" + VERSION})
+    pedido = urllib.request.Request(PORTAL + "licencias/descargar-verificador/vendedor-windows", headers={"User-Agent": "FactHomeVendedor/" + VERSION})
     with urllib.request.urlopen(pedido, timeout=60) as r, open(destino, "wb") as f:
         while True:
             trozo = r.read(1 << 20)
@@ -242,10 +242,10 @@ def buscar_actualizacion():
         if not hay_version_nueva(actual, publicada):
             return
         if not api.ventana.create_confirmation_dialog(
-                "FactPOS Vendedor",
-                "Hay una versión nueva de FactPOS Vendedor (compilación %d; esta es la %d).\n\n¿Actualizar ahora? La app se cerrará y se abrirá sola en unos segundos." % (publicada, actual)):
+                "FactHome Vendedor",
+                "Hay una versión nueva de FactHome Vendedor (compilación %d; esta es la %d).\n\n¿Actualizar ahora? La app se cerrará y se abrirá sola en unos segundos." % (publicada, actual)):
             return
-        ruta = os.path.join(tempfile.gettempdir(), "Instalador_Vendedor_FactPOS_nuevo.exe")
+        ruta = os.path.join(tempfile.gettempdir(), "Instalador_Vendedor_FactHome_nuevo.exe")
         descargar_instalador(ruta)
         subprocess.Popen([ruta, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"], close_fds=True)
         os._exit(0)
@@ -260,7 +260,7 @@ def salir():
 def main():
     os.makedirs(WEBVIEW, exist_ok=True)
     ventana = webview.create_window(
-        "FactPOS Vendedor", html=PAGINA_BUSCANDO, js_api=api, width=1280, height=820, min_size=(900, 600),
+        "FactHome Vendedor", html=PAGINA_BUSCANDO, js_api=api, width=1280, height=820, min_size=(900, 600),
         background_color="#0E1B26", confirm_close=False)
     api.ventana = ventana
     webview.settings["ALLOW_DOWNLOADS"] = True

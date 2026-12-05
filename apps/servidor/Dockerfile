@@ -1,4 +1,4 @@
-# Servidor FactPOS: API + base de datos local + apps web (Terminal y, en la nube, Administración)
+# Servidor FactHome: API + base de datos local + apps web (Terminal y, en la nube, Administración)
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
@@ -23,7 +23,7 @@ COPY --from=build /app/apps/terminal/package.json apps/terminal/
 COPY --from=build /app/apps/terminal/dist apps/terminal/dist
 COPY --from=build /app/apps/admin/package.json apps/admin/
 COPY --from=build /app/apps/admin/dist apps/admin/dist
-RUN npm ci --omit=dev -w @factpos/servidor -w @factpos/compartido
+RUN npm ci --omit=dev -w @facthome/servidor -w @facthome/compartido
 COPY db/migrations db/migrations
 EXPOSE 3000
 CMD ["node", "apps/servidor/dist/index.js"]

@@ -3,7 +3,7 @@ import { api } from "../api";
 import { Aviso, Encabezado, SelectorSucursal, useCatalogo, useDatos } from "../ui";
 
 /**
- * Portal de FactPOS: seguimiento interno de la certificación ante la DGII.
+ * Portal de FactHome: seguimiento interno de la certificación ante la DGII.
  * Sigue los 15 pasos del «Proceso de Certificación para ser Emisor Electrónico» de la DGII.
  */
 type Estado = "PENDIENTE" | "EN_CURSO" | "HECHO";
@@ -49,7 +49,7 @@ const CHECKLIST: { grupo: string; items: string[] }[] = [
     "Cargarlo en Fiscal › Certificado digital y habilitarlo en cada sucursal.",
   ] },
   { grupo: "C. Formulario de solicitud (Portal de Certificación de FE)", items: [
-    "Tipo de registro: Emisor Electrónico. Tipo de software: desarrollado internamente (FactPOS directo) o adquirido a un proveedor (si certifica con un PSE como Alanube, con los datos del proveedor).",
+    "Tipo de registro: Emisor Electrónico. Tipo de software: desarrollado internamente (FactHome directo) o adquirido a un proveedor (si certifica con un PSE como Alanube, con los datos del proveedor).",
     "Nombre y versión del software.",
     "URL de Recepción: https://<empresa>.factpos.app/fe/recepcion/api/ecf",
     "URL de Aprobación comercial: https://<empresa>.factpos.app/fe/aprobacioncomercial/api/ecf",
@@ -66,11 +66,11 @@ const CHECKLIST: { grupo: string; items: string[] }[] = [
 /** Qué debe tener listo el contribuyente para que le aprueben la solicitud (marcas guardadas solo en este navegador). */
 function ChecklistSolicitud() {
   const [marcas, setMarcas] = useState<Record<string, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem("factpos.checklist-solicitud") ?? "{}"); } catch { return {}; }
+    try { return JSON.parse(localStorage.getItem("facthome.checklist-solicitud") ?? "{}"); } catch { return {}; }
   });
   const alternar = (k: string) => setMarcas((m) => {
     const n = { ...m, [k]: !m[k] };
-    try { localStorage.setItem("factpos.checklist-solicitud", JSON.stringify(n)); } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem("facthome.checklist-solicitud", JSON.stringify(n)); } catch { /* sin almacenamiento */ }
     return n;
   });
   const total = CHECKLIST.reduce((a, g) => a + g.items.length, 0);
@@ -97,7 +97,7 @@ function ChecklistSolicitud() {
   );
 }
 
-/** ¿Puede FactPOS facturar con e-CF? Cada requisito de la DGII, con lo que falta paso a paso. */
+/** ¿Puede FactHome facturar con e-CF? Cada requisito de la DGII, con lo que falta paso a paso. */
 function VerificacionEcf() {
   const [n, setN] = useState(0);
   const { datos, error, cargando } = useDatos<Verif>("/central/portal/verificacion-ecf", [n]);
@@ -107,7 +107,7 @@ function VerificacionEcf() {
   return (
     <div className="panel">
       <div className="fila-acciones" style={{ marginTop: 0 }}>
-        <h3 style={{ margin: 0 }}>¿Puede FactPOS facturar con e-CF?</h3><span className="flex" />
+        <h3 style={{ margin: 0 }}>¿Puede FactHome facturar con e-CF?</h3><span className="flex" />
         <button className="boton" disabled={cargando} onClick={() => setN((x) => x + 1)}>{cargando ? "Revisando…" : "Volver a revisar"}</button>
       </div>
       <Aviso texto={error} />
@@ -190,20 +190,20 @@ export function CertificacionDgii() {
 
   return (
     <>
-      <Encabezado titulo="Certificación DGII" descripcion="Seguimiento interno de la certificación de FactPOS ante la DGII. Las herramientas de certificación de cada empresa están en la sección «Certificación DGII» de su propio sistema.">
+      <Encabezado titulo="Certificación DGII" descripcion="Seguimiento interno de la certificación de FactHome ante la DGII. Las herramientas de certificación de cada empresa están en la sección «Certificación DGII» de su propio sistema.">
         <button className="boton primario" disabled={guardando} onClick={guardar}>Guardar</button>
       </Encabezado>
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       <div className="cert-avance">
         <div className="cert-anillo" style={{ "--p": `${Math.round((hechos / PASOS.length) * 100)}%` } as React.CSSProperties}><b>{Math.round((hechos / PASOS.length) * 100)}%</b></div>
         <div className="cert-texto">
-          <b>{f.autorizado ? "FactPOS está autorizado por la DGII" : `${hechos} de ${PASOS.length} pasos de la certificación`}</b>
+          <b>{f.autorizado ? "FactHome está autorizado por la DGII" : `${hechos} de ${PASOS.length} pasos de la certificación`}</b>
           <span className="suave">{f.autorizado ? "El proceso terminó." : (() => { const sig = PASOS.find(([n]) => paso(n).estado !== "HECHO"); return sig ? `Sigue: ${sig[0]}. ${sig[1]}` : "Solo falta marcar la autorización final."; })()}</span>
         </div>
       </div>
       <VerificacionEcf />
       <ChecklistSolicitud />
-      <Aviso tipo={f.autorizado ? "ok" : "info"} texto={f.autorizado ? `FactPOS está autorizado por la DGII${f.autorizadoFecha ? ` desde el ${new Date(f.autorizadoFecha + "T12:00:00").toLocaleDateString("es-DO")}` : ""}.` : `FactPOS aún no está autorizado por la DGII para emitir e-CF · ${hechos} de ${PASOS.length} pasos hechos.`} />
+      <Aviso tipo={f.autorizado ? "ok" : "info"} texto={f.autorizado ? `FactHome está autorizado por la DGII${f.autorizadoFecha ? ` desde el ${new Date(f.autorizadoFecha + "T12:00:00").toLocaleDateString("es-DO")}` : ""}.` : `FactHome aún no está autorizado por la DGII para emitir e-CF · ${hechos} de ${PASOS.length} pasos hechos.`} />
 
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Datos de la postulación</h3>
@@ -245,7 +245,7 @@ export function CertificacionDgii() {
 
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Autorización final</h3>
-        <label className="check"><input type="checkbox" checked={f.autorizado} onChange={(e) => setF({ ...f, autorizado: e.target.checked })} /> La DGII ya autorizó a FactPOS como emisor electrónico</label>
+        <label className="check"><input type="checkbox" checked={f.autorizado} onChange={(e) => setF({ ...f, autorizado: e.target.checked })} /> La DGII ya autorizó a FactHome como emisor electrónico</label>
         {f.autorizado && <div className="dos-col">
           <label className="campo"><span>Fecha de autorización</span><input type="date" value={f.autorizadoFecha ?? ""} onChange={(e) => setF({ ...f, autorizadoFecha: e.target.value || null })} /></label>
           <label className="campo"><span>Referencia (opcional)</span><input value={f.referencia ?? ""} onChange={(e) => setF({ ...f, referencia: e.target.value })} /></label>

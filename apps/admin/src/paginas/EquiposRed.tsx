@@ -3,7 +3,7 @@ import { api } from "../api";
 import { Aviso, Encabezado, Tabla } from "../ui";
 
 /**
- * Equipos FactPOS de la red de la tienda (verificadores, cajas y administración de escritorio).
+ * Equipos FactHome de la red de la tienda (verificadores, cajas y administración de escritorio).
  * El servidor pregunta por la red local, cada equipo contesta quién es y a qué servidor apunta; si apunta a otro,
  * «Apuntar a este servidor» le ordena usar el de la tienda (el equipo lo comprueba antes de aceptar).
  */
@@ -40,7 +40,7 @@ export function EquiposRed() {
   const mal = lista.filter((e) => !e.apuntaAqui).length;
   return (
     <>
-      <Encabezado titulo="Equipos en la red" descripcion="Verificadores, cajas y administración de escritorio con FactPOS en esta red, a qué servidor apunta cada uno y un botón para corregirlo.">
+      <Encabezado titulo="Equipos en la red" descripcion="Verificadores, cajas y administración de escritorio con FactHome en esta red, a qué servidor apunta cada uno y un botón para corregirlo.">
         <button className="boton primario" disabled={buscando} onClick={buscar}>{buscando ? "Buscando…" : "Buscar de nuevo"}</button>
       </Encabezado>
       {error && <Aviso tipo="error" texto={error} />}
@@ -51,7 +51,7 @@ export function EquiposRed() {
         <Tabla
           filas={lista}
           clave={(e) => e.ip + e.tipo}
-          vacio={buscando ? "Buscando equipos…" : "No se encontró ningún equipo. Solo aparecen los que tienen la versión más reciente instalada y están en la misma red que este servidor. Si un equipo no aparece, revise que tenga la versión nueva y que el firewall de Windows deje pasar el puerto UDP de FactPOS (41235 verificador, 41236 caja, 41237 administración)."}
+          vacio={buscando ? "Buscando equipos…" : "No se encontró ningún equipo. Solo aparecen los que tienen la versión más reciente instalada y están en la misma red que este servidor. Si un equipo no aparece, revise que tenga la versión nueva y que el firewall de Windows deje pasar el puerto UDP de FactHome (41235 verificador, 41236 caja, 41237 administración)."}
           columnas={[
             { titulo: "Equipo", valor: (e) => <><b>{e.nombre}</b><div className="suave pequeno">{NOMBRE[e.tipo]} · {e.plataforma}</div></> },
             { titulo: "Dirección", valor: (e) => <span className="mono">{e.ip}</span> },
@@ -62,7 +62,7 @@ export function EquiposRed() {
           ]}
         />
       </div>
-      <p className="suave pequeno">Cada equipo comprueba que en esa dirección responda un servidor FactPOS antes de aceptar el cambio, y solo obedece órdenes que vienen de su misma red local. Una Administración que usa la nube de la empresa no se cambia.</p>
+      <p className="suave pequeno">Cada equipo comprueba que en esa dirección responda un servidor FactHome antes de aceptar el cambio, y solo obedece órdenes que vienen de su misma red local. Una Administración que usa la nube de la empresa no se cambia.</p>
     </>
   );
 }

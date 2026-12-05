@@ -6,7 +6,7 @@
  */
 const BASE_ANCHO = 1536;
 const BASE_ALTO = 864;
-const CLAVE = "factpos.tamano";
+const CLAVE = "facthome.tamano";
 
 export type Tamano = "muy-pequeno" | "pequeno" | "normal" | "grande" | "muy-grande";
 export const TAMANOS: Record<Tamano, { nombre: string; factor: number }> = {
@@ -47,7 +47,7 @@ export function iniciarEscala() {
 
 /** Tema de esta terminal: claro (predeterminado) u oscuro. */
 export type Tema = "claro" | "oscuro";
-const CLAVE_TEMA = "factpos.tema";
+const CLAVE_TEMA = "facthome.tema";
 export function leerTema(): Tema {
   try { return localStorage.getItem(CLAVE_TEMA) === "oscuro" ? "oscuro" : "claro"; } catch { return "claro"; }
 }
@@ -57,5 +57,5 @@ export function aplicarTema() {
 export function guardarTema(t: Tema) {
   try { localStorage.setItem(CLAVE_TEMA, t); } catch { /* sin almacenamiento */ }
   aplicarTema();
-  window.dispatchEvent(new Event("factpos:tema"));
+  window.dispatchEvent(new Event("facthome:tema"));
 }

@@ -11,7 +11,7 @@ const PERIODOS: { id: Periodo; texto: string; titulo: string; anterior: string }
   { id: "semanaPasada", texto: "Semana pasada", titulo: "Venta de la semana pasada", anterior: "La semana anterior" },
   { id: "mes", texto: "Este mes", titulo: "Venta de este mes", anterior: "Mes anterior (igual tramo)" },
 ];
-const leerPeriodo = (): Periodo => { try { const v = localStorage.getItem("factpos.inicio.periodo"); return PERIODOS.some((p) => p.id === v) ? (v as Periodo) : "hoy"; } catch { return "hoy"; } };
+const leerPeriodo = (): Periodo => { try { const v = localStorage.getItem("facthome.inicio.periodo"); return PERIODOS.some((p) => p.id === v) ? (v as Periodo) : "hoy"; } catch { return "hoy"; } };
 interface DatosPeriodo { venta: string; transacciones: string; ventaAnterior: string; utilidad?: string; ventaNeta?: string; utilidadAnterior?: string }
 interface Atencion { ayer: string; certificado: { vence: string | null } }
 interface EstadoActualizacion { actual: string; disponible: string | null; hayNueva: boolean }
@@ -22,7 +22,7 @@ export function InicioCifras({ irA, sinResumen = false }: { irA: (seccion: strin
   const suc = useDatos<FilaSucursal[]>(conPermiso ? "/central/sucursales" : null);
   const [periodo, setPeriodo] = useState<Periodo>(leerPeriodo());
   const { sucursales } = useCatalogo();
-  const [sucursal, setSucursal] = useState(() => { try { return localStorage.getItem("factpos.inicio.sucursal") ?? ""; } catch { return ""; } });
+  const [sucursal, setSucursal] = useState(() => { try { return localStorage.getItem("facthome.inicio.sucursal") ?? ""; } catch { return ""; } });
   const sucursalValida = sucursales.some((x) => x.id === sucursal) ? sucursal : "";
   const per = useDatos<DatosPeriodo>(conPermiso ? `/central/resumen/periodo?periodo=${periodo}${sucursalValida ? `&sucursalId=${sucursalValida}` : ""}` : null);
   if (!conPermiso || suc.error || !suc.datos) return null;
@@ -39,13 +39,13 @@ export function InicioCifras({ irA, sinResumen = false }: { irA: (seccion: strin
     <div className="cifras">
       {sucursales.length > 1 && (
         <div className="cifras-filtro">
-          <SelectorSucursal valor={sucursalValida} onCambio={(v) => { setSucursal(v); try { localStorage.setItem("factpos.inicio.sucursal", v); } catch { /* sin almacenamiento */ } window.dispatchEvent(new Event("factpos:inicio-filtro")); }} />
+          <SelectorSucursal valor={sucursalValida} onCambio={(v) => { setSucursal(v); try { localStorage.setItem("facthome.inicio.sucursal", v); } catch { /* sin almacenamiento */ } window.dispatchEvent(new Event("facthome:inicio-filtro")); }} />
         </div>
       )}
       <div className="cifras-filtro" role="group" aria-label="Periodo">
         {PERIODOS.map((x) => (
           <button key={x.id} type="button" className={"chip-periodo" + (x.id === periodo ? " activo" : "")} aria-pressed={x.id === periodo}
-            onClick={() => { setPeriodo(x.id); try { localStorage.setItem("factpos.inicio.periodo", x.id); } catch { /* sin almacenamiento */ } window.dispatchEvent(new Event("factpos:inicio-filtro")); }}>{x.texto}</button>
+            onClick={() => { setPeriodo(x.id); try { localStorage.setItem("facthome.inicio.periodo", x.id); } catch { /* sin almacenamiento */ } window.dispatchEvent(new Event("facthome:inicio-filtro")); }}>{x.texto}</button>
         ))}
       </div>
       <div className="cifra">

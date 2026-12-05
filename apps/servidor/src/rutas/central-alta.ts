@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { huellaConexion } from "./sesion.js";
 import { estadoTunel, vieneDelTunel } from "../tunel.js";
@@ -65,7 +65,7 @@ export const normalizarCodigo = (t: string) => {
 };
 const codigo = z.string().trim().min(8).max(12).transform(normalizarCodigo)
   .refine((c) => /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c), "El código tiene 8 letras y números, como K7PD-4QX9");
-const huella = (t: string) => createHash("sha256").update(`factpos:alta:${t}`).digest("hex");
+const huella = (t: string) => createHash("sha256").update(`facthome:alta:${t}`).digest("hex");
 const igual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** Genera la clave de conexión de la sucursal (solo se guarda su huella) y arma lo que recibe el servidor. */

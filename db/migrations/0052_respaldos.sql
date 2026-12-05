@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS respaldo_config (
     hora          TEXT NOT NULL DEFAULT '23:35' CHECK (hora ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
     carpeta_extra TEXT,                            -- copia extra: USB o carpeta sincronizada (OneDrive, Google Drive)
     dias_local    INTEGER NOT NULL DEFAULT 14 CHECK (dias_local BETWEEN 1 AND 365),
-    nube_activa   BOOLEAN NOT NULL DEFAULT FALSE,  -- copia cifrada en la nube de FactPOS
+    nube_activa   BOOLEAN NOT NULL DEFAULT FALSE,  -- copia cifrada en la nube de FactHome
     clave_nube    TEXT,                            -- clave de cifrado (el cliente guarda su copia: clave de recuperación)
     incidente_id  UUID,                            -- aviso abierto de respaldo atrasado
     actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS respaldos (
 );
 CREATE INDEX IF NOT EXISTS ix_respaldos_creado ON respaldos (creado_en DESC);
 
--- Portal: respaldos cifrados que cada licencia guarda en la nube de FactPOS
+-- Portal: respaldos cifrados que cada licencia guarda en la nube de FactHome
 CREATE TABLE IF NOT EXISTS portal_respaldos (
     id          UUID PRIMARY KEY,
     licencia_id UUID NOT NULL REFERENCES portal_licencias(id),

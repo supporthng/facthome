@@ -112,7 +112,7 @@ export function VideosPortal() {
   const hayVoces = Object.keys(audios).length;
   return (
     <div>
-      <Encabezado titulo="Videos promocionales" descripcion="Voz con IA para los videos de FactPOS. Escriba o ajuste el texto de cada escena, genere las voces y reproduzca o grabe el video." />
+      <Encabezado titulo="Videos promocionales" descripcion="Voz con IA para los videos de FactHome. Escriba o ajuste el texto de cada escena, genere las voces y reproduzca o grabe el video." />
       <Aviso texto={msg} />
       <Aviso texto={ok} tipo="ok" />
       {estado && !estado.configurado && <Aviso tipo="info" texto="Falta conectar ElevenLabs: en las variables del servidor del portal (Vercel) agregue ELEVENLABS_API_KEY y ELEVENLABS_VOZ_ID, y vuelva a desplegar. Mientras tanto el video usa la voz del navegador." />}

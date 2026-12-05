@@ -309,7 +309,7 @@ function Servicios({ aviso }: { aviso: Aviso_ }) {
       const map: Record<string, string> = {};
       for (const [id, n] of vars) { const pr = det.presentaciones.find((x) => x.nombre === n); if (pr) map[id] = pr.id; }
       await api("/central/salon/servicios", { metodo: "POST", cuerpo: { nombre: nombre.trim(), duracionMin: num(dur) || 30, presentaciones: map, comisionTipo: tipo, comision: num(comision), activo: true, insumos: [] } });
-      window.dispatchEvent(new Event("factpos:catalogo"));
+      window.dispatchEvent(new Event("facthome:catalogo"));
       setNuevo(false); setNombre(""); setDur("30"); setComision(""); setPrecios({}); aviso("Servicio creado."); void lista.recargar();
     } catch (e) { aviso((e as Error).message, "error"); }
     setGuardando(false);

@@ -35,7 +35,7 @@ export interface Correo {
 function llave() {
   const s = process.env.PIN_SECRETO;
   if (!s) throw new Error("Falta PIN_SECRETO en el servidor: sin él no se puede guardar la contraseña del correo");
-  return scryptSync(s, "factpos:correo", 32);
+  return scryptSync(s, "facthome:correo", 32);
 }
 export function cifrarClave(texto: string) {
   const iv = randomBytes(12);

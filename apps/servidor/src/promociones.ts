@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import type { Cupon, Oferta } from "@factpos/compartido";
+import type { Cupon, Oferta } from "@facthome/compartido";
 import { ErrorNegocio } from "./db.js";
 import type { PresentacionVenta } from "./contexto.js";
 

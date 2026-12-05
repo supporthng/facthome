@@ -1,9 +1,9 @@
 import { SelectorComprobante, ClienteFiscalRapido, requiereDocumento, tieneDocumentoFiscal, type TipoComprobante } from "./Comprobante";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Decimal } from "decimal.js";
-import type { Cupon } from "@factpos/compartido";
+import type { Cupon } from "@facthome/compartido";
 import { api, rd, ErrorApi, type Ajustes } from "./api";
-import { uuidv7 } from "@factpos/compartido";
+import { uuidv7 } from "@facthome/compartido";
 import { useConexion, venderSinServidor } from "./contingencia";
 import type { Usuario } from "./App";
 import type { Cliente } from "./Venta";

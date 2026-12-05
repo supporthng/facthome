@@ -16,7 +16,7 @@ import { ErrorNegocio } from "./db.js";
  * (los usuarios y sus PIN se sincronizan desde la central).
  */
 // Se lee en cada uso: el alta de un servidor nuevo lo recibe de la central sin reiniciar
-const secreto = () => process.env.PIN_SECRETO ?? "factpos-desarrollo-cambiar-en-produccion";
+const secreto = () => process.env.PIN_SECRETO ?? "facthome-desarrollo-cambiar-en-produccion";
 const VIGENCIA_MS = 10 * 60 * 1000;
 
 export type Permiso = "venta.descuento" | "venta.precio" | "venta.anular" | "venta.corregir" | "cliente.precio" | "caja.retiro" | "caja.gasto" | "caja.salir" | "caja.cambiar_servidor" | "venta.credito";

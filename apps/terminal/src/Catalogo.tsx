@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { precioPara, ofertasPara, ofertaVigente, type Catalogo, type ProductoCatalogo, type Oferta } from "@factpos/compartido";
+import { precioPara, ofertasPara, ofertaVigente, type Catalogo, type ProductoCatalogo, type Oferta } from "@facthome/compartido";
 import { rd } from "./api";
 import { ImagenSinFondo } from "./ImagenSinFondo";
 import { BotonTeclado } from "./Teclado";

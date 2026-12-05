@@ -1,4 +1,4 @@
-/* FactPOS Administración — claro, sobrio, para trabajar muchas horas con tablas */
+/* FactHome Administración — claro, sobrio, para trabajar muchas horas con tablas */
 :root {
   --fondo: #f3f5f8;
   --panel: #ffffff;
@@ -235,7 +235,7 @@ input.alerta { border-color: var(--alerta); color: var(--alerta); }
 .prev-ticket img { max-width: 140px; max-height: 60px; filter: grayscale(1) contrast(1.4); }
 @media (max-width: 900px) { .marca-grid { grid-template-columns: 1fr; } }
 
-/* Identidad FactPOS (ícono) */
+/* Identidad FactHome (ícono) */
 .marca.con-icono { display: flex; align-items: center; gap: 10px; }
 .marca.con-icono svg { flex: none; }
 .marca.con-icono .texto { display: flex; flex-direction: column; line-height: 1.1; }
@@ -554,7 +554,7 @@ tr.inactiva td { opacity: .55; }
 .aviso-local { background: #e8f1fb; color: #18406b; border: 1px solid #c2d8f0; border-radius: var(--radio); padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
 .notas-version { white-space: pre-wrap; font: inherit; background: var(--fondo); border-radius: var(--radio); padding: 12px; max-height: 280px; overflow: auto; }
 
-/* FactPOS Administración: navegación compacta y espacio de trabajo */
+/* FactHome Administración: navegación compacta y espacio de trabajo */
 .app-nueva { grid-template-columns: 232px minmax(0,1fr); }
 .app-nueva.compacta { grid-template-columns: 68px minmax(0,1fr); }
 .app-nueva .lateral { padding: 12px 9px; background: var(--panel); color: var(--texto); border-right: 1px solid var(--borde); }

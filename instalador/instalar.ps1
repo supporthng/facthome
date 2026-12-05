@@ -1,7 +1,7 @@
 ﻿<#
-  FactPOS · Instalador (Windows 10/11)
+  FactHome · Instalador (Windows 10/11)
 
-  Un solo instalador para todo. Lo abre "INSTALAR FactPOS.bat" con doble clic
+  Un solo instalador para todo. Lo abre "INSTALAR FactHome.bat" con doble clic
   y pregunta qué se instala en esta computadora:
     1. Servidor de la tienda       (uno por sucursal; se da de alta con un código)
     2. Caja                        (encuentra sola el servidor en la red local)
@@ -16,7 +16,7 @@ function Correr($script, $argumentos = @{}) { & (Join-Path $aqui $script) @argum
 while ($true) {
   Clear-Host
   Write-Host ""
-  Write-Host "  FactPOS · Instalador  " -ForegroundColor White -BackgroundColor DarkCyan
+  Write-Host "  FactHome · Instalador  " -ForegroundColor White -BackgroundColor DarkCyan
   Write-Host ""
   Write-Host "  ¿Qué va a instalar en esta computadora?"
   Write-Host ""
@@ -24,7 +24,7 @@ while ($true) {
   Write-Host "      Uno por sucursal. Guarda las ventas y el inventario, sigue sin internet y se"
   Write-Host "      sincroniza con la Administración. Se da de alta con un código." -ForegroundColor DarkGray
   Write-Host "   2. Caja (terminal de venta)" -ForegroundColor White
-  Write-Host "      Busca sola el servidor de la tienda en la red local y deja el acceso «FactPOS Caja»." -ForegroundColor DarkGray
+  Write-Host "      Busca sola el servidor de la tienda en la red local y deja el acceso «FactHome Caja»." -ForegroundColor DarkGray
   Write-Host "   3. Servidor y caja en esta misma computadora" -ForegroundColor White
   Write-Host "      Para tiendas con una sola PC." -ForegroundColor DarkGray
   Write-Host "   4. Administración" -ForegroundColor White

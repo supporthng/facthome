@@ -6,7 +6,7 @@ import { sucursalesDe } from "../sesion.js";
 import { aplicarAbono } from "./cxc-aplicar.js";
 import { emitirRecibo } from "./venta-plazos.js";
 import { construirRutaCobranza } from "./central-cobranza.js";
-import { uuidv7, calcularLinea } from "@factpos/compartido";
+import { uuidv7, calcularLinea } from "@facthome/compartido";
 
 /**
  * App del cobrador (mueblería). El celular baja SU ruta del día, y lo que hace en la calle (cobros y visitas) lo guarda con su

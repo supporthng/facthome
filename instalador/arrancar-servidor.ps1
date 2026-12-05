@@ -1,5 +1,5 @@
-﻿param([string]$Carpeta = "C:\FactPOS", [string]$Node = "", [int]$Puerto = 3000)
-# Arranca el servidor de FactPOS y lo vuelve a levantar si se cae. Todo queda en logs\arranque.log
+﻿param([string]$Carpeta = "C:\FactHome", [string]$Node = "", [int]$Puerto = 3000)
+# Arranca el servidor de FactHome y lo vuelve a levantar si se cae. Todo queda en logs\arranque.log
 $ErrorActionPreference = "Continue"
 Set-Location $Carpeta
 New-Item -ItemType Directory -Force -Path "$Carpeta\logs" | Out-Null

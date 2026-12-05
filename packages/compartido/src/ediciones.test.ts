@@ -16,41 +16,41 @@ describe("ediciones", () => {
     expect(edicionPorId("FARMACIA")?.tipoNegocio).toBe("FARMACIA");
     expect(edicionPorId("AUTOLAVADO")?.tipoNegocio).toBe("TIENDA");
     expect(edicionPorId("AUTOLAVADO")?.modulos).toEqual(["LAVADO"]);
-    expect(nombreEdicion("FARMACIA")).toBe("FactPOS Farmacia");
+    expect(nombreEdicion("FARMACIA")).toBe("FactHome Farmacia");
   });
   it("peluquería y barbería son ediciones que encienden el módulo SALON", () => {
     for (const id of ["PELUQUERIA", "BARBERIA"]) {
       expect(edicionPorId(id)?.tipoNegocio).toBe("TIENDA");
       expect(edicionPorId(id)?.modulos).toEqual(["SALON"]);
     }
-    expect(nombreEdicion("BARBERIA")).toBe("FactPOS Barbería");
+    expect(nombreEdicion("BARBERIA")).toBe("FactHome Barbería");
   });
   it("boutique enciende solo su módulo", () => {
     expect(edicionPorId("BOUTIQUE")?.modulos).toEqual(["BOUTIQUE"]);
-    expect(nombreEdicion("BOUTIQUE")).toBe("FactPOS Boutique");
+    expect(nombreEdicion("BOUTIQUE")).toBe("FactHome Boutique");
   });
   it("gomera enciende neumáticos y servicios de taller", () => {
     expect(edicionPorId("GOMERA")?.modulos).toEqual(["GOMERA", "LAVADO"]);
-    expect(nombreEdicion("GOMERA")).toBe("FactPOS Gomera");
+    expect(nombreEdicion("GOMERA")).toBe("FactHome Gomera");
   });
   it("comercio es la edición de abarrotes, supermercado y licorería: tipo tienda y sin módulos extra", () => {
     expect(edicionPorId("COMERCIO")?.tipoNegocio).toBe("TIENDA");
     expect(edicionPorId("COMERCIO")?.modulos).toBeUndefined();
-    expect(nombreEdicion("COMERCIO")).toBe("FactPOS Comercio");
+    expect(nombreEdicion("COMERCIO")).toBe("FactHome Comercio");
   });
-  it("abarrotes, supermercado y licorería son FactPOS a secas (no tienen edición)", () => {
+  it("abarrotes, supermercado y licorería son FactHome a secas (no tienen edición)", () => {
     for (const id of ["ABARROTES", "LICORERIA", "SUPERMERCADO"]) expect(edicionPorId(id)).toBeUndefined();
   });
-  it("sin edición (o una desconocida) es FactPOS estándar", () => {
-    expect(nombreEdicion(null)).toBe("FactPOS");
-    expect(nombreEdicion("XYZ")).toBe("FactPOS");
-    expect(nombreEdicion("MUEBLERIA")).toBe("FactPOS Mueblería");
+  it("sin edición (o una desconocida) es FactHome estándar", () => {
+    expect(nombreEdicion(null)).toBe("FactHome");
+    expect(nombreEdicion("XYZ")).toBe("FactHome");
+    expect(nombreEdicion("MUEBLERIA")).toBe("FactHome Mueblería");
   });
-  it("el título de la ventana lleva el tipo de negocio; la tienda es FactPOS a secas", () => {
-    expect(tituloPorTipo("FARMACIA")).toBe("FactPOS Farmacia");
-    expect(tituloPorTipo("MUEBLERIA")).toBe("FactPOS Mueblería");
-    expect(tituloPorTipo("TIENDA")).toBe("FactPOS");
-    expect(tituloPorTipo(null)).toBe("FactPOS");
-    for (const t of TIPOS_NEGOCIO) expect(tituloPorTipo(t).startsWith("FactPOS")).toBe(true);
+  it("el título de la ventana lleva el tipo de negocio; la tienda es FactHome a secas", () => {
+    expect(tituloPorTipo("FARMACIA")).toBe("FactHome Farmacia");
+    expect(tituloPorTipo("MUEBLERIA")).toBe("FactHome Mueblería");
+    expect(tituloPorTipo("TIENDA")).toBe("FactHome");
+    expect(tituloPorTipo(null)).toBe("FactHome");
+    for (const t of TIPOS_NEGOCIO) expect(tituloPorTipo(t).startsWith("FactHome")).toBe(true);
   });
 });

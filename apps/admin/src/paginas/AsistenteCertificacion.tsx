@@ -10,7 +10,7 @@ import { EnsayoTipos } from "./CertificacionDgii";
  * un solo envío por lote, XML completo de las facturas de consumo, recepción por la dirección fija…) está escrito aquí.
  * Las marcas «Hecha» se guardan solo en este navegador: la DGII es quien da fe del avance real.
  */
-const CLAVE = "factpos.certificacion.etapas";
+const CLAVE = "facthome.certificacion.etapas";
 const leerMarcas = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(CLAVE) ?? "{}"); } catch { return {}; } };
 
 /** Dirección pública de esta empresa (la que la DGII llama): solo se conoce si se está entrando por su dirección fija. */
@@ -52,7 +52,7 @@ const ETAPAS: Etapa[] = [
     id: "preparar", titulo: "1. Preparar", resumen: "Oficina Virtual, certificado y postulación",
     cuerpo: () => (
       <>
-        <p className="pequeno" style={{ maxWidth: "85ch" }}>Antes de las pruebas la empresa necesita su acceso a la Oficina Virtual, el certificado digital cargado en FactPOS y la postulación aprobada en el Portal de Certificación.</p>
+        <p className="pequeno" style={{ maxWidth: "85ch" }}>Antes de las pruebas la empresa necesita su acceso a la Oficina Virtual, el certificado digital cargado en FactHome y la postulación aprobada en el Portal de Certificación.</p>
         <Pasos items={[
           "Certificado digital (.p12) a nombre de la empresa o de su representante: cárguelo en Fiscal › Certificado digital.",
           "Oficina Virtual (OFV): el representante debe tener usuario y la relación con el RNC de la empresa.",
@@ -74,17 +74,17 @@ const ETAPAS: Etapa[] = [
     id: "pruebas", titulo: "2. Pruebas de datos y simulación", resumen: "Pasos 2, 3, 4 y 5 de la DGII",
     cuerpo: () => (
       <>
-        <p className="pequeno" style={{ maxWidth: "85ch" }}>Todo se hace con la herramienta de abajo. Se suben los Excel que genera la DGII; FactPOS arma, firma y envía cada comprobante.</p>
+        <p className="pequeno" style={{ maxWidth: "85ch" }}>Todo se hace con la herramienta de abajo. Se suben los Excel que genera la DGII; FactHome arma, firma y envía cada comprobante.</p>
         <Pasos items={[
           "Paso 2 (Pruebas de datos e-CF): suba el Excel del set y envíelo TAL CUAL, con los números originales, sin convertir en simulación. En CerteCF la DGII solo acepta los e-NCF de su propio set.",
-          "Paso 3 (Aprobación comercial): suba el Excel de aprobaciones, que es otro archivo, y envíelo. FactPOS usa la fecha y hora que trae el Excel.",
-          "Paso 4 (Simulación e-CF): con el Excel del set cargado, ponga el número de inicio (101, 201, 301…; FactPOS propone el siguiente libre), pulse «Convertir en simulación» y luego «Enviar todo a la DGII» UNA sola vez.",
+          "Paso 3 (Aprobación comercial): suba el Excel de aprobaciones, que es otro archivo, y envíelo. FactHome usa la fecha y hora que trae el Excel.",
+          "Paso 4 (Simulación e-CF): con el Excel del set cargado, ponga el número de inicio (101, 201, 301…; FactHome propone el siguiente libre), pulse «Convertir en simulación» y luego «Enviar todo a la DGII» UNA sola vez.",
           "Facturas de consumo menores a 250 mil: cuando los resúmenes estén aceptados, suba en el portal los e-CF completos con el botón «XML» de cada fila (no el botón «Resumen»).",
           "Paso 5 (Representación impresa): descargue los PDF y suba uno por tipo, del Paso 4. Máximo 10 MB en total.",
         ]} />
         <Cuidado items={[
           "Un rechazo reinicia las pruebas de esa etapa y el número rechazado no se puede reusar: reinicie la simulación con un inicio más alto.",
-          "No pulse «Enviar» fila por fila ni abra FactPOS en otra pestaña mientras corre el lote: repetir un envío provoca el rechazo 75/1209.",
+          "No pulse «Enviar» fila por fila ni abra FactHome en otra pestaña mientras corre el lote: repetir un envío provoca el rechazo 75/1209.",
           "El envío masivo se detiene en el primer rechazo y no repite lo ya aceptado.",
           "Siempre use el Excel más reciente que descargó del portal; el set cambia entre descargas.",
         ]} />
@@ -99,8 +99,8 @@ const ETAPAS: Etapa[] = [
         <p className="pequeno" style={{ maxWidth: "85ch" }}>La DGII llama a estas direcciones para enviarle comprobantes y aprobaciones. Se confirman en el portal en los pasos 7 (pruebas) y 12 (producción), y son las mismas.</p>
         <Urls />
         <Pasos items={[
-          "Entre a FactPOS por la dirección fija de la empresa y verifique que la dirección de arriba muestre la semilla.",
-          "Pasos 8 y 9: inicie la prueba de recepción en el portal; la DGII envía comprobantes y FactPOS responde el acuse. No pulse Aceptar ni Rechazar en la bandeja.",
+          "Entre a FactHome por la dirección fija de la empresa y verifique que la dirección de arriba muestre la semilla.",
+          "Pasos 8 y 9: inicie la prueba de recepción en el portal; la DGII envía comprobantes y FactHome responde el acuse. No pulse Aceptar ni Rechazar en la bandeja.",
           "Pasos 10 y 11: inicie la prueba de aprobación comercial; la DGII envía las aprobaciones. Si el portal reporta error de conexión, vuelva a pulsar el botón de enviar una sola vez.",
           "Paso 12: confirme las mismas URL para producción.",
         ]} />

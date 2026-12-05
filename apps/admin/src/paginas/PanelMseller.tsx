@@ -1,7 +1,7 @@
 import { Aviso, Encabezado, Kpi, Tabla, useDatos } from "../ui";
 
 /**
- * Portal de FactPOS: clientes que facturan electrónicamente con MSeller (ecf.mseller.app).
+ * Portal de FactHome: clientes que facturan electrónicamente con MSeller (ecf.mseller.app).
  * Plan y cupo del mes, cómo está conectado cada cliente (lo reporta su sistema al renovar la licencia),
  * resultados del mes (aceptados, rechazados, pendientes) y cuánto cuesta frente a lo que se cobra.
  */
@@ -73,7 +73,7 @@ export function PanelMseller() {
         ]}
       />
       <h3 style={{ margin: "18px 0 6px" }}>Planes y precios de MSeller</h3>
-      <p className="suave pequeno" style={{ marginTop: 0 }}>Lo que MSeller cobra por cada cuenta de cliente al mes, lo que se cobra al cliente de FactPOS y la ganancia. Los precios se editan en Facturación electrónica.</p>
+      <p className="suave pequeno" style={{ marginTop: 0 }}>Lo que MSeller cobra por cada cuenta de cliente al mes, lo que se cobra al cliente de FactHome y la ganancia. Los precios se editan en Facturación electrónica.</p>
       {planes.error && <Aviso texto={planes.error} />}
       <Tabla
         filas={(planes.datos ?? []).filter((p) => p.activo)}

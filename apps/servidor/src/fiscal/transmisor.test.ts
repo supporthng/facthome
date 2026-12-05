@@ -7,7 +7,7 @@ const responder = (status: number, cuerpo: unknown) => vi.fn(async () => new Res
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("estado devuelto por el proveedor", () => {
-  it("lo traduce a los estados de FactPOS", () => {
+  it("lo traduce a los estados de FactHome", () => {
     expect(mapaEstado("Aceptado")).toBe("ACEPTADO");
     expect(mapaEstado("Aceptado Condicional")).toBe("ACEPTADO_COND");
     expect(mapaEstado("Rechazado")).toBe("RECHAZADO");

@@ -5,6 +5,6 @@
  * sale por esa; si no, por la impresora de la caja.
  */
 export function imprimir(estacionId?: string) {
-  const puente = (window as unknown as { factpos?: { imprimir?: (estacionId?: string) => void } }).factpos;
+  const puente = (window as unknown as { facthome?: { imprimir?: (estacionId?: string) => void } }).facthome;
   if (puente?.imprimir) puente.imprimir(estacionId); else window.print();
 }

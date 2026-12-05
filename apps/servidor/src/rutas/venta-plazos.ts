@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { cedulaValida, uuidv7 } from "@factpos/compartido";
+import { cedulaValida, uuidv7 } from "@facthome/compartido";
 import { ErrorNegocio } from "../db.js";
 import { armarCuotas, type Frecuencia } from "./credito-plan.js";
 import { encolarFilas } from "../sync/outbox.js";

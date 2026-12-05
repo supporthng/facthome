@@ -4,7 +4,7 @@ import { versionCliente } from "./ui";
 import { recargarAlTerminar } from "./paginas/Actualizaciones";
 
 /**
- * Cuando hay una versión nueva de FactPOS, la administración pregunta «¿Actualizar ahora?» (una tarjeta abajo, sin tapar el trabajo).
+ * Cuando hay una versión nueva de FactHome, la administración pregunta «¿Actualizar ahora?» (una tarjeta abajo, sin tapar el trabajo).
  * «Después» la deja en silencio 4 horas para esa versión. La instalación es la misma de Sistema › Actualizaciones:
  * el servidor se reinicia (1 a 3 minutos), las cajas siguen vendiendo y esta pantalla se recarga sola al terminar.
  */
@@ -13,7 +13,7 @@ interface Estado {
   licenciaActiva?: boolean; pruebaActualiza?: boolean; proceso: { estado: string } | null;
   cajasEnUso?: { n: number; cajas: string[] }; programada?: { version: string } | null;
 }
-const CLAVE = "factpos.actualizar.despues";
+const CLAVE = "facthome.actualizar.despues";
 const HORAS = 4;
 
 const pospuesta = (version: string) => {
@@ -76,7 +76,7 @@ export function AvisoActualizacion({ oculto = false }: { oculto?: boolean }) {
   return (
     <div className="aviso-actualizar" role="dialog" aria-label="Actualización disponible">
       <div className="aa-cab">
-        <b>{msg ? "Actualizando FactPOS" : `¿Actualizar ahora a FactPOS ${versionCliente(d.disponible ?? "")}?`}</b>
+        <b>{msg ? "Actualizando FactHome" : `¿Actualizar ahora a FactHome ${versionCliente(d.disponible ?? "")}?`}</b>
         {!trabajando && <button className="aa-x" aria-label="Cerrar" onClick={despues}>×</button>}
       </div>
       {msg ? (

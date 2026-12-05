@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
-        android:label="FactPOS Admin"
+        android:label="FactHome Admin"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
@@ -20,12 +20,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Enlace «Abrir y conectar» de la página de instalación: factpos-admin://conectar/<empresa> -->
+            <!-- Enlace «Abrir y conectar» de la página de instalación: facthome-admin://conectar/<empresa> -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="factpos-admin" android:host="conectar" />
+                <data android:scheme="facthome-admin" android:host="conectar" />
             </intent-filter>
         </activity>
     </application>

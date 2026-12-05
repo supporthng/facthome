@@ -65,7 +65,7 @@ export function Vender() {
         <div className="panel">
           <h3 style={{ marginTop: 0 }}>Abra la administración local de la sucursal</h3>
           <p>Las ventas se arman y se envían a la caja desde la administración de la tienda (la que se abre con la dirección del servidor local), no desde internet. Allí están la caja, el inventario y el turno del cajero.</p>
-          <p className="suave">Si acaba de instalar FactPOS en esta computadora, espere un momento: esta pantalla se abre sola cuando el servidor reconoce su sucursal.</p>
+          <p className="suave">Si acaba de instalar FactHome en esta computadora, espere un momento: esta pantalla se abre sola cuando el servidor reconoce su sucursal.</p>
           <p className="suave">Entre con el mismo usuario y contraseña. Cada vendedor solo ve lo que su rol permite.</p>
           <p className="suave">Si esta es la computadora principal y también es la tienda, agregue <b>SUCURSAL_LOCAL=nombre de la sucursal</b> en el archivo .env del servidor y reinícielo: así este mismo servidor puede vender.</p>
         </div>
