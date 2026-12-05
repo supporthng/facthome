@@ -12,21 +12,28 @@ for (const tema of ["claro", "oscuro"]) {
   const p = await ctx.newPage();
   await p.addInitScript((t) => { try { localStorage.setItem("facthome.tema", t); } catch {} }, tema);
   await p.goto(`${base}/terminal/`, { waitUntil: "networkidle" }); await espera(1500);
-  await intentar("elegir caja", () => p.locator("button.opcion:not([disabled])").nth(tema === "claro" ? 0 : 1).click({ timeout: 3000 }));
-  await espera(1500);
-  await intentar("PIN", async () => {
-    for (const d of "1111") await p.getByRole("button", { name: d, exact: true }).click({ timeout: 3000 });
-    await p.getByRole("button", { name: "OK", exact: true }).click({ timeout: 3000 });
-  });
-  await espera(2000);
-  await intentar("abrir turno", () => p.getByRole("button", { name: "Abrir turno", exact: true }).click({ timeout: 4000 }));
-  await p.waitForLoadState("networkidle"); await espera(2500);
+  for (let paso = 0; paso < 8; paso++) {
+    await espera(1500);
+    if (await p.locator('input[placeholder^="Escanee o escriba código"]').count()) { console.log("en la venta"); break; }
+    if (await p.getByRole("button", { name: "Abrir turno", exact: true }).count()) {
+      await intentar("abrir turno", () => p.getByRole("button", { name: "Abrir turno", exact: true }).click({ timeout: 4000 })); continue;
+    }
+    if (await p.getByText("Escriba su PIN").count()) {
+      await intentar("PIN", async () => { const i = p.locator("input").first(); await i.fill("1111", { timeout: 3000 }); await i.press("Enter"); }); continue;
+    }
+    const opciones = p.locator("button.opcion:not([disabled])");
+    const n = await opciones.count();
+    if (n) { await intentar("opción", () => opciones.nth(tema === "oscuro" && n > 1 ? 1 : 0).click({ timeout: 3000 })); continue; }
+    console.log("pantalla desconocida"); await foto(p, `venta-${tema}-paso-${paso}`); break;
+  }
+  await p.waitForLoadState("networkidle"); await espera(2000);
   await foto(p, `venta-${tema}-1-vacia`);
+  const entrada = p.locator('input[placeholder^="Escanee o escriba código"]');
   for (const c of codigos) {
-    await p.keyboard.type(c, { delay: 10 }); await p.keyboard.press("Enter"); await espera(700);
+    await intentar("código " + c, async () => { await entrada.fill(c, { timeout: 3000 }); await entrada.press("Enter"); }); await espera(800);
   }
   await foto(p, `venta-${tema}-2-productos`);
-  if (await intentar("cobrar", () => p.getByRole("button", { name: /Cobrar/ }).first().click({ timeout: 4000 }))) {
+  if (await intentar("cobrar", () => p.locator("button.boton.cobrar").first().click({ timeout: 4000 }))) {
     await foto(p, `venta-${tema}-3-cobro`);
   }
   await ctx.close();
