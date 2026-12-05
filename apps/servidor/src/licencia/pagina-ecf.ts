@@ -113,7 +113,7 @@ const cuerpo = `
       ${li("Aprobación comercial", "Acepte o rechace cada comprobante y la respuesta viaja firmada a la DGII.")}
       ${li("Acuse de recibo automático", "FactHome responde a quien le envía sin que usted intervenga.")}
     </ul>
-    <div class="tarj"><div class="ic">🌐</div><h3>Una dirección fija en internet <span class="nuevo">NUEVO</span></h3><p>Cada empresa recibe su propia dirección (por ejemplo, su-empresa.factpos.app) para que la DGII y sus proveedores le lleguen, sin abrir puertos ni tocar el router. Solo hace falta que el servidor esté encendido y con internet.</p></div>
+    <div class="tarj"><div class="ic">🌐</div><h3>Una dirección fija en internet <span class="nuevo">NUEVO</span></h3><p>Cada empresa recibe su propia dirección (por ejemplo, su-empresa.facthome.app) para que la DGII y sus proveedores le lleguen, sin abrir puertos ni tocar el router. Solo hace falta que el servidor esté encendido y con internet.</p></div>
   </div>
 </div></section>
 

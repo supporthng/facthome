@@ -223,7 +223,7 @@ export async function rutasCentralAlta(app: FastifyInstance) {
         rep.code(201);
         // Código de enlace: lleva también la dirección de esta central, así el instalador solo pide un dato
         const url = direccionPublica(req);
-        const enlace = url ? `FPS1-${Buffer.from(JSON.stringify({ u: url, c })).toString("base64url")}` : null;
+        const enlace = url ? `FHS1-${Buffer.from(JSON.stringify({ u: url, c })).toString("base64url")}` : null;
         return { codigo: c, expiraEn: r.rows[0].expiraEn, enlace };
       }
     }

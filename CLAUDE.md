@@ -44,17 +44,21 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 
 ## Pendiente de decidir
 
-- **Portal de licencias y descargas:** dominio propio (p. ej. facthome.app) o sección del portal
-  actual. El dueño verifica dominio y marca (ONAPI). Hasta entonces el código sigue apuntando a
-  `factpos.app` (búsquese `factpos.app` para cambiarlo todo de una vez).
+- **Portal de licencias y descargas:** el código ya apunta a `facthome.app` (y `<empresa>.facthome.app`),
+  pero el dominio aún no está confirmado: el dueño verifica dominio y marca (ONAPI). No publicar
+  instaladores ni apps hasta confirmarlo. Si cambia, buscar `facthome.app` y cambiarlo todo de una vez.
+- **Llaves de licencias:** `LLAVE_PUBLICA_PROVEEDOR` está vacía (no se usa la de FactPOS). El dueño
+  corre en su PC `node scripts/generar-llaves-licencia.mjs`, pega la pública en
+  `apps/servidor/src/licencia/nucleo.ts` y pone la privada en `LICENCIAS_CLAVE_PRIVADA` del portal.
+- Prefijos propios: clave de licencia `FHS-`, número de licencia `FHOM-`, código de conexión `FH-`,
+  código de enlace `FHS1-`.
 - Íconos y logos en PNG/ICO: aún muestran el dibujo de FactPOS (solo se cambió el nombre del archivo).
 
 ## Workflows desactivados
 
 - `supabase.yml`, `padron-dgii.yml` y `vigilancia.yml` solo corren a mano hasta que FactHome tenga
   sus propios secretos. Para reactivarlos, devolver sus disparadores `push`/`schedule`.
-- `paquete.yml` (instaladores) solo corre a mano hasta tener portal propio: sus instaladores
-  apuntarían a `factpos.app`.
+- `paquete.yml` (instaladores) solo corre a mano hasta tener el portal propio funcionando.
 - Los de APK y apps de Windows (`*-android.yml`, `*-windows.yml`) ya no publican solos en cada push
   a `main`: en los PR solo compilan, y para publicar se corren a mano.
 - `ci.yml` sigue activo (no necesita secretos).

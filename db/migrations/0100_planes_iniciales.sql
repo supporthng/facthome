@@ -43,7 +43,7 @@ UPDATE portal_planes SET
     funciones = ARRAY[
       'Todo lo del plan Profesional',
       '10 sucursales o más (se pueden agregar más)',
-      'Dirección propia que no cambia: su-empresa.factpos.app',
+      'Dirección propia que no cambia: su-empresa.facthome.app',
       'Reportes consolidados y comparación entre sucursales',
       'Avisos de incidentes al servicio técnico',
       'Respaldo extra en la nube',

@@ -1,5 +1,5 @@
 ﻿<#
-  Valida un codigo de instalacion (o de enlace FPS1-...) ANTES de instalar, sin gastarlo.
+  Valida un codigo de instalacion (o de enlace FHS1-...) ANTES de instalar, sin gastarlo.
   Lo usa el asistente al pulsar Siguiente. Imprime el motivo si falla (sin acentos: la consola de Windows los deforma).
   Salida: 0 = el codigo sirve; 1 = no sirve (el texto impreso dice por que).
 #>
@@ -7,13 +7,13 @@ param(
   [string]$Codigo = "",
   [string]$CentralUrl = "",
   [string]$Empresa = "",
-  [string]$Portal = "https://factpos.app"
+  [string]$Portal = "https://facthome.app"
 )
 $ErrorActionPreference = "Stop"
 function Fallar($m) { Write-Output $m; exit 1 }
 
 $Codigo = $Codigo.Trim()
-if ($Codigo -match '^FPS1-(.+)$') {
+if ($Codigo -match '^FHS1-(.+)$') {
   try {
     $b64 = $Matches[1].Trim().Replace('-', '+').Replace('_', '/')
     while ($b64.Length % 4) { $b64 += '=' }
@@ -29,7 +29,7 @@ if (-not $CentralUrl -and $Empresa) {
     if ($c.apiUrl) { $CentralUrl = [string]$c.apiUrl }
   } catch { }
 }
-if (-not $CentralUrl) { Fallar "No se encontro la central. Pegue el codigo de enlace (empieza con FPS1-) o escriba la direccion de la central." }
+if (-not $CentralUrl) { Fallar "No se encontro la central. Pegue el codigo de enlace (empieza con FHS1-) o escriba la direccion de la central." }
 $CentralUrl = $CentralUrl.TrimEnd('/')
 try {
   $cuerpo = @{ codigo = $Codigo } | ConvertTo-Json -Compress

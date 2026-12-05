@@ -1,6 +1,6 @@
 """FactHome Admin para Windows: la administración de FactHome en una ventana propia, para usarla fuera de la oficina.
 
-Abre https://factpos.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la dirección
+Abre https://facthome.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la dirección
 completa que se le indique. La empresa se guarda en %APPDATA%\\FactHomeAdmin\\config.json y la sesión de la web
 (usuario y clave) en la carpeta WebView2 de la app.
 """
@@ -18,7 +18,7 @@ import urllib.request
 import webview
 
 VERSION = "1.0.0"
-PORTAL = "https://factpos.app/"
+PORTAL = "https://facthome.app/"
 CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FactHomeAdmin")
 CONFIG = os.path.join(CARPETA, "config.json")
 WEBVIEW = os.path.join(CARPETA, "webview")
@@ -34,8 +34,8 @@ button{margin-top:18px;width:100%;font-size:20px;font-weight:700;padding:13px;bo
 #e{color:#c0362c;font-weight:700;min-height:1.2em;margin-top:10px}
 </style></head><body><form id="f">
 <h1>FactHome Admin</h1>
-<p>Escribe el <b>código de conexión</b> de tu empresa (por ejemplo <b>FP-K7M4QX</b>). Lo encuentras en Sistema › Acceso remoto. También sirve el nombre corto (factpos.app/<b>nombre</b>) o la dirección completa.</p>
-<input id="v" placeholder="FP-XXXXXX" autofocus value="__VALOR__">
+<p>Escribe el <b>código de conexión</b> de tu empresa (por ejemplo <b>FH-K7M4QX</b>). Lo encuentras en Sistema › Acceso remoto. También sirve el nombre corto (facthome.app/<b>nombre</b>) o la dirección completa.</p>
+<input id="v" placeholder="FH-XXXXXX" autofocus value="__VALOR__">
 <div id="e"></div><button type="submit" id="b">Conectar</button></form>
 <script>
 document.getElementById("f").addEventListener("submit", async (ev) => {
@@ -47,8 +47,8 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
   const volver = (t) => { e.textContent = t; b.disabled = false; b.textContent = "Conectar"; };
   // Si el puente con la app no responde, se abre la dirección directamente (no se guarda para la próxima vez)
   const directo = () => {
-    const c = v.toUpperCase().replace(/-/g, "").match(/^FP([2-9A-HJKMNP-Z]{6})$/);
-    location.href = c ? "https://factpos.app/c/FP-" + c[1] : /^https?:/.test(v) ? v : v.includes(".") ? "https://" + v : "https://factpos.app/" + v + "/";
+    const c = v.toUpperCase().replace(/-/g, "").match(/^FH([2-9A-HJKMNP-Z]{6})$/);
+    location.href = c ? "https://facthome.app/c/FH-" + c[1] : /^https?:/.test(v) ? v : v.includes(".") ? "https://" + v : "https://facthome.app/" + v + "/";
   };
   try {
     if (!(window.pywebview && window.pywebview.api && window.pywebview.api.guardar)) { directo(); return; }
@@ -73,9 +73,9 @@ def leer_empresa():
 
 
 def codigo_de(texto):
-    """Código de conexión corto (FP-K7M4QX), con o sin guion y en mayúsculas o minúsculas; None si no lo es."""
-    m = re.fullmatch(r"FP-?([2-9A-HJKMNP-Z]{6})", re.sub(r"\s", "", str(texto)).upper())
-    return "FP-" + m.group(1) if m else None
+    """Código de conexión corto (FH-K7M4QX), con o sin guion y en mayúsculas o minúsculas; None si no lo es."""
+    m = re.fullmatch(r"FH-?([2-9A-HJKMNP-Z]{6})", re.sub(r"\s", "", str(texto)).upper())
+    return "FH-" + m.group(1) if m else None
 
 
 def direccion(empresa):

@@ -26,8 +26,8 @@ import { syncActiva } from "../sync/sucursal.js";
  * cuántas sucursales hay activas. Ningún dato del negocio.
  */
 /** Dirección pública para entrar a la administración web (la que se le da al cliente). */
-export const WEB_URL = () => (process.env.FACTHOME_WEB_URL || "https://factpos.app").replace(/\/+$/, "");
-export const PORTAL_URL = () => (process.env.FACTHOME_PORTAL_URL || "https://factpos.app").replace(/\/+$/, "");
+export const WEB_URL = () => (process.env.FACTHOME_WEB_URL || "https://facthome.app").replace(/\/+$/, "");
+export const PORTAL_URL = () => (process.env.FACTHOME_PORTAL_URL || "https://facthome.app").replace(/\/+$/, "");
 const PRUEBA_SUCURSALES = 2;
 const RENOVAR_CADA_MS = 12 * 3600_000;
 
@@ -183,7 +183,7 @@ export async function activarLicencia(clave: string, apiUrl?: string) {
   olvidarLicencia();
   await aplicarEdicion(e.datos?.edicion);
   await reportarTunel(PORTAL_URL()).catch(() => false);
-  // Master: con la licencia activa ya puede tener su dirección fija (<empresa>.factpos.app)
+  // Master: con la licencia activa ya puede tener su dirección fija (<empresa>.facthome.app)
   const { guardarEnEnv } = await import("../sync/alta.js");
   pedirTunelFijo(PORTAL_URL(), guardarEnEnv).catch(() => false);
   return estadoLicencia();
@@ -427,7 +427,7 @@ export async function rutasLicenciaSucursal(app: FastifyInstance) {
   });
 }
 
-/** Código de conexión corto de la empresa (FP-XXXXXX), tal como lo guarda el portal. Se recuerda una hora; sin internet queda vacío. */
+/** Código de conexión corto de la empresa (FH-XXXXXX), tal como lo guarda el portal. Se recuerda una hora; sin internet queda vacío. */
 let cacheCodigo: { slug: string; valor: string | null; hasta: number } | null = null;
 async function codigoConexion(slug: string): Promise<string | null> {
   if (cacheCodigo && cacheCodigo.slug === slug && cacheCodigo.hasta > Date.now()) return cacheCodigo.valor;
@@ -435,7 +435,7 @@ async function codigoConexion(slug: string): Promise<string | null> {
   try {
     const r = await fetch(`${PORTAL_URL()}/licencias/cliente/${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(4000) });
     const c = r.ok ? ((await r.json()) as { codigo?: string }).codigo : null;
-    valor = c && /^FP-[2-9A-HJKMNP-Z]{6}$/.test(c) ? c : null;
+    valor = c && /^FH-[2-9A-HJKMNP-Z]{6}$/.test(c) ? c : null;
   } catch { /* sin internet o portal sin actualizar */ }
   cacheCodigo = { slug, valor, hasta: Date.now() + (valor ? 3600_000 : 120_000) };
   return valor;

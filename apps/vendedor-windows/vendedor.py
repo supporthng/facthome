@@ -18,7 +18,7 @@ import urllib.request
 import webview
 
 VERSION = "1.0.0"
-PORTAL = "https://factpos.app/"
+PORTAL = "https://facthome.app/"
 PUERTO = 3000
 PUERTO_AVISO = 41234
 CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FactHomeVendedor")

@@ -137,9 +137,9 @@ export function Licencia() {
       ) : (
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>{d.activada ? "Cambiar o volver a activar la licencia" : "¿Ya tiene una clave de activación?"}</h3>
-        <p className="suave">Escriba la clave de activación que le entregó su proveedor (empieza con FPS-). Solo se usa una vez por instalación.</p>
+        <p className="suave">Escriba la clave de activación que le entregó su proveedor (empieza con FHS-). Solo se usa una vez por instalación.</p>
         <div className="en-linea">
-          <input className="mono" value={clave} onChange={(e) => setClave(e.target.value.toUpperCase())} placeholder={d.clave ?? "FPS-XXXX-XXXX-XXXX-XXXX"} maxLength={24} disabled={!admin} />
+          <input className="mono" value={clave} onChange={(e) => setClave(e.target.value.toUpperCase())} placeholder={d.clave ?? "FHS-XXXX-XXXX-XXXX-XXXX"} maxLength={24} disabled={!admin} />
           <button className="boton primario" disabled={!admin || trabajando || clave.replace(/[^A-Z0-9]/g, "").length < 16}
             onClick={() => accion("/central/licencia/activar", { clave }, "Licencia activada")}>Activar</button>
         </div>

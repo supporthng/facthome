@@ -33,7 +33,7 @@ export function uuidv7(ahora: number = Date.now()): string {
 
 const ALFABETO_LICENCIA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /**
- * Número de licencia legible: FPOS-XXXX-XXXX-XXXX. Se deriva siempre igual del identificador interno de la licencia
+ * Número de licencia legible: FHOM-XXXX-XXXX-XXXX. Se deriva siempre igual del identificador interno de la licencia
  * (sus últimos 60 bits, que son aleatorios), así no hay que guardar nada más y es el mismo en todas partes.
  */
 export function numeroLicencia(id: string | null | undefined): string {
@@ -43,5 +43,5 @@ export function numeroLicencia(id: string | null | undefined): string {
   const c: string[] = [];
   for (let i = 0; i < 12; i++) { c.unshift(ALFABETO_LICENCIA[Number(n % 32n)]); n /= 32n; }
   const s = c.join("");
-  return `FPOS-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`;
+  return `FHOM-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8, 12)}`;
 }

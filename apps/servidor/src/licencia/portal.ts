@@ -19,7 +19,7 @@ import { verificarSoftware } from "../fiscal/verificacion-software.js";
 import { firmarLicencia, leerLicencia, DIAS_AVISO, DIAS_GRACIA, type DatosLicencia } from "./nucleo.js";
 
 /**
- * PORTAL DEL PROVEEDOR (MODO=portal) — p. ej. https://factpos.app
+ * PORTAL DEL PROVEEDOR (MODO=portal) — p. ej. https://facthome.app
  *
  * Aquí se administran los clientes que compraron FactHome y sus licencias.
  * NO se guarda ningún dato de los clientes (ventas, productos, clientes…):
@@ -38,18 +38,18 @@ const uuid = z.string().uuid();
 export const huella = (t: string) => createHash("sha256").update(`facthome:licencia:${t}`).digest("hex");
 export const igual = (a: string | null, b: string) => !!a && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const nuevaClave = () => "FPS-" + Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ALFABETO[randomInt(ALFABETO.length)]).join("")).join("-");
+const nuevaClave = () => "FHS-" + Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ALFABETO[randomInt(ALFABETO.length)]).join("")).join("-");
 const normalizarClave = (t: string) => {
-  const c = t.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^FPS/, "");
-  return c.length === 16 ? `FPS-${c.match(/.{4}/g)!.join("-")}` : t.trim().toUpperCase();
+  const c = t.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^FHS/, "");
+  return c.length === 16 ? `FHS-${c.match(/.{4}/g)!.join("-")}` : t.trim().toUpperCase();
 };
 /** Rutas que no pueden ser el nombre corto de un cliente */
 const RESERVADAS = new Set(["central", "licencias", "salud", "assets", "iconos", "admin", "terminal", "alta", "sync", "cajas", "api", "portal",
   "descubrir", "sw.js", "manifest.webmanifest", "favicon.ico", "robots.txt", "sitemap.xml", "clientes", "www", "c",
   "demo", "entrar", "funciones", "facturacion-electronica"]);
-/** Código de conexión corto (FP-K7M4QX): el nombre corto no puede parecerse a uno para que las apps no los confundan */
-export const CODIGO_CONEXION = /^FP-[2-9A-HJKMNP-Z]{6}$/;
-export const slugValido = (s: string) => /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(s) && !RESERVADAS.has(s) && !/^fp-?[a-z0-9]{6}$/.test(s);
+/** Código de conexión corto (FH-K7M4QX): el nombre corto no puede parecerse a uno para que las apps no los confundan */
+export const CODIGO_CONEXION = /^FH-[2-9A-HJKMNP-Z]{6}$/;
+export const slugValido = (s: string) => /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(s) && !RESERVADAS.has(s) && !/^fh-?[a-z0-9]{6}$/.test(s);
 
 function llavePrivada() {
   const k = process.env.LICENCIAS_CLAVE_PRIVADA;
@@ -537,7 +537,7 @@ export async function rutasPortal(app: FastifyInstance) {
   });
 
   /**
-   * El master pide su túnel FIJO (<empresa>.factpos.app). El portal lo crea en
+   * El master pide su túnel FIJO (<empresa>.facthome.app). El portal lo crea en
    * Cloudflare la primera vez y entrega el token (cada vez, a la misma instalación).
    */
   app.post("/licencias/tunel/fijo", async (req) => {
@@ -1338,7 +1338,7 @@ async function rutasPaginas(app: FastifyInstance) {
   // Clientes
   const cliente = async (slug: string) =>
     slugValido(slug) ? (await pool.query("SELECT nombre, slug, codigo, api_url, tunel_host FROM portal_clientes WHERE slug = $1 AND activo", [slug])).rows[0] : null;
-  /** factpos.app/c/FP-K7M4QX → la administración de esa empresa (lo que usan las apps FactHome Admin con el código corto) */
+  /** facthome.app/c/FH-K7M4QX → la administración de esa empresa (lo que usan las apps FactHome Admin con el código corto) */
   app.get("/c/:codigo", async (req, rep) => {
     const codigo = String((req.params as { codigo: string }).codigo).toUpperCase();
     const c = CODIGO_CONEXION.test(codigo) ? (await pool.query("SELECT slug FROM portal_clientes WHERE codigo = $1 AND activo", [codigo])).rows[0] : null;
@@ -1352,7 +1352,7 @@ async function rutasPaginas(app: FastifyInstance) {
     return rep.redirect(c.tunel_host ? `https://${c.tunel_host}/admin/` : `/${slug.toLowerCase()}/`);
   });
   /**
-   * Enlace FIJO de la consulta de precios (el del QR de la tienda): factpos.app/<empresa>/precios?sucursal=<id>.
+   * Enlace FIJO de la consulta de precios (el del QR de la tienda): facthome.app/<empresa>/precios?sucursal=<id>.
    * La dirección directa del servidor (el túnel) cambia al reiniciarse; el portal siempre sabe la vigente y manda ahí.
    */
   app.get("/:slug/precios", async (req, rep) => {
@@ -1370,7 +1370,7 @@ async function rutasPaginas(app: FastifyInstance) {
     const c = await cliente(slug.toLowerCase());
     if (!c) return rep.code(404).type("text/html; charset=utf-8").send(noExiste());
     if (resto && resto !== "index.html") return archivo(rep, resto) ?? rep.code(404).send({ error: "No encontrado" });
-    // Con su dirección fija (<empresa>.factpos.app) ese es el acceso principal; «?portal=1» entra por aquí si el túnel está caído
+    // Con su dirección fija (<empresa>.facthome.app) ese es el acceso principal; «?portal=1» entra por aquí si el túnel está caído
     if (c.tunel_host && !("portal" in ((req.query as object) ?? {}))) return rep.header("cache-control", "no-store").redirect(`https://${c.tunel_host}/admin/`);
     if (!c.api_url) return rep.type("text/html; charset=utf-8").send(sinNube(c.nombre));
     return pagina(rep, { modo: "cliente", slug: c.slug, codigo: c.codigo, cliente: c.nombre, api: c.api_url });

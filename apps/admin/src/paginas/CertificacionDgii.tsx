@@ -51,9 +51,9 @@ const CHECKLIST: { grupo: string; items: string[] }[] = [
   { grupo: "C. Formulario de solicitud (Portal de Certificación de FE)", items: [
     "Tipo de registro: Emisor Electrónico. Tipo de software: desarrollado internamente (FactHome directo) o adquirido a un proveedor (si certifica con un PSE como Alanube, con los datos del proveedor).",
     "Nombre y versión del software.",
-    "URL de Recepción: https://<empresa>.factpos.app/fe/recepcion/api/ecf",
-    "URL de Aprobación comercial: https://<empresa>.factpos.app/fe/aprobacioncomercial/api/ecf",
-    "URL de Autenticación: https://<empresa>.factpos.app/fe/autenticacion/api",
+    "URL de Recepción: https://<empresa>.facthome.app/fe/recepcion/api/ecf",
+    "URL de Aprobación comercial: https://<empresa>.facthome.app/fe/aprobacioncomercial/api/ecf",
+    "URL de Autenticación: https://<empresa>.facthome.app/fe/autenticacion/api",
     "«Generar archivo», firmarlo con la App Firma Digital, subirlo y esperar la validación.",
   ] },
   { grupo: "D. Con la postulación aprobada", items: [

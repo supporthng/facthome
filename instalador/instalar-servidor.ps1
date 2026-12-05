@@ -25,7 +25,7 @@
     ... -CentralUrl ... -SucursalId <id> -CentralClave <clave> -PinSecreto <...>
                                       # o a mano, con los datos de "Conectar a mano"
     ... -Reenlazar                    # este servidor ya estaba enlazado: darlo de alta de nuevo
-    ... -Master -Empresa mitienda [-Licencia FPS-XXXX-XXXX-XXXX-XXXX]
+    ... -Master -Empresa mitienda [-Licencia FHS-XXXX-XXXX-XXXX-XXXX]
                                       # SERVIDOR PRINCIPAL del negocio: administra todo, abre un túnel
                                       # de Cloudflare para la web y las sucursales y vende también
     ... -Empresa mitienda     # sucursal: encuentra sola a su servidor principal (por el portal)
@@ -54,7 +54,7 @@ param(
   [string]$Licencia = "",
   [string]$TipoNegocio = "",          # TIENDA | MUEBLERIA | RESTAURANTE | BAR | DISCOTECA | COMIDA_RAPIDA | FARMACIA (lo elige el instalador)
   [string]$Modulos = "",              # funciones adicionales separadas por coma: LAVADO,GOMERA,SALON,BOUTIQUE (se encienden al crear la empresa)
-  [string]$Portal = "https://factpos.app",
+  [string]$Portal = "https://facthome.app",
   [string]$Instancia = "",            # vacío = instalación normal; otro nombre = instancia propia que convive con otro FactHome
   [switch]$NoInteractivo
 )
@@ -81,8 +81,8 @@ function Listo($t) { Write-Host "   $t" -ForegroundColor Green }
 function Clave([int]$n = 24) { -join ((48..57) + (65..90) + (97..122) | Get-Random -Count $n | ForEach-Object { [char]$_ }) }
 function RefrescarPath { $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") }
 
-# Código de enlace (FPS1-...): trae el código de instalación y la dirección de la central juntos
-if ($CodigoInstalacion -match '^FPS1-(.+)$') {
+# Código de enlace (FHS1-...): trae el código de instalación y la dirección de la central juntos
+if ($CodigoInstalacion -match '^FHS1-(.+)$') {
   try {
     $b64 = $Matches[1].Trim().Replace('-', '+').Replace('_', '/')
     while ($b64.Length % 4) { $b64 += '=' }

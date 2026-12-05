@@ -293,7 +293,7 @@ export function Verificador() {
   const copiar = async (t: string, k: string) => { try { await navigator.clipboard.writeText(t); setCopiado(k); setTimeout(() => setCopiado(null), 2000); } catch { /* sin portapapeles */ } };
 
   // Abierta en el propio servidor (127.0.0.1 / localhost) la dirección no sirve a otros equipos: se muestra la IP de la red de la tienda
-  // En la administración de un cliente (factpos.app/<cliente>) el servidor real es su API, no factpos.app
+  // En la administración de un cliente (facthome.app/<cliente>) el servidor real es su API, no facthome.app
   const [base, setBase] = useState(CONFIG.modo === "cliente" && CONFIG.api ? CONFIG.api.replace(/\/$/, "") : location.origin);
   useEffect(() => {
     if (!/^(127\.\d+\.\d+\.\d+|localhost)$/i.test(location.hostname)) return;
@@ -305,7 +305,7 @@ export function Verificador() {
   const params = [sucursalId ? `sucursal=${sucursalId}` : "", niveles ? "niveles=1" : ""].filter(Boolean).join("&");
   const pagina = `${base}/verificador${params ? `?${params}` : ""}`;
   const api = `${base}/verificador/${sucursalId || "ID_SUCURSAL"}/CODIGO_DE_BARRAS`;
-  // Desde factpos.app/<empresa>: enlace FIJO (el portal manda a la dirección vigente del servidor, que cambia al reiniciarlo)
+  // Desde facthome.app/<empresa>: enlace FIJO (el portal manda a la dirección vigente del servidor, que cambia al reiniciarlo)
   const { datos: ajEnlace } = useDatos<{ empresaEnPortal?: boolean | null; empresaCorta?: string; enlaceInternet?: string | null; codigos?: Record<string, string> }>("/central/verificador/ajustes");
   const codigoQr = sucursalId ? ajEnlace?.codigos?.[sucursalId] : undefined;
   const movil = CONFIG.modo === "cliente" && CONFIG.slug

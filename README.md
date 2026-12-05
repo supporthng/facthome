@@ -308,12 +308,12 @@ y todas se administran juntas desde la nube.
 ## FactHome como producto: portal, clientes y licencias
 
 ```
-PORTAL DEL PROVEEDOR (MODO=portal) · https://factpos.app
+PORTAL DEL PROVEEDOR (MODO=portal) · https://facthome.app
   clientes, licencias, activaciones · NO guarda datos de los clientes
         │ licencias firmadas (Ed25519)
         ▼
 NUBE DE CADA CLIENTE (MODO=central) · su Vercel + su Supabase (cuentas del cliente)
-  administración web: https://factpos.app/<cliente>/ (la sirve el portal y habla con SU API)
+  administración web: https://facthome.app/<cliente>/ (la sirve el portal y habla con SU API)
         │ sincronización
         ▼
 SERVIDORES DE SUS SUCURSALES (MODO=sucursal) + cajas
@@ -332,7 +332,7 @@ SERVIDORES DE SUS SUCURSALES (MODO=sucursal) + cajas
   `apps/servidor/src/licencia/nucleo.ts`. Se cobra por sucursal (máximo de tiendas activas).
   Aviso 15 días antes; al vencer, 7 días de gracia; después solo consulta (no vende). Sin licencia:
   30 días de prueba con 2 sucursales. Nunca se borra nada.
-- **Nube del cliente**: Administración › Licencia › activar con la clave `FPS-XXXX-…`. Se renueva sola
+- **Nube del cliente**: Administración › Licencia › activar con la clave `FHS-XXXX-…`. Se renueva sola
   cada 12 h (vigilancia/cron) y baja a las sucursales con la sincronización; cada servidor la verifica
   solo, sin internet. Al portal solo viaja: licencia, instalación, versión y sucursales activas.
 
@@ -348,7 +348,7 @@ SERVIDORES DE SUS SUCURSALES (MODO=sucursal) + cajas
    también en cada actualización. Al abrir su administración por primera vez aparece la
    **Configuración inicial** (pide la `CLAVE_ACCESO`): empresa, RNC, primera sucursal y usuario administrador.
 5. En el portal ponga la **dirección de su API** en el cliente. Su administración queda en
-   `https://factpos.app/mitienda/`.
+   `https://facthome.app/mitienda/`.
 6. El cliente entra, va a **Licencia** y activa con la clave. Luego instala sus servidores (instalador,
    opción Servidor, con el nombre corto de su empresa) y sus cajas.
 
@@ -392,12 +392,12 @@ cajas. Por defecto no hace falta nube por cliente.
   Se arma en CI (`apt install nsis`) o localmente con `npm run empaquetar` si hay `makensis`.
   Sin firma de código, Windows SmartScreen muestra «Windows protegió su PC» › «Más información» › «Ejecutar de todas formas».
 
-### Túnel fijo con factpos.app
+### Túnel fijo con facthome.app
 
 Con la licencia activa, el master pide su túnel fijo (`POST /licencias/tunel/fijo`). El portal lo crea en
-Cloudflare (`src/licencia/cloudflare.ts`): túnel `facthome-<empresa>`, regla `<empresa>.factpos.app →
+Cloudflare (`src/licencia/cloudflare.ts`): túnel `facthome-<empresa>`, regla `<empresa>.facthome.app →
 http://localhost:<puerto>` y registro DNS CNAME con proxy. El master guarda `TUNEL_TOKEN` y `TUNEL_URL` en su
 `.env` y pasa a `cloudflared tunnel run --token …`. Mientras tanto (o si el portal no tiene Cloudflare
 configurado) usa el túnel rápido. Variables del portal: `CLOUDFLARE_API_TOKEN` (Account › Cloudflare Tunnel ›
-Edit + Zone › DNS › Edit), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `FACTHOME_DOMINIO=factpos.app`.
-El dueño entra por `https://factpos.app/<empresa>/` o directo a `https://<empresa>.factpos.app/admin/`.
+Edit + Zone › DNS › Edit), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `FACTHOME_DOMINIO=facthome.app`.
+El dueño entra por `https://facthome.app/<empresa>/` o directo a `https://<empresa>.facthome.app/admin/`.

@@ -14,7 +14,7 @@ const CLAVE = "facthome.certificacion.etapas";
 const leerMarcas = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(CLAVE) ?? "{}"); } catch { return {}; } };
 
 /** Dirección pública de esta empresa (la que la DGII llama): solo se conoce si se está entrando por su dirección fija. */
-const base = () => (location.hostname.endsWith(".factpos.app") ? `https://${location.host}` : "https://<su-dirección>.factpos.app");
+const base = () => (location.hostname.endsWith(".facthome.app") ? `https://${location.host}` : "https://<su-dirección>.facthome.app");
 
 const Pasos = ({ items }: { items: string[] }) => (
   <ol className="pequeno" style={{ margin: "8px 0", paddingLeft: 20, maxWidth: "85ch" }}>{items.map((t, i) => <li key={i} style={{ margin: "4px 0" }}>{t}</li>)}</ol>

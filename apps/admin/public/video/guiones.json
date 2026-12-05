@@ -9,7 +9,7 @@
    "nombre": "FactHome",
    "color": "#2563eb",
    "fondo": "#0e1b26",
-   "web": "factpos.app",
+   "web": "facthome.app",
    "lema": "Mueblería y electrodomésticos"
   },
   "salida": "facthome-promo-muebleria-vertical-v2",
@@ -161,7 +161,7 @@
     "tipo": "cta",
     "dur": 4.2,
     "titular": "Ponga en orden su negocio",
-    "sub": "Entre a factpos.app y vea cómo funciona",
+    "sub": "Entre a facthome.app y vea cómo funciona",
     "boton": "Pida su demostración",
     "voz": "Ponga en orden su negocio. Entre a facthome punto app y vea cómo funciona."
    }

@@ -712,7 +712,7 @@ Function PaginaDatos
     ${NSD_CreateText} 0 11u 60% 12u "$Empresa"
     Pop $hEmpresa
     ${NSD_SetFocus} $hEmpresa
-    ${NSD_CreateLabel} 0 30u 100% 10u "Clave de licencia (FPS-XXXX-XXXX-XXXX-XXXX). Puede dejarla vacía y activarla después:"
+    ${NSD_CreateLabel} 0 30u 100% 10u "Clave de licencia (FHS-XXXX-XXXX-XXXX-XXXX). Puede dejarla vacía y activarla después:"
     Pop $0
     ${NSD_CreateText} 0 41u 60% 12u "$Licencia"
     Pop $hLicencia
@@ -720,7 +720,7 @@ Function PaginaDatos
     Pop $hVende
   ${ElseIf} $Tipo == "sucursal"
     !insertmacro MUI_HEADER_TEXT "Servidor de sucursal" "A qué empresa pertenece esta tienda."
-    ${NSD_CreateLabel} 0 0 100% 10u "1. Código de enlace de la sucursal (se genera en la central; empieza con FPS1-):"
+    ${NSD_CreateLabel} 0 0 100% 10u "1. Código de enlace de la sucursal (se genera en la central; empieza con FHS1-):"
     Pop $0
     ${NSD_CreateText} 0 11u 90% 12u "$Codigo"
     Pop $hCodigo
@@ -787,9 +787,9 @@ Function PaginaDatosSalir
       ${EndIf}
     ${EndIf}
     StrLen $0 $Empresa
-    ; Con un código de enlace (FPS1-...) no hace falta el nombre de la empresa
+    ; Con un código de enlace (FHS1-...) no hace falta el nombre de la empresa
     ${If} $0 < 3
-    ${AndIf} $5 != "FPS1-"
+    ${AndIf} $5 != "FHS1-"
       MessageBox MB_ICONEXCLAMATION "Escriba el nombre corto de su empresa (se lo da su proveedor de FactHome)."
       Abort
     ${EndIf}

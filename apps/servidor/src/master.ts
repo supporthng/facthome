@@ -34,7 +34,7 @@ export async function iniciarMaster(log: (m: string) => void) {
 
   if (tunelActivo()) {
     iniciarTunel(log, () => { reportarTunel(PORTAL_URL(), log).catch(() => {}); });
-    // Con la licencia activa se pide el túnel FIJO (<empresa>.factpos.app); mientras tanto, el rápido
+    // Con la licencia activa se pide el túnel FIJO (<empresa>.facthome.app); mientras tanto, el rápido
     const fijo = () => pedirTunelFijo(PORTAL_URL(), guardarEnEnv, log).catch(() => false);
     setTimeout(fijo, 30_000).unref();
     setInterval(() => {

@@ -18,7 +18,13 @@ import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
  *   PRUEBA       sin licencia todavía: 15 días desde la primera instalación
  *   PRUEBA_VENCIDA
  */
-export const LLAVE_PUBLICA_PROVEEDOR = "MCowBQYDK2VwAyEALySfqQ5dbsXt3Jkdqa4qs33cIVtc8NEEpRwT3lqhXMY=";
+/**
+ * Llave pública de licencias de FactHome (Ed25519, SPKI DER en base64).
+ * VACÍA hasta que el dueño genere las llaves propias con `node scripts/generar-llaves-licencia.mjs`
+ * y pegue aquí la pública. Mientras esté vacía ninguna licencia es válida (solo prueba), salvo que
+ * se defina LICENCIAS_CLAVE_PUBLICA. Nunca se reutiliza la llave de otro producto.
+ */
+export const LLAVE_PUBLICA_PROVEEDOR = "";
 
 export const DIAS_AVISO = 15;
 export const DIAS_GRACIA = 7;
@@ -64,7 +70,9 @@ let publica: ReturnType<typeof createPublicKey> | null = null;
 export function leerLicencia(token: string): DatosLicencia {
   const [cuerpo, firma] = token.trim().split(".");
   if (!cuerpo || !firma) throw new Error("La licencia no tiene el formato correcto");
-  publica ??= createPublicKey({ key: Buffer.from(process.env.LICENCIAS_CLAVE_PUBLICA || LLAVE_PUBLICA_PROVEEDOR, "base64"), format: "der", type: "spki" });
+  const llavePublica = process.env.LICENCIAS_CLAVE_PUBLICA || LLAVE_PUBLICA_PROVEEDOR;
+  if (!llavePublica) throw new Error("FactHome aún no tiene llave de licencias configurada");
+  publica ??= createPublicKey({ key: Buffer.from(llavePublica, "base64"), format: "der", type: "spki" });
   if (!verify(null, Buffer.from(cuerpo), publica, Buffer.from(firma, "base64url"))) throw new Error("La firma de la licencia no es válida");
   const d = JSON.parse(Buffer.from(cuerpo, "base64url").toString("utf8")) as DatosLicencia;
   if (d.v !== 1) throw new Error("Versión de licencia desconocida");
