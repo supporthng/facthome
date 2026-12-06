@@ -566,7 +566,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
   /** Tipo de negocio de la empresa: TIENDA o MUEBLERIA. */
   app.get("/central/empresa/tipo-negocio", async (req) => {
     const r = await pool.query<{ t: string }>("SELECT tipo_negocio AS t FROM empresas WHERE id = $1", [empresaDe(req)]);
-    return { tipoNegocio: r.rows[0]?.t ?? "TIENDA" };
+    return { tipoNegocio: r.rows[0]?.t ?? "MUEBLERIA" };
   });
   /** Modo «una sola persona factura y cobra»: quien factura abre y cierra su turno desde la Administración (negocios chicos de cualquier tipo). */
   app.get("/central/empresa/modo-unico", async (req) => {
