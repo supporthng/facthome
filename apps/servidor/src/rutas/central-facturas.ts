@@ -450,6 +450,33 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       WHERE e.id = $1 ORDER BY c.tipo DESC`, [empresaDe(req)])).rows;
   for (const u of ["/central/facturas/cargos", "/central/ventas/cargos"]) app.get(u, cargos);
 
+  /** Borradores de venta: cada usuario ve, guarda y borra solo los suyos (máximo 30; al pasar, se borran los más viejos) */
+  const Borrador = z.object({ datos: z.record(z.unknown()), clienteNombre: z.string().trim().max(150).nullable().default(null), lineas: z.number().int().min(0).max(500), total: z.number().min(0).max(1e10) });
+  for (const b of ["/central/facturas", "/central/ventas"]) {
+    app.get(`${b}/borradores`, async (req) => (await pool.query(
+      `SELECT id, cliente_nombre AS "clienteNombre", lineas, total::text, datos, actualizado_en AS "actualizadoEn"
+         FROM ventas_borradores WHERE empresa_id = $1 AND usuario_id = $2 ORDER BY actualizado_en DESC LIMIT 30`, [empresaDe(req), usuarioDe(req)])).rows);
+    app.put(`${b}/borradores/:id`, async (req) => {
+      const { id } = z.object({ id: uuid }).parse(req.params);
+      const d = Borrador.parse(req.body);
+      if (JSON.stringify(d.datos).length > 200_000) throw new ErrorNegocio("El borrador es demasiado grande");
+      const r = await pool.query(
+        `INSERT INTO ventas_borradores (id, empresa_id, usuario_id, cliente_nombre, lineas, total, datos) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)
+         ON CONFLICT (id) DO UPDATE SET cliente_nombre = $4, lineas = $5, total = $6, datos = $7::jsonb, actualizado_en = now()
+          WHERE ventas_borradores.empresa_id = $2 AND ventas_borradores.usuario_id = $3`,
+        [id, empresaDe(req), usuarioDe(req), d.clienteNombre, d.lineas, d.total.toFixed(2), JSON.stringify(d.datos)]);
+      if (!r.rowCount) throw new ErrorNegocio("Ese borrador es de otro usuario", 403);
+      await pool.query(
+        `DELETE FROM ventas_borradores WHERE usuario_id = $1 AND id IN (SELECT id FROM ventas_borradores WHERE usuario_id = $1 ORDER BY actualizado_en DESC OFFSET 30)`, [usuarioDe(req)]);
+      return { id };
+    });
+    app.delete(`${b}/borradores/:id`, async (req) => {
+      const { id } = z.object({ id: uuid }).parse(req.params);
+      await pool.query("DELETE FROM ventas_borradores WHERE id = $1 AND empresa_id = $2 AND usuario_id = $3", [id, empresaDe(req), usuarioDe(req)]);
+      return { id };
+    });
+  }
+
   /** Precios e ITBIS de lo que se va a facturar (con los precios del nivel del cliente) */
   const cotizarFactura = async (req: any) => {
     const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional() }).parse(req.body);

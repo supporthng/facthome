@@ -2,7 +2,7 @@ import { SelectorPeriodo } from "../periodos";
 import { useEffect, useState } from "react";
 import { api, esLocal, hoy, num, puede, rd } from "../api";
 import { htmlCarta, imprimirHtml } from "../impresion";
-import { NuevaFactura, type BaseDuplicada } from "./NuevaFactura";
+import { BorradoresVenta, NuevaFactura, type BaseDuplicada } from "./NuevaFactura";
 import { Aviso, Encabezado, SelectorSucursal, Tabla, useDatos } from "../ui";
 
 /**
@@ -96,6 +96,8 @@ export function Facturas() {
   const [recarga, setRecarga] = useState(0);
   const [ver, setVer] = useState<{ id: string; accion?: Accion } | null>(null);
   const [duplicando, setDuplicando] = useState<BaseDuplicada | null>(null);
+  const [verBorradores, setVerBorradores] = useState(false);
+  const [borrador, setBorrador] = useState<{ id: string; datos: BaseDuplicada } | null>(null);
   const [aviso, setAviso] = useState("");
   const params = new URLSearchParams({ desde, hasta, ...(sucursalId ? { sucursalId } : {}), ...(familia ? { familia } : {}), ...(estado ? { estado } : {}), ...(q.trim() ? { q: q.trim() } : {}) });
   const lista = useDatos<Fila[]>(`/central/facturas?${params}`, [recarga]);
@@ -113,10 +115,20 @@ export function Facturas() {
   };
 
   if (nueva) return <NuevaFactura onCerrar={() => setNueva(false)} onCreada={(id) => { setNueva(false); setRecarga((n) => n + 1); setVer({ id }); }} />;
+  if (borrador) return <NuevaFactura duplicarDe={borrador.datos} borradorId={borrador.id} onCerrar={() => setBorrador(null)} onCreada={(id) => { setBorrador(null); setVerBorradores(false); setRecarga((n) => n + 1); setVer({ id }); }} />;
+  if (verBorradores) return (
+    <>
+      <Encabezado titulo="Borradores de factura" descripcion="Ventas que dejó a medias. Al abrir una, la termina y la factura; el borrador se borra solo.">
+        <button className="boton" onClick={() => setVerBorradores(false)}>Volver a facturas</button>
+      </Encabezado>
+      <BorradoresVenta base="/central/facturas" onAbrir={(id, datos) => setBorrador({ id, datos })} />
+    </>
+  );
   if (duplicando) return <NuevaFactura duplicarDe={duplicando} onCerrar={() => setDuplicando(null)} onCreada={(id) => { setDuplicando(null); setRecarga((n) => n + 1); setVer({ id }); }} />;
   return (
     <>
       <Encabezado titulo="Facturas" descripcion="Cree una factura, o busque cualquiera para reimprimirla, modificarla o anularla. Cada tipo se identifica por su prefijo: E (electrónico), B (NCF serie B) y FI- (sin comprobante).">
+        {esLocal() && <button className="boton" onClick={() => setVerBorradores(true)}>Borradores</button>}
         {esLocal() && <button className="boton primario" onClick={() => setNueva(true)}>Crear factura</button>}
       </Encabezado>
       <div className="fila-acciones" style={{ marginBottom: 12, flexWrap: "wrap" }}>
