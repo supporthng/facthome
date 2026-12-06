@@ -19,7 +19,7 @@ export async function datosTicket(c: Pick<PoolClient, "query">, ventaId: string)
             COALESCE((SELECT SUM(cambio) FROM venta_pagos WHERE venta_id = v.id), 0)::text AS cambio,
             (SELECT jsonb_agg(jsonb_build_object(
                 'descripcion', i.descripcion, 'cantidad', i.cantidad, 'precio', i.precio_unitario, 'total', i.total,
-                'descuentoManual', i.descuento_manual, 'descuentoNivel', i.descuento_nivel, 'presentacionId', i.presentacion_id) ORDER BY i.linea)
+                'descuentoManual', i.descuento_manual, 'descuentoNivel', i.descuento_nivel, 'descuentoGeneral', i.descuento_general, 'presentacionId', i.presentacion_id) ORDER BY i.linea)
                FROM venta_items i WHERE i.venta_id = v.id) AS lineas,
             (SELECT jsonb_agg(jsonb_build_object('formaPago', p.forma_pago, 'monto', p.monto, 'recibido', p.recibido, 'cambio', p.cambio, 'referencia', p.referencia))
                FROM venta_pagos p WHERE p.venta_id = v.id) AS pagos,
@@ -77,9 +77,9 @@ export async function anularVenta(c: PoolClient, a: { cajaId: string; ventaId: s
 
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general)
      SELECT gen_random_uuid(), $1, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-            descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel
+            descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general
        FROM venta_items WHERE venta_id = $2`,
     [ncId, ventaId],
   );
@@ -295,10 +295,11 @@ export async function devolverParcial(c: PoolClient, a: { cajaId: string; ventaI
   // Líneas devueltas (misma numeración de línea que la factura, para llevar la cuenta de lo ya devuelto)
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general)
      SELECT gen_random_uuid(), $1, i.linea, i.presentacion_id, i.descripcion, d.cant, i.factor, i.precio_unitario,
             d.descuento, i.tasa_itbis, d.itbis, d.total, i.costo_unitario, i.lista_precio_id,
-            ROUND(i.descuento_manual * d.cant / i.cantidad, 2), ROUND(i.descuento_nivel * d.cant / i.cantidad, 2)
+            ROUND(i.descuento_manual * d.cant / i.cantidad, 2), ROUND(i.descuento_nivel * d.cant / i.cantidad, 2), i.vendedor_id,
+            ROUND(i.descuento_general * d.cant / i.cantidad, 2)
        FROM venta_items i
        JOIN unnest($3::int[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[]) AS d(linea, cant, total, itbis, descuento) ON d.linea = i.linea
       WHERE i.venta_id = $2`,

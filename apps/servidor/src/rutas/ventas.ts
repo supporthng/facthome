@@ -32,6 +32,8 @@ const CarritoSchema = z.object({
       vendedorId: z.string().uuid().optional() }))
     .min(1, "La venta no tiene productos")
     .max(500),
+  /** Descuento de toda la factura (RD$): se reparte entre las líneas. Solo la administración lo pone, con aprobación. */
+  descuentoGeneral: monto.optional(),
 });
 
 const VentaSchema = CarritoSchema.extend({
@@ -218,6 +220,7 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
         descuentoManual: it.descuentoManual,
         descuentoNivelPct: prods[i].precioVariable ? undefined : descuentoNivelPct,
       })),
+      carrito.descuentoGeneral ?? 0,
     );
   } catch (e) {
     if (e instanceof ErrorCarrito) throw new ErrorNegocio(e.message);
@@ -237,6 +240,7 @@ export function resumen(q: Awaited<ReturnType<typeof cotizar>>) {
       descripcion: `${l.prod.nombre} ${l.prod.presentacion}`.trim(),
       cantidad: l.cantidad,
       precio: l.prod.precio,
+      descuentoGeneral: l.descuentoGeneral,
       ...l.calc,
     })),
   };
@@ -336,11 +340,11 @@ export async function registrarVenta(
   if (cont) {
     if (body.tipoDocumento !== "E32") throw new ErrorNegocio("Sin servidor solo se emiten facturas de consumo (E32)");
     if (body.pagos.some((p) => p.formaPago === "CREDITO")) throw new ErrorNegocio("Sin servidor no se vende a crédito");
-    if (body.items.some((i) => i.descuentoManual)) throw new ErrorNegocio("Sin servidor no hay descuentos");
+    if (body.items.some((i) => i.descuentoManual) || Number(body.descuentoGeneral ?? 0) > 0) throw new ErrorNegocio("Sin servidor no hay descuentos");
   }
 
   // Descuentos manuales: solo con aprobación de un supervisor
-  const descManual = body.items.reduce((a, i) => a.plus(i.descuentoManual ?? 0), new Decimal(0));
+  const descManual = body.items.reduce((a, i) => a.plus(i.descuentoManual ?? 0), new Decimal(body.descuentoGeneral ?? 0));
   const aprobacion = descManual.gt(0) ? verificarAutorizacion(body.autorizacionDescuento, ["venta.descuento", "venta.precio"], cajaId) : null;
 
   const q = await cotizar(c, ctx, body, true, !!cont);
@@ -426,15 +430,15 @@ export async function registrarVenta(
   const itemIds = L.map(() => uuidv7());
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general)
      SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::smallint[], $4::uuid[], $5::text[], $6::numeric[], $7::numeric[],
                           $8::numeric[], $9::numeric[], $10::numeric[], $11::numeric[], $12::numeric[], $13::numeric[],
-                          $14::uuid[], $15::numeric[], $16::numeric[], $17::uuid[])`,
+                          $14::uuid[], $15::numeric[], $16::numeric[], $17::uuid[], $18::numeric[])`,
     [itemIds, L.map(() => ventaId), L.map((l) => l.linea), L.map((l) => l.prod.presentacionId),
      L.map((l) => `${l.prod.nombre} ${l.prod.presentacion}`.trim()), L.map((l) => l.cantidad), L.map((l) => l.prod.factor),
      L.map((l) => l.prod.precio), L.map((l) => l.calc.descuento), L.map((l) => l.prod.tasaItbis), L.map((l) => l.calc.itbis),
      L.map((l) => l.calc.total), L.map((l) => l.prod.costoPromedio), L.map((l) => l.prod.listaPrecioId),
-     L.map((l) => l.descuentoManual), L.map((l) => l.descuentoNivel), vendedores],
+     L.map((l) => l.descuentoManual), L.map((l) => l.descuentoNivel), vendedores, L.map((l) => l.descuentoGeneral)],
   );
 
   await guardarSeries(c, { ventaId, sucursalId: ctx.sucursalId, clienteId: body.clienteId ?? null, L, itemIds, items: body.items, exigir: !!opciones.exigirSeries });

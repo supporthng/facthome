@@ -13,7 +13,7 @@ interface CajaAbierta { cajaId: string; caja: string; tipo?: string; sucursalId:
 export interface ClienteB { id: string; nombre: string; documento: string | null; tipoDocumento?: string | null; telefono?: string | null; correo?: string | null; direccion?: string | null; nivel?: number | null; limiteCredito?: string; diasCredito?: number; saldo?: string }
 interface Cotizacion {
   subtotal: string; descuento: string; itbis: string; total: string;
-  lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; descuento?: string; itbis?: string; total: string }[];
+  lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; bruto?: string; descuento?: string; descuentoGeneral?: string; itbis?: string; total: string }[];
 }
 interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string }
 interface PrevPlazos { plan: { nombre: string; cuotas: number; frecuencia: string; interesPct: string }; total: string; inicial: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string; excepciones: string[]; puedeAprobar: boolean }
@@ -65,6 +65,9 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [errCot, setErrCot] = useState("");
   const [pagos, setPagos] = useState<PagoF[]>([{ id: crypto.randomUUID(), forma: "EFECTIVO", monto: "", recibido: "", referencia: "" }]);
   const [motivo, setMotivo] = useState("");
+  /** Descuento de toda la factura: en RD$ o en % de lo que queda después de los descuentos de cada línea; se reparte entre las líneas */
+  const [descGen, setDescGen] = useState("");
+  const [descGenPct, setDescGenPct] = useState(false);
   const puedeDescuento = puede("venta.descuento");
   const puedeLibre = puede("venta.precio_libre");
   const [motivoPrecio, setMotivoPrecio] = useState("");
@@ -109,6 +112,10 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   }, [busca]);
 
   const validas = lineas.filter((l) => n(l.cantidad) > 0);
+  // Base del descuento general: lo que queda de cada línea después de su propio descuento (sin contar la parte del general)
+  const baseGeneral = (cot?.lineas ?? []).reduce((a, c) => a + n(c.bruto) - n(c.descuento) + n(c.descuentoGeneral), 0);
+  const montoGeneral = puedeDescuento ? Math.round((descGenPct ? baseGeneral * Math.min(100, n(descGen)) / 100 : n(descGen)) * 100) / 100 : 0;
+  const general = () => (montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {});
   const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}), ...(puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
   // Precios del servidor: se recalculan al cambiar productos, cantidades o cliente
   useEffect(() => {
@@ -116,12 +123,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     let vivo = true;
     const t = setTimeout(async () => {
       try {
-        const r = await api<Cotizacion>(`${base}/cotizar`, { cuerpo: { cajaId, clienteId: cliente?.id, items: items() } });
+        const r = await api<Cotizacion>(`${base}/cotizar`, { cuerpo: { cajaId, clienteId: cliente?.id, items: items(), ...general() } });
         if (vivo) { setCot(r); setErrCot(""); }
       } catch (e) { if (vivo) { setCot(null); setErrCot((e as Error).message); } }
     }, 350);
     return () => { vivo = false; clearTimeout(t); };
-  }, [cajaId, cliente?.id, JSON.stringify(validas.map((l) => [l.presentacionId, l.cantidad, l.descuento, l.precio, l.series]))]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cajaId, cliente?.id, montoGeneral, JSON.stringify(validas.map((l) => [l.presentacionId, l.cantidad, l.descuento, l.precio, l.series]))]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!foco) return;
@@ -148,7 +155,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const montoDe = (p: PagoF) => (unico ? aCobrar : n(p.monto));
   const pagado = pagos.reduce((a, p) => a + montoDe(p), 0);
   const falta = Math.round((aCobrar - pagado) * 100) / 100;
-  const hayDescuento = lineas.some((l) => n(l.descuento) > 0);
+  const hayDescuento = lineas.some((l) => n(l.descuento) > 0) || montoGeneral > 0;
   const hayPrecioLibre = puedeLibre && lineas.some((l) => n(l.precio) > 0);
   const cajaSel = cajas.datos?.find((c) => c.cajaId === cajaId);
   // Crédito a plazos: si parte del cobro queda a crédito, se puede financiar en cuotas con un plan predefinido
@@ -237,13 +244,13 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     setGuardando(true); setMsg(""); setEnviada("");
     try {
       const r = await api<{ numero: string }>("/central/por-cobrar", { cuerpo: {
-        cajaId, clienteId: cliente?.id, notas: notas.trim() || undefined, items: items(),
+        cajaId, clienteId: cliente?.id, notas: notas.trim() || undefined, items: items(), ...general(),
         ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(aPlazos ? { financiamiento: financiamiento() } : {}),
       } });
       setEnviada(`Venta #${r.numero} enviada a ${cajaSel?.caja ?? "la caja"}: el cajero la verá en «Por cobrar»${aPlazos ? ` y cobrará la inicial de ${rd(n(inicial))}` : ""}.`);
       setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
-      setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCot(null);
+      setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
       ventaId.current = crypto.randomUUID();
     } catch (e) {
       const m = (e as Error).message;
@@ -259,7 +266,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     try {
       const r = await api<{ id: string }>("/central/facturas", { cuerpo: {
         cajaId, clienteId: cliente?.id, tipoDocumento: tipo, notas: notas.trim() || undefined, ventaId: ventaId.current,
-        items: items(), ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
+        items: items(), ...general(), ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(plazosUnico ? { financiamiento: financiamiento() } : {}),
         pagos: pagos.map((p) => ({
           formaPago: p.forma, monto: montoDe(p).toFixed(2),
@@ -346,7 +353,20 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     <>
         {puedeDescuento && hayDescuento && <label className="campo campo-prov"><span>Motivo del descuento (queda en auditoría)</span><input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} /></label>}
         {hayPrecioLibre && <label className="campo campo-prov"><span>Motivo del cambio de precio (queda en auditoría)</span><input value={motivoPrecio} maxLength={200} onChange={(e) => setMotivoPrecio(e.target.value)} /></label>}
-        {puedeDescuento && !hayDescuento && !hayPrecioLibre && <p className="suave pequeno">El descuento se escribe en la columna «Descuento RD$» de cada línea.</p>}
+        {puedeDescuento && (
+          <div className="campo campo-prov"><span>Descuento general de la factura</span>
+            <div className="fila-acciones" style={{ alignItems: "center" }}>
+              <div className="nv-seg" role="group" aria-label="Descuento general en">
+                <button className={!descGenPct ? "on" : ""} onClick={() => setDescGenPct(false)}>RD$</button>
+                <button className={descGenPct ? "on" : ""} onClick={() => setDescGenPct(true)}>%</button>
+              </div>
+              <input className="numero" inputMode="decimal" style={{ width: 120 }} value={descGen} placeholder="0" aria-label="Descuento general"
+                onChange={(e) => setDescGen(limpiar(e.target.value))} />
+              {montoGeneral > 0 && <span className="suave pequeno">{descGenPct ? `= ${rd(montoGeneral)} · ` : ""}se reparte entre las líneas</span>}
+            </div>
+          </div>
+        )}
+        {puedeDescuento && !hayDescuento && !hayPrecioLibre && <p className="suave pequeno">El descuento de una línea se escribe en su columna «Descuento RD$»; el general, aquí arriba.</p>}
         {!puedeDescuento && <p className="suave pequeno">Para dar descuentos por línea se necesita el permiso «Aprobar descuentos».</p>}
     </>
   );
@@ -412,7 +432,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const cancelar = () => {
     if (lineas.length && !confirm("Se borrará la venta en curso. ¿Continuar?")) return;
     if (!soloEnviar) { onCerrar(); return; }
-    setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCot(null);
+    setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
     setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setPrev(null);
   };
   const hayPlanes = (planesVenta.datos?.length ?? 0) > 0;
