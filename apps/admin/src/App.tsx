@@ -197,7 +197,7 @@ const DESCRIPCION: Record<string, string> = {
   facturas: "Buscar facturas, reimprimir, modificar y anular (con permiso de supervisor)",
   pedidos: "Pedidos al por mayor: se envían a una caja, se alistan y se facturan",
   resumen: "Ventas del día, alertas y existencias por reponer",
-  productos: "Ficha, códigos de barra, precios y combos",
+  productos: "Ficha, códigos de barra, precios y juegos",
   accesoremoto: "Quién entra desde internet: reglas, equipos autorizados, enlaces y la app",
   movil: "Qué se ve y quién entra desde el celular",
   seguridad: "Habilitar o deshabilitar funciones sensibles",

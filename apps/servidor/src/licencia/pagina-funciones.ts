@@ -40,8 +40,8 @@ const AREAS: Area[] = [
     id: "inventario", nombre: "Inventario y compras", titulo: "Sepa cuánto tiene, dónde está y a cuánto le costó",
     intro: "Cada sucursal tiene su propio inventario, administrado desde la central. Todo movimiento queda en el kardex.",
     tarjetas: [
-      { i: "📚", t: "Productos", d: "Ficha completa: tipo (inventariable, servicio o combo), marca, ITBIS, presentaciones con varios códigos de barra y foto.", l: ["Alta rápida por código de barras", "Duplicar para variantes", "Proveedores por producto"] },
-      { i: "🧪", t: "Combos", d: "Al venderse descuentan cada componente; su existencia es lo que alcanza con los componentes. Anularlos devuelve todo." },
+      { i: "📚", t: "Productos", d: "Ficha completa: tipo (inventariable, servicio o juego), marca, ITBIS, presentaciones con varios códigos de barra y foto.", l: ["Alta rápida por código de barras", "Duplicar para variantes", "Proveedores por producto"] },
+      { i: "🛏️", t: "Juegos", d: "Comedor, habitación o sala: varias piezas que se venden juntas. Al venderse descuentan cada pieza; hay tantos juegos como alcancen con las piezas. Anularlos devuelve todo." },
       { i: "📊", t: "Existencias y kardex", d: "Existencia por sucursal, mínimos y máximos, y el historial inmutable de cada entrada y salida con costo promedio." },
       { i: "🛬", t: "Compras", d: "Factura del proveedor (NCF, contado o crédito): entra al inventario y recalcula el costo promedio.", l: ["Marque lo comprado en oferta del proveedor", "Compare con la última compra"] },
       { i: "🔁", t: "Traspasos", d: "Mueva mercancía entre sucursales y almacenes, al costo. Un almacén central puede surtir a las tiendas con cantidades sugeridas." },
