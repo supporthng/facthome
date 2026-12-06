@@ -28,7 +28,9 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 
 1. Renombrar FactPOS → FactHome (textos, instalador, empaquetado), este archivo, apagar los
    workflows que fallarían sin las claves de FactPOS.
-2. Recortar lo que no aplica: mesas, farmacia, gomera, lavado, delivery, licorera.
+2. Recortar lo que no aplica: mesas (corte completo), farmacia, gomera, lavado y licorera (medidas de trago).
+   **Se quedan** porque sirven a la fase 2: delivery (pedidos y cobro contra entrega), boutique (tallas y colores)
+   y lo de supermercado (pesables, ofertas, cupones, combos). Volumen y grado de alcohol del producto también se quedan.
 3. Mueblería como base, con tipo de negocio fijo (sin selector): pantalla de productos
    (ProductosMueble, tabla `producto_mueble`) y de factura (NuevaFacturaMueble), que cobra en la
    misma computadora o envía a caja como «Por cobrar».
@@ -41,6 +43,13 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
    - b) Vendedor por línea, descuento general y cargos (flete, armado), cotización y borrador.
    - c) Precio mínimo y descuento máximo con autorización de supervisor.
    - d) Pedidos desde la tableta del vendedor (se envían como «Por cobrar»).
+
+## Fase 2: edición Departamentos
+
+FactHome pasará a ser también sistema de **tienda por departamentos** (electrodomésticos, hogar, supermercado,
+ferretería) como una **edición del mismo proyecto**, no un proyecto aparte: una sola caja para todos los departamentos y
+el financiamiento disponible donde aplique (reglas por departamento: p. ej. el supermercado no se financia).
+Por eso no se borran funciones generales de tienda: la edición Mueblería las esconde y la edición Departamentos las enciende.
 
 ## Pendiente de decidir
 

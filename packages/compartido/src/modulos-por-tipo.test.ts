@@ -28,7 +28,5 @@ describe("pantallas por tipo de negocio", () => {
     expect(funcionProductoDisponible("valeConsumos", "DISCOTECA")).toBe(true);
     expect(funcionProductoDisponible("valeConsumos", "TIENDA")).toBe(false);
     expect(funcionProductoDisponible("seriesGarantia", "BAR")).toBe(false);
-    expect(funcionProductoDisponible("tragos", "MUEBLERIA")).toBe(false);
-    expect(funcionProductoDisponible("tragos", "")).toBe(true);
   });
 });

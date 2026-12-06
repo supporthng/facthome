@@ -28,11 +28,10 @@ export const seccionDisponible = (id: string, tipo: string | null | undefined): 
   return (solo as readonly string[]).includes(tipo);
 };
 
-/** Funciones de la ficha de producto propias de un tipo (vale de consumos: negocios de mesas; series y garantía: tiendas y mueblerías; tragos: licorerías y bares) */
+/** Funciones de la ficha de producto propias de un tipo (vale de consumos: negocios de mesas; series y garantía: tiendas y mueblerías) */
 export const FUNCION_PRODUCTO_POR_TIPO = {
   valeConsumos: ["RESTAURANTE", "BAR", "DISCOTECA", "COMIDA_RAPIDA"],
   seriesGarantia: ["TIENDA", "MUEBLERIA"],
-  tragos: ["TIENDA", "RESTAURANTE", "BAR", "DISCOTECA"],
 } as const satisfies Record<string, readonly TipoNegocio[]>;
 
 export const funcionProductoDisponible = (f: keyof typeof FUNCION_PRODUCTO_POR_TIPO, tipo: string | null | undefined): boolean =>
