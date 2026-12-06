@@ -27,7 +27,6 @@ export const ProductoSchema = z
     tipo: z.enum(["INVENTARIABLE", "SERVICIO", "COMBO"]).default("INVENTARIABLE"),
     impuestoId: uuid,
     precioIncluyeItbis: z.boolean().default(true),
-    esPesable: z.boolean().default(false),
     costoReferencia: montoCosto.default("0"),
     permiteSinExistencia: z.boolean().default(false),
     precioVariable: z.boolean().default(false),
@@ -87,7 +86,7 @@ export async function guardar(c: PoolClient, empresaId: string, usuarioId: strin
 
   const valores = [
     id, empresaId, p.sku, p.nombre, p.nombreCorto, p.marca, p.categoriaId, p.tipo, p.impuestoId, p.precioIncluyeItbis,
-    p.esPesable, p.esPesable ? "LB" : "UND", p.tipo === "INVENTARIABLE", p.costoReferencia, p.permiteSinExistencia,
+    "UND", p.tipo === "INVENTARIABLE", p.costoReferencia, p.permiteSinExistencia,
     p.precioVariable, p.precioVariableMin, p.precioVariableMax, p.controlaLotes, p.volumenMl,
     p.gradoAlcohol, p.imagen, p.activo, p.usaSeries, p.garantiaMeses,
   ];
@@ -95,19 +94,19 @@ export async function guardar(c: PoolClient, empresaId: string, usuarioId: strin
     if (nuevo) {
       await c.query(
         `INSERT INTO productos (id, empresa_id, sku, nombre, nombre_corto, marca, categoria_id, tipo, impuesto_id,
-                                precio_incluye_impuesto, es_pesable, unidad_base, controla_stock, costo_promedio,
+                                precio_incluye_impuesto, unidad_base, controla_stock, costo_promedio,
                                 permite_sin_existencia, precio_variable, precio_variable_min, precio_variable_max,
                                 controla_lotes, volumen_ml, grado_alcohol, imagen, activo, usa_series, garantia_meses)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
         valores,
       );
     } else {
       const r = await c.query(
         `UPDATE productos SET sku=$3, nombre=$4, nombre_corto=$5, marca=$6, categoria_id=$7, tipo=$8, impuesto_id=$9,
-                precio_incluye_impuesto=$10, es_pesable=$11, unidad_base=$12, controla_stock=$13,
-                costo_promedio = CASE WHEN EXISTS (SELECT 1 FROM existencias WHERE producto_id = $1 AND cantidad <> 0) THEN costo_promedio ELSE $14 END,
-                permite_sin_existencia=$15, precio_variable=$16, precio_variable_min=$17, precio_variable_max=$18,
-                controla_lotes=$19, volumen_ml=$20, grado_alcohol=$21, imagen=$22, activo=$23, usa_series=$24, garantia_meses=$25
+                precio_incluye_impuesto=$10, unidad_base=$11, controla_stock=$12,
+                costo_promedio = CASE WHEN EXISTS (SELECT 1 FROM existencias WHERE producto_id = $1 AND cantidad <> 0) THEN costo_promedio ELSE $13 END,
+                permite_sin_existencia=$14, precio_variable=$15, precio_variable_min=$16, precio_variable_max=$17,
+                controla_lotes=$18, volumen_ml=$19, grado_alcohol=$20, imagen=$21, activo=$22, usa_series=$23, garantia_meses=$24
           WHERE id = $1 AND empresa_id = $2`,
         valores,
       );
@@ -290,7 +289,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     const e = empresaDe(req);
     const p = (await pool.query(
       `SELECT id, sku, nombre, nombre_corto AS "nombreCorto", marca, categoria_id AS "categoriaId", tipo, impuesto_id AS "impuestoId",
-              precio_incluye_impuesto AS "precioIncluyeItbis", es_pesable AS "esPesable",
+              precio_incluye_impuesto AS "precioIncluyeItbis",
               CASE WHEN tipo = 'COMBO' THEN (SELECT COALESCE(SUM(pc.cantidad * cp.costo_promedio), 0)::numeric(14,4)
                                                FROM producto_componentes pc JOIN productos cp ON cp.id = pc.componente_id WHERE pc.combo_id = productos.id)
                    ELSE costo_promedio END AS "costoReferencia",
@@ -376,10 +375,10 @@ export async function rutasCentralProductos(app: FastifyInstance) {
       for (let n = 2; (await c.query("SELECT 1 FROM productos WHERE empresa_id = $1 AND sku = $2", [e, sku])).rowCount; n++) sku = `${o.sku}-C${n}`;
       await c.query(
         `INSERT INTO productos (id, empresa_id, sku, nombre, nombre_corto, marca, categoria_id, tipo, impuesto_id, precio_incluye_impuesto,
-                                es_pesable, unidad_base, controla_stock, costo_promedio, permite_sin_existencia, precio_variable,
+                                unidad_base, controla_stock, costo_promedio, permite_sin_existencia, precio_variable,
                                 precio_variable_min, precio_variable_max, controla_lotes, volumen_ml, grado_alcohol, imagen, usa_series, garantia_meses)
          SELECT $1, empresa_id, $2, nombre || ' (copia)', nombre_corto, marca, categoria_id, tipo, impuesto_id, precio_incluye_impuesto,
-                es_pesable, unidad_base, controla_stock, costo_promedio, permite_sin_existencia, precio_variable,
+                unidad_base, controla_stock, costo_promedio, permite_sin_existencia, precio_variable,
                 precio_variable_min, precio_variable_max, controla_lotes, volumen_ml, grado_alcohol, imagen, usa_series, garantia_meses
            FROM productos WHERE id = $3`,
         [nid, sku, id],

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cotizarCarrito, type LineaCarrito } from "./carrito.js";
 
 const linea = (extra: Partial<LineaCarrito> = {}): LineaCarrito => ({
-  cantidad: "2", precio: "100.00", tasaItbis: "0.18", precioIncluyeItbis: true, esPesable: false, nombre: "Producto", ...extra,
+  cantidad: "2", precio: "100.00", tasaItbis: "0.18", precioIncluyeItbis: true, nombre: "Producto", ...extra,
 });
 
 describe("descuento por nivel de precio (precios 2 y 3 como % sobre el precio 1)", () => {

@@ -310,10 +310,6 @@ export async function rutasCentralOrganizacion(app: FastifyInstance) {
       papelMm: z.union([z.literal(58), z.literal(80)]).default(80), cortar: z.boolean().default(true), copias: z.coerce.number().int().min(1).max(3).default(1),
     }),
     gaveta: z.object({ modo: z.enum(["NINGUNA", "POR_IMPRESORA", "PULSO_DIRECTO"]), abrirAlCobrarEfectivo: z.boolean().default(true) }),
-    bascula: z.object({
-      modo: z.enum(["NINGUNA", "ETIQUETADORA", "SERIAL"]), puerto: z.string().trim().max(30).default(""),
-      baudios: z.coerce.number().int().min(1200).max(115200).default(9600), unidad: z.enum(["kg", "lb"]).default("kg"),
-    }),
     datafono: z.object({
       modo: z.enum(["MANUAL", "INTEGRADO"]), marca: z.string().trim().max(40).default("Verifone"), modelo: z.string().trim().max(40).default(""),
       procesador: z.string().trim().max(40).default(""), ip: z.string().trim().max(60).default(""),
@@ -334,7 +330,6 @@ export async function rutasCentralOrganizacion(app: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const b = EquiposSchema.parse(req.body);
     if (b.impresora.modo === "ESCPOS_RED" && !b.impresora.ip) throw new ErrorNegocio("Indique la dirección IP de la impresora de red");
-    if (b.bascula.modo === "SERIAL" && !b.bascula.puerto) throw new ErrorNegocio("Indique el puerto de la báscula (por ejemplo COM3)");
     if (b.datafono.modo === "INTEGRADO" && !b.datafono.ip) throw new ErrorNegocio("Indique la dirección IP del datáfono");
     const r = await pool.query(
       `UPDATE cajas c SET equipos = $3 FROM sucursales s

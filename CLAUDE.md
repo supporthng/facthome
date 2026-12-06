@@ -28,9 +28,11 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 
 1. Renombrar FactPOS → FactHome (textos, instalador, empaquetado), este archivo, apagar los
    workflows que fallarían sin las claves de FactPOS.
-2. Recortar lo que no aplica: mesas (corte completo), farmacia, gomera, lavado y licorera (medidas de trago).
-   **Se quedan** porque sirven a la fase 2: delivery (pedidos y cobro contra entrega), boutique (tallas y colores)
-   y lo de supermercado (pesables, ofertas, cupones, combos). Volumen y grado de alcohol del producto también se quedan.
+2. Recortar lo que no aplica: mesas (corte completo), farmacia, gomera, lavado, licorera (medidas de trago),
+   salón (peluquería y barbería), boutique (tallas y colores), delivery (pedidos y cobro contra entrega) y lo de
+   supermercado (pesables, ofertas y cupones). Los combos van en un PR aparte (#17): en la mueblería podrían servir
+   para los juegos (comedor, habitación). **Se quedan:** Entregas con sus choferes, pedidos de clientes, compras
+   «en oferta del proveedor», los anuncios de la pantalla del cliente y el volumen y grado de alcohol del producto.
 3. Mueblería como base, con tipo de negocio fijo (sin selector): pantalla de productos
    (ProductosMueble, tabla `producto_mueble`) y de factura (NuevaFacturaMueble), que cobra en la
    misma computadora o envía a caja como «Por cobrar».
@@ -49,7 +51,9 @@ es distinto (contratos de financiamiento). No se comparte código, base ni clave
 FactHome pasará a ser también sistema de **tienda por departamentos** (electrodomésticos, hogar, supermercado,
 ferretería) como una **edición del mismo proyecto**, no un proyecto aparte: una sola caja para todos los departamentos y
 el financiamiento disponible donde aplique (reglas por departamento: p. ej. el supermercado no se financia).
-Por eso no se borran funciones generales de tienda: la edición Mueblería las esconde y la edición Departamentos las enciende.
+Lo de supermercado que se recortó (ofertas, cupones, pesables) se hará de nuevo cuando llegue la fase 2, ya pensado
+para departamentos. Lo general de tienda que queda no se borra: la edición Mueblería lo esconde y la edición
+Departamentos lo enciende.
 
 ## Pendiente de decidir
 

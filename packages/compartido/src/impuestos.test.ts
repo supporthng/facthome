@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calcularLinea, totalizar, validarPagos, formatoRD } from "./impuestos.js";
 import { uuidv7 } from "./ids.js";
-import { leerCodigoBalanza, digitoVerificadorEan13 } from "./balanza.js";
 
 describe("calcularLinea", () => {
   it("separa el ITBIS de un precio que ya lo incluye", () => {
@@ -25,7 +24,7 @@ describe("calcularLinea", () => {
     expect(l).toMatchObject({ base: "125.00", itbis: "0.00", total: "125.00" });
   });
 
-  it("maneja productos pesables con tres decimales", () => {
+  it("maneja cantidades con tres decimales", () => {
     const l = calcularLinea({ cantidad: "1.235", precioUnitario: "89.00", tasaItbis: 0, precioIncluyeItbis: true });
     expect(l.total).toBe("109.92"); // 1.235 × 89 = 109.915 → 109.92
   });
@@ -92,18 +91,6 @@ describe("uuidv7", () => {
     const b = uuidv7(1_700_000_000_001);
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(a < b).toBe(true);
-  });
-});
-
-describe("códigos de balanza", () => {
-  it("lee producto y peso", () => {
-    const doce = "200123001235"; // 2 + producto 00123 + 0 + peso 01235 g
-    const codigo = doce + digitoVerificadorEan13(doce);
-    expect(leerCodigoBalanza(codigo)).toEqual({ codigoProducto: "00123", valor: 1.235, modo: "PESO" });
-  });
-
-  it("rechaza un dígito verificador incorrecto", () => {
-    expect(leerCodigoBalanza("2001230012358")).toBeNull();
   });
 });
 

@@ -586,7 +586,6 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .celda-cantidad button:hover { background: color-mix(in srgb, var(--primario) 14%, var(--panel-2)); }
 .celda-cantidad input { width: 100%; border: 0; border-radius: 0; text-align: center; font-weight: 800; font-size: 16px; padding: 6px 0; background: var(--panel); }
 .celda-cantidad input:focus { box-shadow: inset 0 0 0 2px var(--info); }
-.celda-peso { font-weight: 700; }
 
 .pv-vacio { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 56px 20px; color: var(--suave); text-align: center; }
 .pv-vacio .icono { width: 56px; height: 56px; opacity: .35; }

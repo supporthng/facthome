@@ -4,7 +4,7 @@ import { versionCliente } from "./version";
 import { modoInicial } from "./vista";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  cotizarCarrito, marcaEfectiva, indexarCatalogo, precioPara, leerCodigoBalanza, ErrorCarrito,
+  cotizarCarrito, marcaEfectiva, indexarCatalogo, precioPara, ErrorCarrito,
   type Catalogo, type ProductoCatalogo, type Cotizacion,
 } from "@facthome/compartido";
 import { Decimal } from "decimal.js";
@@ -180,7 +180,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
       precio: l.precioVariable ?? precioPara(l.prod, nivelPrecio, catalogo.nivelPredeterminado).precio ?? "0",
       tasaItbis: l.prod.tasaItbis,
       precioIncluyeItbis: l.prod.precioIncluyeItbis,
-      esPesable: l.prod.esPesable,
       nombre: l.prod.nombre,
       descuentoManual: l.descuentoManual,
       descuentoNivelPct: descNivelPct && !l.precioVariable ? descNivelPct : undefined,
@@ -260,7 +259,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
       return extra;
     }
     const quedan = Math.max(0, hay - ya);
-    const caben = prod.esPesable ? Math.floor((quedan / factor) * 1000) / 1000 : Math.floor(quedan / factor + 1e-9);
+    const caben = Math.floor(quedan / factor + 1e-9);
     if (caben <= 0) {
       avisar(ya > 0 ? `${prod.nombre}: ya agregó toda la existencia (${hay})` : `${prod.nombre} está agotado: no se puede facturar sin existencia`);
       return 0;
@@ -281,8 +280,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     if (permitida <= 0) return;
     if (permitida < Number(cantidad)) cantidad = String(permitida);
     setLineas((ls) => {
-      // Mismo producto no pesable y de precio fijo: suma a la línea existente
-      const i = prod.esPesable || prod.precioVariable ? -1 : ls.findIndex((l) => l.prod.presentacionId === prod.presentacionId);
+      // Mismo producto de precio fijo: suma a la línea existente
+      const i = prod.precioVariable ? -1 : ls.findIndex((l) => l.prod.presentacionId === prod.presentacionId);
       if (i >= 0) {
         const n = [...ls];
         n[i] = { ...n[i], cantidad: String(Number(n[i].cantidad) + Number(cantidad)) };
@@ -294,7 +293,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     });
   };
 
-  /** Códigos: "7460001000017", "3*7460001000017" (cantidad) o etiqueta de balanza. Devuelve true si lo procesó. */
+  /** Códigos: "7460001000017" o "3*7460001000017" (cantidad). Devuelve true si lo procesó. */
   const procesarCodigo = (texto: string): boolean => {
     const t = texto.trim();
     if (!t || !idx) return false;
@@ -303,11 +302,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     const cod = m ? m[2] : t;
     const p = idx.porCodigo.get(cod);
     if (p) { agregar(p, cant); return true; }
-    const b = leerCodigoBalanza(cod);
-    if (b) {
-      const pb = idx.porCodigo.get(b.codigoProducto);
-      if (pb && pb.esPesable) { agregar(pb, b.valor.toFixed(3)); return true; }
-    }
     if (/^\d{6,}$/.test(cod)) { avisar(`El código ${cod} no está registrado`); return true; }
     return false;
   };
@@ -363,7 +357,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     const l = lineas[i];
     const n = Number(valor);
     if (!l || !Number.isFinite(n) || n <= 0) return;
-    let entero = l.prod.esPesable ? n : Math.round(n);
+    let entero = Math.round(n);
     if (entero > Number(l.cantidad)) {
       const extra = entero - Number(l.cantidad);
       const ok = cantidadPermitida(lineas, l.prod, extra);
@@ -513,8 +507,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         Delete: () => sel >= 0 && quitar(sel),
         ArrowUp: () => setSel((s) => Math.max(0, s - 1)),
         ArrowDown: () => setSel((s) => Math.min(lineas.length - 1, s + 1)),
-        "+": () => sel >= 0 && !lineas[sel]?.prod.esPesable && cambiarCantidad(sel, 1),
-        "-": () => sel >= 0 && !lineas[sel]?.prod.esPesable && cambiarCantidad(sel, -1),
+        "+": () => sel >= 0 && cambiarCantidad(sel, 1),
+        "-": () => sel >= 0 && cambiarCantidad(sel, -1),
       };
       const f = mapa[e.key];
       const campo = document.activeElement as HTMLInputElement | null;
@@ -560,7 +554,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
 
   const total = cot.r?.totales.total ?? "0.00";
 
-  const articulos = lineas.reduce((a, l) => a + (l.prod.esPesable ? 1 : Number(l.cantidad)), 0);
+  const articulos = lineas.reduce((a, l) => a + Number(l.cantidad), 0);
   const descuentoTotal = Number(cot.r?.totales.descuento ?? 0);
 
   const clienteBloque = (
@@ -705,7 +699,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
                     <b>{l.prod.nombre}</b> <span className="suave">{l.prod.presentacion}</span>
                     <span className="pv-etiquetas">
                       {l.prod.codigos[0] && <span className="pv-codigo" title="Código de barras">{l.prod.codigos[0]}</span>}
-                      <span className="pv-precio-mini pv-precio-editable" title="Doble toque: cambiar precio" onDoubleClick={(e) => abrirPrecio(e, i)}>{rd(precio)}{l.prod.esPesable ? "/lb" : " c/u"}</span>
+                      <span className="pv-precio-mini pv-precio-editable" title="Doble toque: cambiar precio" onDoubleClick={(e) => abrirPrecio(e, i)}>{rd(precio)} c/u</span>
                       {l.precioCambiado && <em className="t-desc">Precio cambiado a {rd(l.precioCambiado)}</em>}
                       {l.descuentoManual && !l.precioCambiado && <em className="t-desc">Descuento aprobado</em>}
                       {c && Number(c.descuentoNivel) > 0 && <em className="t-desc">Precio {nivelCliente} · −{Number(descNivelPct)} % ({rd(c.descuentoNivel)})</em>}
@@ -718,7 +712,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
                     <CeldaCantidad linea={l} onMenos={() => (Number(l.cantidad) > 1 ? cambiarCantidad(i, -1) : quitar(i))} onMas={() => cambiarCantidad(i, 1)}
                       onFijar={(v) => fijarCantidad(i, v)} onListo={enfocarEntrada} />
                   </span>
-                  <span className="der pv-precio-editable" title="Doble clic: cambiar precio" onDoubleClick={(e) => abrirPrecio(e, i)}>{rd(precio)}{l.prod.esPesable && <small>/lb</small>}</span>
+                  <span className="der pv-precio-editable" title="Doble clic: cambiar precio" onDoubleClick={(e) => abrirPrecio(e, i)}>{rd(precio)}</span>
                   <span className={"der" + (desc > 0 ? " pv-ahorro" : " suave")}>{desc > 0 ? `−${rd(desc.toFixed(2))}` : "—"}</span>
                   <span className="der fuerte">{c ? rd(c.calc.total) : "—"}</span>
                   <button className="pv-quitar" aria-label={`Quitar ${l.prod.nombre}`} title="Quitar (Supr)" onClick={(e) => { e.stopPropagation(); quitar(i); }}>×</button>
@@ -728,7 +722,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           </div>
 
           <div className="pv-acciones-linea" aria-label="Acciones de la línea seleccionada">
-            <button className="boton fantasma" disabled={!hayLinea || !!lineas[sel]?.prod.esPesable} onClick={() => { const q = document.querySelector(".pv-fila.seleccionada .celda-cantidad input") as HTMLInputElement | null; q?.focus(); q?.select(); if (q) window.dispatchEvent(new CustomEvent("facthome-teclado", { detail: q })); }}>
+            <button className="boton fantasma" disabled={!hayLinea} onClick={() => { const q = document.querySelector(".pv-fila.seleccionada .celda-cantidad input") as HTMLInputElement | null; q?.focus(); q?.select(); if (q) window.dispatchEvent(new CustomEvent("facthome-teclado", { detail: q })); }}>
               <Icono n="editar" />Cantidad <kbd>+</kbd><kbd>−</kbd>
             </button>
             <button className="boton fantasma" disabled={!hayLinea || !!lineas[sel]?.prod.precioVariable} onClick={() => setModal("cambiarPrecio")}><Icono n="etiqueta" />Precio <kbd>Alt+P</kbd></button>
@@ -1159,7 +1153,6 @@ function CeldaCantidad({ linea, onMenos, onMas, onFijar, onListo }: {
 }) {
   const [valor, setValor] = useState(linea.cantidad);
   useEffect(() => setValor(linea.cantidad), [linea.cantidad]);
-  if (linea.prod.esPesable) return <span className="celda-peso">{Number(linea.cantidad).toFixed(3)} <small>lb</small></span>;
   const confirmar = () => { if (valor !== linea.cantidad) onFijar(valor); };
   return (
     <span className="celda-cantidad" onClick={(e) => e.stopPropagation()}>

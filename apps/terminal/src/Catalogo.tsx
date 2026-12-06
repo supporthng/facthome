@@ -115,13 +115,13 @@ const TarjetaProducto = memo(function TarjetaProducto({ p, nivel, n, catalogo, s
           <div className="arte">
             {p.imagen ? <ImagenSinFondo src={p.imagen.startsWith("/") ? servidor.replace(/\/$/, "") + p.imagen : p.imagen} /> : <Arte icono={p.categoriaIcono} />}
             {p.categoria && <span className="chip-cat">{p.categoria}</span>}
-            {n > 0 && <span className="cuenta">{p.esPesable ? "✓" : n}</span>}
+            {n > 0 && <span className="cuenta">{n}</span>}
           </div>
           <div className="info">
             <b className="nombre">{p.nombre}</b>
-            {(Number(p.factor) > 1 || p.esPesable) && <span className="presentacion">{Number(p.factor) > 1 ? `${p.presentacion} · ${Number(p.factor)} unidades` : "Por libra"}</span>}
+            {Number(p.factor) > 1 && <span className="presentacion">{`${p.presentacion} · ${Number(p.factor)} unidades`}</span>}
             <div className="pie">
-              <span className="precio">{p.precioVariable ? "Precio libre" : precio ? rd(precio) : "Sin precio"}{p.esPesable && <small>/lb</small>}</span>
+              <span className="precio">{p.precioVariable ? "Precio libre" : precio ? rd(precio) : "Sin precio"}</span>
               {estado && (
                 <span className={"stock " + estado} title={estado === "agotado" ? "Agotado" : estado === "bajo" ? "Existencia baja" : "En existencia"}>
                   <i /><b>{fmt(stock)}</b>{estado === "agotado" && " · agotado"}

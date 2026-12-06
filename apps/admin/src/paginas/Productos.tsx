@@ -20,7 +20,7 @@ interface Presentacion {
 interface Ficha {
   id?: string;
   sku: string; nombre: string; nombreCorto: string | null; marca: string | null; categoriaId: string | null; tipo: Tipo;
-  impuestoId: string; precioIncluyeItbis: boolean; esPesable: boolean; costoReferencia: string;
+  impuestoId: string; precioIncluyeItbis: boolean; costoReferencia: string;
   permiteSinExistencia: boolean; precioVariable: boolean; precioVariableMin: string | null; precioVariableMax: string | null;
   controlaLotes: boolean; volumenMl: number | null; gradoAlcohol: number | null; imagen: string | null; activo: boolean; usaSeries?: boolean; garantiaMeses?: number;
   presentaciones: Presentacion[];
@@ -93,7 +93,7 @@ const derivar = (p: Presentacion): Presentacion => {
 function fichaNueva(aux: Auxiliares, sucursales: { id: string; nombre: string }[]): Ficha {
   return {
     sku: "", nombre: "", nombreCorto: null, marca: null, categoriaId: null, tipo: "INVENTARIABLE",
-    impuestoId: aux.impuestos.find((i) => i.tasa === 0.18)?.id ?? aux.impuestos[0]?.id ?? "", precioIncluyeItbis: true, esPesable: false,
+    impuestoId: aux.impuestos.find((i) => i.tasa === 0.18)?.id ?? aux.impuestos[0]?.id ?? "", precioIncluyeItbis: true,
     costoReferencia: "0", permiteSinExistencia: false, precioVariable: false, precioVariableMin: null, precioVariableMax: null,
     controlaLotes: false, volumenMl: null, gradoAlcohol: null, imagen: null, activo: true,
     presentaciones: [{ nombre: "Unidad", factor: "1", codigos: [], precios: {} }],
@@ -519,7 +519,6 @@ function General({ f, cambiar, id, aux, recargarAux, setMsg }: {
       <div className="panel">
         <div className="encabezado-sub"><h3>En la caja</h3></div>
         <div className="reglas">
-          <Regla v={f.esPesable} on={(v) => cambiar({ esPesable: v })} t="Se vende por peso" d="Balanza o etiqueta de peso; precio por libra." />
           <Regla v={f.precioVariable} on={(v) => cambiar({ precioVariable: v })} t="Precio variable" d="La cajera escribe el precio dentro de un rango (varios, recargas)." />
           {f.precioVariable && (
             <div className="dos-col sub-regla">
@@ -559,7 +558,7 @@ function General({ f, cambiar, id, aux, recargarAux, setMsg }: {
         {f.presentaciones.map((p, i) => (
           <div key={p.id ?? i} className="presentacion">
             <label className="campo"><span>{i === 0 ? "Principal" : "Presentación"}</span><input value={p.nombre} onChange={(e) => cambiar({ presentaciones: f.presentaciones.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)) })} /></label>
-            <label className="campo"><span>Unidades</span><input className="numero" inputMode="decimal" value={p.factor} disabled={i === 0 && !f.esPesable}
+            <label className="campo"><span>Unidades</span><input className="numero" inputMode="decimal" value={p.factor} disabled={i === 0}
               onChange={(e) => cambiar({ presentaciones: f.presentaciones.map((x, j) => (j === i ? { ...x, factor: e.target.value.replace(/[^\d.]/g, "") } : x)) })} /></label>
             {i > 0 && <div className="campo codigos"><span>Códigos de barra</span>
               <Codigos valores={p.codigos} onCambio={(codigos) => cambiar({ presentaciones: f.presentaciones.map((x, j) => (j === i ? { ...x, codigos } : x)) })} />

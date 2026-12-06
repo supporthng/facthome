@@ -124,7 +124,6 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
     { sku: "REF001", n: "Refresco cola 2 L", cat: "Bebidas", p: 95, c: 68, st: 48, min: 24, itbis: true, cod: "7460003000015" },
     { sku: "ARR001", n: "Arroz selecto 1 lb", cat: "Despensa", p: 40, c: 32, st: 200, min: 50, itbis: false, cod: "7460004000014" },
     { sku: "HAB001", n: "Habichuelas rojas 15 oz", cat: "Despensa", p: 65, c: 48, st: 10, min: 24, itbis: false, cod: "7460005000013" },
-    { sku: "SAL001", n: "Salami (por libra)", cat: "Embutidos", p: 175, c: 120, st: 40, min: 10, itbis: true, cod: "00123" },
     { sku: "AGU001", n: "Agua 5 galones", cat: "Bebidas", p: 120, c: 70, st: 60, min: 20, itbis: false, cod: "7460006000012" },
     { sku: "PAN001", n: "Pan de agua (unidad)", cat: "Panadería", p: 10, c: 6, st: 150, min: 60, itbis: false, cod: "7460007000011" },
     { sku: "LEC001", n: "Leche entera 1 L", cat: "Lácteos", p: 85, c: 62, st: 8, min: 24, itbis: false, cod: "7460008000010" },

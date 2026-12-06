@@ -288,9 +288,9 @@ export async function rutasCentralRecuperaciones(app: FastifyInstance) {
         const sku = `USADO-${it.id.slice(-8).toUpperCase()}`;
         const nombre = `${it.descripcion} (USADO)${it.serie ? ` · ${it.serie}` : ""}`.slice(0, 200);
         const ins = await c.query(
-          `INSERT INTO productos (id, empresa_id, categoria_id, sku, nombre, unidad_base, es_pesable, controla_stock, impuesto_id, isc_id, precio_incluye_impuesto, tipo, nombre_corto, marca,
+          `INSERT INTO productos (id, empresa_id, categoria_id, sku, nombre, unidad_base, controla_stock, impuesto_id, isc_id, precio_incluye_impuesto, tipo, nombre_corto, marca,
                                   permite_sin_existencia, usa_series, garantia_meses)
-           SELECT $1, empresa_id, categoria_id, $2, $3, unidad_base, false, true, impuesto_id, isc_id, precio_incluye_impuesto, 'INVENTARIABLE', LEFT($3, 32), marca, false, (SELECT $6::text IS NOT NULL), $5
+           SELECT $1, empresa_id, categoria_id, $2, $3, unidad_base, true, impuesto_id, isc_id, precio_incluye_impuesto, 'INVENTARIABLE', LEFT($3, 32), marca, false, (SELECT $6::text IS NOT NULL), $5
              FROM productos WHERE id = $4 AND empresa_id = $7`,
           [productoUsadoId, sku, nombre, it.producto_id, garantia, it.serie, empresaId]);
         if (!ins.rowCount) throw new ErrorNegocio("El producto original ya no existe", 404);

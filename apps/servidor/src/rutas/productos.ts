@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { leerCodigoBalanza } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { contextoCaja, SQL_PRESENTACION, type PresentacionVenta } from "../contexto.js";
 
@@ -70,7 +69,7 @@ export async function rutasProductos(app: FastifyInstance) {
                 WHERE empresa_id = $1 AND nivel > 1 AND descuento_pct > 0 AND NOT es_predeterminada) AS "descuentosNivel",
               (SELECT COALESCE(jsonb_agg(jsonb_build_object(
                   'presentacionId', pr.id, 'productoId', p.id, 'categoriaId', p.categoria_id, 'sku', p.sku,
-                  'nombre', p.nombre, 'presentacion', pr.nombre, 'factor', pr.factor::text, 'esPesable', p.es_pesable,
+                  'nombre', p.nombre, 'presentacion', pr.nombre, 'factor', pr.factor::text,
                   'precioIncluyeItbis', p.precio_incluye_impuesto, 'tasaItbis', i.tasa::text,
                   'codigos', (SELECT COALESCE(jsonb_agg(cb.codigo), '[]') FROM codigos_barra cb WHERE cb.presentacion_id = pr.id AND cb.activo),
                   'imagen', CASE WHEN p.imagen LIKE 'data:%' THEN '/imagenes/' || p.id::text || '?v=' || p.version::text ELSE p.imagen END, 'categoria', cat.nombre, 'categoriaColor', cat.color, 'categoriaIcono', cat.icono,
@@ -103,7 +102,7 @@ export async function rutasProductos(app: FastifyInstance) {
     return r.rows[0];
   });
 
-  /** Lectura de código de barras (incluye etiquetas de balanza). */
+  /** Lectura de código de barras. */
   app.get("/cajas/:cajaId/productos/codigo/:codigo", async (req) => {
     const { cajaId, codigo } = z.object({ cajaId: z.string().uuid(), codigo: z.string().min(1).max(30) }).parse(req.params);
     const ctx = await contextoCaja(cajaId);
@@ -115,15 +114,6 @@ export async function rutasProductos(app: FastifyInstance) {
     );
     if (r.rowCount) return { ...r.rows[0], cantidadSugerida: "1" };
 
-    // ¿Es una etiqueta de balanza? El código de 5 dígitos se registra como código de barras del producto.
-    const balanza = leerCodigoBalanza(codigo, "PESO");
-    if (balanza) {
-      const rb = await pool.query<PresentacionVenta>(
-        `${SQL_PRESENTACION} AND p.es_pesable AND pr.id = (SELECT presentacion_id FROM codigos_barra WHERE empresa_id = $1 AND codigo = $5 AND activo)`,
-        [...args, balanza.codigoProducto],
-      );
-      if (rb.rowCount) return { ...rb.rows[0], cantidadSugerida: balanza.valor.toFixed(3) };
-    }
     throw new ErrorNegocio(`Código ${codigo} no registrado`, 404);
   });
 
