@@ -85,7 +85,6 @@ export async function anularVenta(c: PoolClient, a: { cajaId: string; ventaId: s
   );
 
   // La mercancía regresa al inventario: exactamente lo que salió con la factura original
-  // (incluye los componentes de los combos)
   await c.query(
     `INSERT INTO kardex_movimientos (id, sucursal_id, almacen_id, producto_id, tipo, cantidad, costo_unitario,
                                      documento_tipo, documento_id, motivo, usuario_id, lote_id)
@@ -266,7 +265,6 @@ export async function devolverParcial(c: PoolClient, a: { cajaId: string; ventaI
   const dev = a.lineas.map((l) => {
     const i = porLinea.get(l.linea);
     if (!i) throw new ErrorNegocio(`La línea ${l.linea} no existe en la factura`);
-    if (i.tipo === "COMBO") throw new ErrorNegocio(`${i.descripcion} es un combo: devuélvalo anulando la factura`);
     const cant = new Decimal(l.cantidad);
     const queda = new Decimal(i.cantidad).minus(i.devuelta);
     if (cant.lte(0)) throw new ErrorNegocio(`Cantidad inválida en ${i.descripcion}`);

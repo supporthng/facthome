@@ -92,7 +92,7 @@ export interface ProductoCatalogo {
   controlaStock?: boolean;
   existencia?: string;
   minimo?: string | null;
-  tipo?: "INVENTARIABLE" | "SERVICIO" | "COMBO";
+  tipo?: "INVENTARIABLE" | "SERVICIO";
   permiteSinExistencia?: boolean;
   precioVariable?: boolean;
   precioVariableMin?: string | null;

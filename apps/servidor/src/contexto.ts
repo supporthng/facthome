@@ -74,7 +74,7 @@ export interface PresentacionVenta {
   precioIncluyeItbis: boolean;
   tasaItbis: string;
   precio: string | null;
-  tipo: "INVENTARIABLE" | "SERVICIO" | "COMBO";
+  tipo: "INVENTARIABLE" | "SERVICIO";
   permiteSinExistencia: boolean;
   precioVariable: boolean;
   precioVariableMin: string | null;
@@ -105,9 +105,7 @@ export const SQL_PRESENTACION = `
          p.precio_variable AS "precioVariable", p.precio_variable_min AS "precioVariableMin", p.precio_variable_max AS "precioVariableMax",
          i.tasa AS "tasaItbis",
          pc.precio, pc.lista_precio_id AS "listaPrecioId",
-         CASE WHEN p.tipo = 'COMBO'
-              THEN COALESCE((SELECT vc.cantidad FROM v_existencia_combos vc WHERE vc.combo_id = p.id AND vc.almacen_id = $3), 0)
-              ELSE COALESCE(e.cantidad, 0) END AS existencia,
+         COALESCE(e.cantidad, 0) AS existencia,
          COALESCE(e.costo_promedio, p.costo_promedio) AS "costoPromedio"
     FROM listas l
     CROSS JOIN presentaciones pr

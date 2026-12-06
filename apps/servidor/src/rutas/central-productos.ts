@@ -8,8 +8,8 @@ import { pool, enTransaccion, ErrorNegocio } from "../db.js";
  * Módulo de productos (Administración central).
  *
  * El formulario guarda todo de una vez: datos generales, presentaciones con sus
- * códigos y precios (3 niveles), parámetros por sucursal, proveedores y
- * componentes del combo. La existencia NO se edita aquí: se consulta por
+ * códigos y precios (3 niveles), parámetros por sucursal y proveedores.
+ * La existencia NO se edita aquí: se consulta por
  * sucursal y se corrige con un ajuste (queda en el kardex).
  */
 const uuid = z.string().uuid();
@@ -24,7 +24,7 @@ export const ProductoSchema = z
     nombreCorto: z.string().trim().max(32).nullable().default(null),
     marca: z.string().trim().max(60).nullable().default(null),
     categoriaId: uuid.nullable().default(null),
-    tipo: z.enum(["INVENTARIABLE", "SERVICIO", "COMBO"]).default("INVENTARIABLE"),
+    tipo: z.enum(["INVENTARIABLE", "SERVICIO"]).default("INVENTARIABLE"),
     impuestoId: uuid,
     precioIncluyeItbis: z.boolean().default(true),
     costoReferencia: montoCosto.default("0"),
@@ -60,11 +60,9 @@ export const ProductoSchema = z
     proveedores: z
       .array(z.object({ proveedorId: uuid, codigoProveedor: z.string().max(40).nullable().default(null), ultimoCosto: montoCosto.nullable().default(null), principal: z.boolean().default(false) }))
       .default([]),
-    componentes: z.array(z.object({ productoId: uuid, cantidad: cant })).default([]),
   })
   .refine((p) => !p.precioVariable || (p.precioVariableMin && p.precioVariableMax && Number(p.precioVariableMax) >= Number(p.precioVariableMin)),
     "Indique el rango del precio variable (mínimo y máximo)")
-  .refine((p) => p.tipo !== "COMBO" || p.componentes.length > 0, "Un combo necesita al menos un componente")
   .refine((p) => p.proveedores.filter((x) => x.principal).length <= 1, "Solo puede haber un proveedor principal")
   .refine((p) => new Set(p.presentaciones.flatMap((x) => x.codigos)).size === p.presentaciones.flatMap((x) => x.codigos).length,
     "Hay códigos de barra repetidos");
@@ -210,14 +208,6 @@ export async function guardar(c: PoolClient, empresaId: string, usuarioId: strin
     );
   }
 
-  // Componentes del combo (se reemplazan completos)
-  await c.query("DELETE FROM producto_componentes WHERE combo_id = $1", [id]);
-  if (p.tipo === "COMBO") {
-    for (const comp of p.componentes) {
-      if (comp.productoId === id) throw new ErrorNegocio("Un combo no puede contenerse a sí mismo");
-      await c.query("INSERT INTO producto_componentes (combo_id, componente_id, cantidad) VALUES ($1,$2,$3)", [id, comp.productoId, comp.cantidad]);
-    }
-  }
 }
 
 export async function rutasCentralProductos(app: FastifyInstance) {
@@ -239,10 +229,8 @@ export async function rutasCentralProductos(app: FastifyInstance) {
                 WHERE pr.producto_id = p.id ORDER BY pr.es_principal DESC, pr.factor, cb.codigo LIMIT 1) AS barras,
               (SELECT COUNT(*) FROM presentaciones pr WHERE pr.producto_id = p.id) AS presentaciones,
               COALESCE((SELECT SUM(e.cantidad) FROM existencias e JOIN almacenes a ON a.id = e.almacen_id WHERE e.producto_id = p.id AND ($5::uuid IS NULL OR a.sucursal_id = $5)), 0) AS existencia, -- de la sucursal pedida, o el total
-              CASE WHEN p.tipo = 'COMBO'
-                   THEN (SELECT COALESCE(SUM(pc.cantidad * cp.costo_promedio), 0) FROM producto_componentes pc JOIN productos cp ON cp.id = pc.componente_id WHERE pc.combo_id = p.id)
-                   ELSE COALESCE((SELECT SUM(e.cantidad * e.costo_promedio) / NULLIF(SUM(e.cantidad), 0)
-                                    FROM existencias e WHERE e.producto_id = p.id AND e.cantidad > 0), p.costo_promedio) END AS costo
+              COALESCE((SELECT SUM(e.cantidad * e.costo_promedio) / NULLIF(SUM(e.cantidad), 0)
+                          FROM existencias e WHERE e.producto_id = p.id AND e.cantidad > 0), p.costo_promedio) AS costo
          FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id
         WHERE p.empresa_id = $1
           AND ($2::text IS NULL OR p.nombre ILIKE '%' || $2 || '%' OR p.sku ILIKE $2 || '%' OR p.marca ILIKE $2 || '%'
@@ -290,9 +278,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     const p = (await pool.query(
       `SELECT id, sku, nombre, nombre_corto AS "nombreCorto", marca, categoria_id AS "categoriaId", tipo, impuesto_id AS "impuestoId",
               precio_incluye_impuesto AS "precioIncluyeItbis",
-              CASE WHEN tipo = 'COMBO' THEN (SELECT COALESCE(SUM(pc.cantidad * cp.costo_promedio), 0)::numeric(14,4)
-                                               FROM producto_componentes pc JOIN productos cp ON cp.id = pc.componente_id WHERE pc.combo_id = productos.id)
-                   ELSE costo_promedio END AS "costoReferencia",
+              costo_promedio AS "costoReferencia",
               permite_sin_existencia AS "permiteSinExistencia", precio_variable AS "precioVariable",
               precio_variable_min AS "precioVariableMin", precio_variable_max AS "precioVariableMax",
               controla_lotes AS "controlaLotes", volumen_ml AS "volumenMl",
@@ -301,7 +287,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
       [id, e],
     )).rows[0];
     if (!p) throw new ErrorNegocio("Producto no encontrado", 404);
-    const [pres, sucs, provs, comps, hist] = await Promise.all([
+    const [pres, sucs, provs, hist] = await Promise.all([
       pool.query(
         `SELECT pr.id, pr.nombre, pr.factor::text AS factor,
                 COALESCE((SELECT jsonb_agg(codigo ORDER BY codigo) FROM codigos_barra WHERE presentacion_id = pr.id AND activo), '[]') AS codigos,
@@ -333,11 +319,6 @@ export async function rutasCentralProductos(app: FastifyInstance) {
         [id],
       ),
       pool.query(
-        `SELECT pc.componente_id AS "productoId", p.nombre, p.sku, pc.cantidad::text AS cantidad, p.unidad_base AS unidad, p.costo_promedio::text AS costo
-           FROM producto_componentes pc JOIN productos p ON p.id = pc.componente_id WHERE pc.combo_id = $1 ORDER BY p.nombre`,
-        [id],
-      ),
-      pool.query(
         `SELECT h.creado_en AS fecha, pr.nombre AS presentacion, lp.nivel, h.precio_anterior AS anterior, h.precio_nuevo AS nuevo, u.nombre AS usuario
            FROM historial_precios h JOIN presentaciones pr ON pr.id = h.presentacion_id
            JOIN listas_precio lp ON lp.id = h.lista_precio_id LEFT JOIN usuarios u ON u.id = h.usuario_id
@@ -345,7 +326,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
         [id],
       ),
     ]);
-    return { ...p, presentaciones: pres.rows, sucursales: sucs.rows, proveedores: provs.rows, componentes: comps.rows, historialPrecios: hist.rows };
+    return { ...p, presentaciones: pres.rows, sucursales: sucs.rows, proveedores: provs.rows, historialPrecios: hist.rows };
   });
 
   app.post("/central/productos", async (req, rep) => {
@@ -401,10 +382,6 @@ export async function rutasCentralProductos(app: FastifyInstance) {
       await c.query(
         `INSERT INTO producto_proveedores (producto_id, proveedor_id, codigo_proveedor, ultimo_costo, principal)
          SELECT $1, proveedor_id, NULL, ultimo_costo, principal FROM producto_proveedores WHERE producto_id = $2 AND activo`,
-        [nid, id],
-      );
-      await c.query(
-        "INSERT INTO producto_componentes (combo_id, componente_id, cantidad) SELECT $1, componente_id, cantidad FROM producto_componentes WHERE combo_id = $2",
         [nid, id],
       );
       return nid;
@@ -472,7 +449,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
          JOIN LATERAL (SELECT c.codigo FROM presentaciones pr JOIN codigos_barra c ON c.presentacion_id = pr.id AND c.activo
                         WHERE pr.producto_id = p.id AND c.codigo ~ '^[0-9]{8,14}$'
                         ORDER BY pr.es_principal DESC, pr.factor, c.codigo LIMIT 1) cb ON TRUE
-        WHERE p.empresa_id = $1 AND p.activo AND p.imagen IS NULL AND p.tipo <> 'COMBO'
+        WHERE p.empresa_id = $1 AND p.activo AND p.imagen IS NULL
         ORDER BY p.nombre LIMIT 1500`, [empresaDe(req)]);
     return r.rows;
   });

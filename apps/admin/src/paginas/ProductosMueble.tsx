@@ -22,7 +22,6 @@ interface Ficha {
   presentaciones: Pres[];
   sucursales: { sucursalId: string; stockMinimo: string; stockMaximo: string | null; ubicacion: string | null; activo: boolean }[];
   proveedores: { proveedorId: string; codigoProveedor: string | null; ultimoCosto: string | null; principal: boolean }[];
-  componentes: { productoId: string; cantidad: string }[];
   [otro: string]: unknown;
 }
 interface Mueble {
@@ -187,7 +186,7 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
       const base: Ficha = original ?? {
         sku: "", nombre: "", marca: null, categoriaId: null, impuestoId, precioIncluyeItbis: true, costoReferencia: "0", permiteSinExistencia: false, activo: true,
         tipo: "INVENTARIABLE", nombreCorto: null, precioVariable: false, precioVariableMin: null, precioVariableMax: null, controlaLotes: false,
-        volumenMl: null, gradoAlcohol: null, imagen: null, presentaciones: [], proveedores: [], componentes: [],
+        volumenMl: null, gradoAlcohol: null, imagen: null, presentaciones: [], proveedores: [],
         sucursales: sucursales.map((s) => ({ sucursalId: s.id, stockMinimo: "0", stockMaximo: null, ubicacion: null, activo: true })),
       };
       const cuerpo = {
@@ -199,7 +198,6 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
         presentaciones: [presentacion(), ...(original?.presentaciones.slice(1) ?? [])],
         sucursales: base.sucursales.map(({ sucursalId, stockMaximo, ubicacion, activo: a }) => ({ sucursalId, stockMinimo: minimo || "0", stockMaximo: stockMaximo || null, ubicacion: ubicacion || null, activo: a })),
         proveedores: base.proveedores.map(({ proveedorId, codigoProveedor, ultimoCosto, principal }) => ({ proveedorId, codigoProveedor: codigoProveedor || null, ultimoCosto: ultimoCosto || null, principal })),
-        componentes: base.componentes.map(({ productoId, cantidad }) => ({ productoId, cantidad })),
       };
       const r = await api<{ id: string }>(id ? `/central/productos/${id}` : "/central/productos", { metodo: id ? "PUT" : "POST", cuerpo });
       const pid = id ?? r.id;

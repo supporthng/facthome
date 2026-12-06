@@ -93,7 +93,7 @@ export async function rutasContingencia(app: FastifyInstance) {
     const cajas = otras + 1;
     const r = await pool.query<{ id: string; cantidad: string }>(
       `SELECT p.id, ex.cantidad::text AS cantidad FROM productos p JOIN existencias ex ON ex.producto_id = p.id AND ex.almacen_id = $1
-        WHERE p.empresa_id = $2 AND p.activo AND p.controla_stock AND p.tipo <> 'COMBO' AND ex.cantidad > 0`, [ctx.almacenId, ctx.empresaId]);
+        WHERE p.empresa_id = $2 AND p.activo AND p.controla_stock AND ex.cantidad > 0`, [ctx.almacenId, ctx.empresaId]);
     const cupos: Record<string, number> = {};
     for (const x of r.rows) cupos[x.id] = Math.floor((Number(x.cantidad) / cajas) * 1000) / 1000; // lo que sobra del reparto no se asigna
     const permitePrincipal = await funcionHabilitada(ctx.empresaId, "caja_principal");

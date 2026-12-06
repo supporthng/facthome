@@ -249,7 +249,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     const factor = Number(prod.factor);
     const ya = demanda(ls, prod, 0);
     const pide = ya + extra * factor;
-    const cupo = prod.tipo === "COMBO" ? null : disponibleCupo(prod.productoId); // sin servidor: solo su parte
+    const cupo = disponibleCupo(prod.productoId); // sin servidor: solo su parte
     const hay = cupo ?? Number(prod.existencia);
     if (pide <= hay) return extra;
     if (cupo !== null) void pedirExistencia(ajustes, prod.productoId, pide - hay); // la caja principal pide a las demás

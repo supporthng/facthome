@@ -12,8 +12,7 @@ import { contextoCaja, SQL_PRESENTACION, type PresentacionVenta } from "../conte
 const SQL_VERSION = `COALESCE((SELECT GREATEST(
       (SELECT max(version) FROM productos), (SELECT max(version) FROM presentaciones), (SELECT max(version) FROM codigos_barra),
       (SELECT max(version) FROM impuestos), (SELECT max(version) FROM categorias), (SELECT max(version) FROM listas_precio),
-      (SELECT max(version) FROM precios), (SELECT max(version) FROM producto_sucursal),
-      (SELECT max(version) FROM producto_componentes))), 0)::text
+      (SELECT max(version) FROM precios), (SELECT max(version) FROM producto_sucursal))), 0)::text
   || '.' || (SELECT count(*) FROM presentaciones)::text || '.' || (SELECT count(*) FROM codigos_barra)::text
   || '.' || (SELECT count(*) FROM precios)::text
   || '.' || (SELECT count(*) FROM producto_sucursal)::text`;
@@ -49,12 +48,10 @@ export async function rutasProductos(app: FastifyInstance) {
     const { cajaId } = z.object({ cajaId: z.string().uuid() }).parse(req.params);
     const ctx = await contextoCaja(cajaId);
     const r = await pool.query<{ id: string; e: string }>(
-      `SELECT pr.id, (CASE WHEN p.tipo = 'COMBO'
-                        THEN COALESCE((SELECT vc.cantidad FROM v_existencia_combos vc WHERE vc.combo_id = p.id AND vc.almacen_id = $2), 0)
-                        ELSE COALESCE(ex.cantidad, 0) END / pr.factor)::numeric(14,3)::text AS e
+      `SELECT pr.id, (COALESCE(ex.cantidad, 0) / pr.factor)::numeric(14,3)::text AS e
          FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id AND p.activo
          LEFT JOIN existencias ex ON ex.producto_id = p.id AND ex.almacen_id = $2
-        WHERE p.empresa_id = $1 AND (p.controla_stock OR p.tipo = 'COMBO')`, [ctx.empresaId, ctx.almacenId]);
+        WHERE p.empresa_id = $1 AND p.controla_stock`, [ctx.empresaId, ctx.almacenId]);
     return Object.fromEntries(r.rows.map((x) => [x.id, x.e]));
   });
 
@@ -73,13 +70,11 @@ export async function rutasProductos(app: FastifyInstance) {
                   'precioIncluyeItbis', p.precio_incluye_impuesto, 'tasaItbis', i.tasa::text,
                   'codigos', (SELECT COALESCE(jsonb_agg(cb.codigo), '[]') FROM codigos_barra cb WHERE cb.presentacion_id = pr.id AND cb.activo),
                   'imagen', CASE WHEN p.imagen LIKE 'data:%' THEN '/imagenes/' || p.id::text || '?v=' || p.version::text ELSE p.imagen END, 'categoria', cat.nombre, 'categoriaColor', cat.color, 'categoriaIcono', cat.icono,
-                  'controlaStock', p.controla_stock OR p.tipo = 'COMBO', 'tipo', p.tipo,
+                  'controlaStock', p.controla_stock, 'tipo', p.tipo,
                   'permiteSinExistencia', p.permite_sin_existencia,
                   'precioVariable', p.precio_variable, 'precioVariableMin', p.precio_variable_min::text,
                   'precioVariableMax', p.precio_variable_max::text, 'nombreCorto', p.nombre_corto,
-                  'existencia', (CASE WHEN p.tipo = 'COMBO'
-                                   THEN COALESCE((SELECT vc.cantidad FROM v_existencia_combos vc WHERE vc.combo_id = p.id AND vc.almacen_id = $3), 0)
-                                   ELSE COALESCE(ex.cantidad, 0) END / pr.factor)::numeric(14,3)::text,
+                  'existencia', (COALESCE(ex.cantidad, 0) / pr.factor)::numeric(14,3)::text,
                   'minimo', (ps.stock_minimo / pr.factor)::numeric(14,3)::text,
                   'precios', (SELECT jsonb_object_agg(n.nivel, x.precio::text) FROM niveles n
                                CROSS JOIN LATERAL (SELECT precio FROM precios x

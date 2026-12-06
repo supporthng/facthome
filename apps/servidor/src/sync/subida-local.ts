@@ -18,7 +18,6 @@ const LLAVES: Record<string, string[]> = {
   codigos_barra: ["codigo", "empresa_id"],
   producto_proveedores: ["producto_id", "proveedor_id"],
   producto_sucursal: ["producto_id", "sucursal_id"],
-  producto_componentes: ["combo_id", "componente_id"],
   configuracion_marca: ["empresa_id"],
   configuracion_sucursal: ["sucursal_id"],
 };
@@ -28,7 +27,7 @@ const DE_LA_SUCURSAL = new Set(["almacenes", "repartidores", "configuracion_sucu
 /** Documentos: se insertan una vez y no se reescriben */
 const UNA_VEZ = new Set(["compras", "compra_items", "ajuste_items", "conteo_items", "kardex_movimientos"]);
 const PERMITIDAS = new Set(["categorias", "proveedores", "productos", "presentaciones", "lotes", "codigos_barra", "precios",
-  "producto_proveedores", "producto_sucursal", "producto_componentes", "listas_precio", "impuestos",
+  "producto_proveedores", "producto_sucursal", "listas_precio", "impuestos",
   "roles", "usuarios", "repartidores", "almacenes", "configuracion_marca", "configuracion_sucursal",
   "compras", "compra_items", "ajustes_inventario", "ajuste_items", "conteos_fisicos", "conteo_items", "kardex_movimientos"]);
 

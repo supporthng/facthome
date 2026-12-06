@@ -189,7 +189,7 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
   carrito.items.forEach((it, i) => {
     const p = prods[i];
     // Un producto con existencia insuficiente (o en 0) no se factura; los servicios y los productos sin control de existencia sí
-    if (p.permiteSinExistencia || p.tipo === "SERVICIO" || (!p.controlaStock && p.tipo !== "COMBO")) return;
+    if (p.permiteSinExistencia || p.tipo === "SERVICIO" || !p.controlaStock) return;
     const d = demanda.get(p.productoId) ?? { p, cant: new Decimal(0) };
     d.cant = d.cant.plus(new Decimal(it.cantidad).mul(p.factor));
     demanda.set(p.productoId, d);
@@ -394,24 +394,6 @@ export async function registrarVenta(
 
   const L = q.lineas;
 
-  // Combos: el costo es la suma de sus componentes
-  const combos = [...new Set(L.filter((l) => l.prod.tipo === "COMBO").map((l) => l.prod.productoId))];
-  const componentes = combos.length
-    ? (await c.query<{ combo_id: string; componente_id: string; cantidad: string; costo: string }>(
-        `SELECT pc.combo_id, pc.componente_id, pc.cantidad,
-                COALESCE(e.costo_promedio, p.costo_promedio) AS costo
-           FROM producto_componentes pc JOIN productos p ON p.id = pc.componente_id
-           LEFT JOIN existencias e ON e.producto_id = pc.componente_id AND e.almacen_id = $2
-          WHERE pc.combo_id = ANY($1::uuid[])`,
-        [combos, ctx.almacenId],
-      )).rows
-    : [];
-  for (const l of L) {
-    if (l.prod.tipo !== "COMBO") continue;
-    const comps = componentes.filter((x) => x.combo_id === l.prod.productoId);
-    l.prod = { ...l.prod, costoPromedio: comps.reduce((a, x) => a.plus(new Decimal(x.cantidad).mul(x.costo)), new Decimal(0)).toFixed(4) };
-  }
-
   // Líneas en bloque
   const itemIds = L.map(() => uuidv7());
   await c.query(
@@ -429,15 +411,11 @@ export async function registrarVenta(
 
   await guardarSeries(c, { ventaId, sucursalId: ctx.sucursalId, clienteId: body.clienteId ?? null, L, itemIds, items: body.items, exigir: !!opciones.exigirSeries });
 
-  // Kardex en bloque (el trigger calcula saldo y costo por fila). Los combos descuentan sus componentes.
+  // Kardex en bloque (el trigger calcula saldo y costo por fila)
   const K: { productoId: string; cantidad: string }[] = [];
   for (const l of L) {
     const unidades = new Decimal(l.cantidad).mul(l.prod.factor);
-    if (l.prod.tipo === "COMBO") {
-      for (const x of componentes.filter((y) => y.combo_id === l.prod.productoId)) {
-        K.push({ productoId: x.componente_id, cantidad: unidades.mul(x.cantidad).neg().toFixed(3) });
-      }
-    } else if (l.prod.controlaStock) {
+    if (l.prod.controlaStock) {
       K.push({ productoId: l.prod.productoId, cantidad: unidades.neg().toFixed(3) });
     }
   }

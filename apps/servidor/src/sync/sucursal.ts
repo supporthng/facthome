@@ -191,7 +191,6 @@ export interface Cambios {
   versionKardex?: number;
   completo: boolean;
   cambios: Record<string, unknown[]>;
-  componentes?: Record<string, { componente_id: string; cantidad: string | number }[]>;
   /** Huella del certificado digital vigente en la central */
   certificado?: string | null;
   /** Licencia de la empresa (firmada por el proveedor) */
@@ -215,15 +214,6 @@ export async function aplicarCambios(d: Cambios) {
     // Cuentas por cobrar de toda la empresa (un solo saldo por cliente en todas las tiendas)
     filas += await aplicarFilas(c, "cxc_movimientos", d.cambios.cxc_movimientos, "insertar", { orden: "ORDER BY r.creado_en, r.id" });
 
-    // Combos: se reemplaza la lista de componentes solo si cambió
-    for (const [comboId, lista] of Object.entries(d.componentes ?? {})) {
-      const firma = (xs: { componente_id: string; cantidad: string | number }[]) =>
-        xs.map((x) => `${x.componente_id}:${Number(x.cantidad)}`).sort().join("|");
-      const actual = await c.query("SELECT componente_id, cantidad FROM producto_componentes WHERE combo_id = $1", [comboId]);
-      if (firma(actual.rows) === firma(lista)) continue;
-      await c.query("DELETE FROM producto_componentes WHERE combo_id = $1", [comboId]);
-      filas += await aplicarFilas(c, "producto_componentes", lista, "insertar");
-    }
     await c.query("COMMIT");
     return filas;
   } catch (e) {

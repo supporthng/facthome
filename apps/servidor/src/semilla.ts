@@ -145,15 +145,6 @@ export async function semilla() {
       await q("INSERT INTO producto_proveedores (producto_id, proveedor_id, codigo_proveedor, ultimo_costo, principal) VALUES ($1,$2,$3,$4,true)", [ids[sku], prov, cod, costo]);
     }
 
-    // Combo: ron + 2 refrescos (descuenta cada componente del inventario)
-    const combo = uuidv7(), comboPres = uuidv7();
-    await q(`INSERT INTO productos (id, empresa_id, sku, nombre, tipo, controla_stock, impuesto_id, categoria_id, permite_sin_existencia)
-             VALUES ($1,$2,'CMB001','Combo ron + 2 refrescos','COMBO',false,$3,$4,false)`, [combo, DEMO.empresa, DEMO.itbis18, cats["Rones"]]);
-    await q("INSERT INTO presentaciones (id, producto_id, nombre, factor, es_principal) VALUES ($1,$2,'Combo',1,true)", [comboPres, combo]);
-    await q("INSERT INTO codigos_barra (codigo, empresa_id, presentacion_id) VALUES ('CMB001',$1,$2)", [DEMO.empresa, comboPres]);
-    await q("INSERT INTO precios (id, lista_precio_id, presentacion_id, precio) VALUES ($1,$2,$3,890), ($4,$5,$3,840)", [uuidv7(), DEMO.precio1, comboPres, uuidv7(), DEMO.precio2]);
-    await q("INSERT INTO producto_componentes (combo_id, componente_id, cantidad) VALUES ($1,$2,1), ($1,$3,2)", [combo, ids["RON001"], ids["REF001"]]);
-    ids["CMB001"] = combo;
 
     // Precio variable: artículos varios (la cajera escribe el precio dentro del rango)
     const varios = uuidv7(), variosPres = uuidv7();

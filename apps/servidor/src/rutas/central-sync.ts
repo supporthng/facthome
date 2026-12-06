@@ -165,19 +165,6 @@ export async function rutasCentralSync(app: FastifyInstance) {
     }
     const completo = maestrosCompletos && kardexCompleto;
 
-    // Componentes de combos: se manda la lista completa de cada combo que cambió
-    const combos = await pool.query<{ combo_id: string; componentes: unknown[] }>(
-      `SELECT p.id AS combo_id,
-              COALESCE((SELECT jsonb_agg(to_jsonb(pc)) FROM producto_componentes pc WHERE pc.combo_id = p.id), '[]') AS componentes
-         FROM productos p
-        WHERE p.empresa_id = $1
-          AND (p.version > $2 AND p.version <= $3
-               OR EXISTS (SELECT 1 FROM producto_componentes pc WHERE pc.combo_id = p.id AND pc.version > $2 AND pc.version <= $3))
-          AND (p.tipo = 'COMBO' OR EXISTS (SELECT 1 FROM producto_componentes pc WHERE pc.combo_id = p.id))`,
-      [e, f.desde, version],
-    );
-    const componentes = Object.fromEntries(combos.rows.map((r) => [r.combo_id, r.componentes]));
-
     await pool.query(
       `INSERT INTO sync_sucursales (sucursal_id, ultima_bajada, version_bajada) VALUES ($1, now(), $2)
        ON CONFLICT (sucursal_id) DO UPDATE SET ultima_bajada = now(), version_bajada = $2`,
@@ -194,7 +181,7 @@ export async function rutasCentralSync(app: FastifyInstance) {
     );
     // La licencia de la empresa viaja con cada sincronización (la sucursal la verifica sola)
     const licencia = await licenciaParaSucursal().catch(() => undefined);
-    return { desde: f.desde, version, versionKardex, completo, cambios, componentes, certificado: cert.rows[0]?.huella ?? null, licencia,
+    return { desde: f.desde, version, versionKardex, completo, cambios, certificado: cert.rows[0]?.huella ?? null, licencia,
       versionPrincipal: versionActual() };
   });
 

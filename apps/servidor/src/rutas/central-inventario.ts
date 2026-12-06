@@ -114,7 +114,6 @@ const REPORTES: Record<string, { vista: string; fecha?: boolean; sucursal?: bool
   // Se agrupan en el manejador de abajo (por categoría o por proveedor, y por insumo)
   "margen-categoria": { vista: "rpt_margen_base", fecha: true, sucursal: true },
   "margen-proveedor": { vista: "rpt_margen_base", fecha: true, sucursal: true },
-  "consumo-insumos": { vista: "rpt_consumo_insumos", fecha: true, sucursal: true },
   "cartera": { vista: "rpt_cartera", empresa: true, orden: "cartera DESC" },
   "cobros": { vista: "rpt_cobros", fecha: true, sucursal: true, orden: "fecha DESC, cobrado DESC" },
 };
@@ -642,16 +641,6 @@ export async function rutasCentralInventario(app: FastifyInstance) {
       );
       return f.formato === "csv" ? enviarCsv(rep, nombre, v.rows) : v.rows;
     }
-    if (nombre === "consumo-insumos") {
-      const v = await pool.query(
-        `SELECT sku, nombre, unidad, SUM(consumo_teorico) AS consumo_teorico, SUM(mermas) AS mermas,
-                SUM(faltante_sobrante) AS faltante_sobrante, SUM(costo_consumo) AS costo_consumo
-           FROM ${def.vista} ${cond.length ? "WHERE " + cond.join(" AND ") : ""}
-          GROUP BY sku, nombre, unidad ORDER BY SUM(costo_consumo) DESC, nombre LIMIT 5000`,
-        params,
-      );
-      return f.formato === "csv" ? enviarCsv(rep, nombre, v.rows) : v.rows;
-    }
     if (nombre === "ventas-producto") {
       if (f.producto) {
         params.push(`%${f.producto.replace(/[%_\\]/g, (c) => "\\" + c)}%`);
@@ -751,7 +740,6 @@ async function borrarProfundo(c: PoolClient, empresa: string, sucursalId: string
     for (const t of ["existencias_lote", "lotes", "existencias", "producto_sucursal", "producto_proveedores", "conteo_items", "ajuste_items", "transferencia_items", "pedido_sucursal_items"]) {
       await q(`DELETE FROM ${t} WHERE producto_id IN (${ids})`);
     }
-    await q(`DELETE FROM producto_componentes WHERE combo_id IN (${ids}) OR componente_id IN (${ids})`);
     for (const t of ["codigos_barra", "precios", "historial_precios"]) await q(`DELETE FROM ${t} WHERE presentacion_id IN (${pres})`);
     await q(`DELETE FROM presentaciones WHERE producto_id IN (${ids})`);
     const del = await q(`DELETE FROM productos WHERE id IN (${ids})`);

@@ -8,7 +8,7 @@ import { useFuncionSeguridad } from "../seguridad";
 import { Aviso, Encabezado, SelectorProducto, SelectorSucursal, Tabla, useCatalogo, useDatos } from "../ui";
 
 /* ---------- Tipos ---------- */
-type Tipo = "INVENTARIABLE" | "SERVICIO" | "COMBO";
+type Tipo = "INVENTARIABLE" | "SERVICIO";
 interface Presentacion {
   id?: string; nombre: string; factor: string; codigos: string[];
   precios: Partial<Record<"1" | "2" | "3", string | null>>;
@@ -26,7 +26,6 @@ interface Ficha {
   presentaciones: Presentacion[];
   sucursales: { sucursalId: string; sucursal?: string; existencia?: string; stockMinimo: string; stockMaximo: string | null; ubicacion: string | null; activo: boolean }[];
   proveedores: { proveedorId: string; nombre?: string; codigoProveedor: string | null; ultimoCosto: string | null; principal: boolean }[];
-  componentes: { productoId: string; nombre?: string; sku?: string; cantidad: string; unidad?: string; costo?: string }[];
   historialPrecios?: { fecha: string; presentacion: string; nivel: number; anterior: string | null; nuevo: string | null; usuario: string | null }[];
 }
 interface Auxiliares {
@@ -43,7 +42,6 @@ const NOMBRE_NIVEL: Record<string, string> = { "1": "Detalle", "2": "Mayorista",
 const TIPOS: { v: Tipo; t: string; d: string }[] = [
   { v: "INVENTARIABLE", t: "Inventariable", d: "Lleva existencia y kardex" },
   { v: "SERVICIO", t: "Servicio", d: "Sin inventario (envío, recarga…)" },
-  { v: "COMBO", t: "Combo", d: "Descuenta sus componentes" },
 ];
 
 /** ¿Existe otro producto con ese código de barras o SKU? Devuelve el nombre del que ya lo tiene. */
@@ -98,7 +96,7 @@ function fichaNueva(aux: Auxiliares, sucursales: { id: string; nombre: string }[
     controlaLotes: false, volumenMl: null, gradoAlcohol: null, imagen: null, activo: true,
     presentaciones: [{ nombre: "Unidad", factor: "1", codigos: [], precios: {} }],
     sucursales: sucursales.map((s) => ({ sucursalId: s.id, sucursal: s.nombre, existencia: "0", stockMinimo: "0", stockMaximo: null, ubicacion: null, activo: true })),
-    proveedores: [], componentes: [],
+    proveedores: [],
   };
 }
 
@@ -152,7 +150,6 @@ function cuerpoGuardar(f: Ficha) {
     })),
     sucursales: f.sucursales.map(({ sucursalId, stockMinimo, stockMaximo, ubicacion, activo }) => ({ sucursalId, stockMinimo: stockMinimo || "0", stockMaximo: stockMaximo || null, ubicacion: ubicacion || null, activo })),
     proveedores: f.proveedores.map(({ proveedorId, codigoProveedor, ultimoCosto, principal }) => ({ proveedorId, codigoProveedor: codigoProveedor || null, ultimoCosto: ultimoCosto || null, principal })),
-    componentes: f.componentes.map(({ productoId, cantidad }) => ({ productoId, cantidad })),
     costoReferencia: String(n(f.costoReferencia)),
   };
   delete (cuerpo as any).historialPrecios;
@@ -182,7 +179,7 @@ function Listado({ onAbrir, onNuevo, onImportar, onFotos, aux, version, creado }
 
   return (
     <>
-      <Encabezado titulo="Productos" descripcion="Ficha, códigos, los 3 niveles de precio, proveedores y combos. Aquí ve los productos y la existencia de una sucursal; la de todas está en Inventario.">
+      <Encabezado titulo="Productos" descripcion="Ficha, códigos, los 3 niveles de precio y proveedores. Aquí ve los productos y la existencia de una sucursal; la de todas está en Inventario.">
         <button className="boton" onClick={onFotos} title="Buscar en internet la foto de los productos sin foto, por su código de barras">Buscar fotos</button>
         <button className="boton" onClick={onImportar} title="Cargar su inventario desde Excel o CSV">Importar desde Excel</button>
         <button className="boton primario" onClick={onNuevo}>Nuevo producto</button>
@@ -246,7 +243,7 @@ function Listado({ onAbrir, onNuevo, onImportar, onFotos, aux, version, creado }
 }
 
 /* ---------- Editor ---------- */
-type Pestana = "principal" | "general" | "precios" | "inventario" | "proveedores" | "combo";
+type Pestana = "principal" | "general" | "precios" | "inventario" | "proveedores";
 
 function Editor({ id, borrador, pestanaInicial, aux, recargarAux, onCerrar, onAbrir }: { id: string | null; pestanaInicial?: Pestana; borrador?: Ficha | null; aux: Auxiliares; recargarAux: () => void; onCerrar: () => void; onAbrir: (id: string) => void }) {
   const { sucursales, productos } = useCatalogo();
@@ -320,7 +317,6 @@ function Editor({ id, borrador, pestanaInicial, aux, recargarAux, onCerrar, onAb
             {pestanas.map((p) => <button key={p.id} className={pestana === p.id ? "activa" : ""} onClick={() => setPestana(p.id)}>{p.t}</button>)}
           </div>
           {pestana === "principal" && <Principal f={f} cambiar={cambiar} nuevo={!id} id={id} setMsg={setMsg} tasa={tasa} />}
-          {pestana === "principal" && f.tipo === "COMBO" && <ComboFicha f={f} cambiar={cambiar} productos={productos} id={id} tasa={tasa} />}
           {pestana === "general" && <General f={f} cambiar={cambiar} id={id} aux={aux} recargarAux={recargarAux} setMsg={setMsg} />}
           {pestana === "general" && id && tipoNegocio === "MUEBLERIA" && <ColeccionesProducto productoId={id} />}
           {pestana === "precios" && <PreciosFicha f={f} cambiar={cambiar} tasa={tasa} costo={costoUnidad} aux={aux} />}
@@ -422,8 +418,8 @@ function Principal({ f, cambiar, nuevo, id, setMsg, tasa }: {
           <label className="campo"><span>Nombre</span><input value={f.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} /></label>
           <div className="dos-col precios-compactos">
             <label className="campo"><span>Precio de costo (sin ITBIS)</span>
-              <input className="numero" inputMode="decimal" value={f.costoReferencia} disabled={f.tipo === "COMBO"} onChange={(e) => cambiar({ costoReferencia: e.target.value.replace(/[^\d.]/g, "") })} />
-              <small className="suave">{f.tipo === "COMBO" ? "Suma del costo de sus componentes." : "Con existencia, el costo real lo calcula el kardex."}</small>
+              <input className="numero" inputMode="decimal" value={f.costoReferencia} onChange={(e) => cambiar({ costoReferencia: e.target.value.replace(/[^\d.]/g, "") })} />
+              <small className="suave">Con existencia, el costo real lo calcula el kardex.</small>
             </label>
             <label className="campo"><span>Precio de venta {f.precioIncluyeItbis && tasa > 0 ? "(con ITBIS)" : ""}</span>
               <input className="numero" inputMode="decimal" value={p0.precios["1"] ?? ""} disabled={f.precioVariable}
@@ -923,54 +919,6 @@ function ProveedoresFicha({ f, cambiar, aux, recargarAux }: { f: Ficha; cambiar:
   );
 }
 
-/* ---------- Combo ---------- */
-function ComboFicha({ f, cambiar, productos, id, tasa }: { f: Ficha; cambiar: (p: Partial<Ficha>) => void; productos: { id: string; nombre: string; sku: string }[]; id: string | null; tasa: number }) {
-  const [elegido, setElegido] = useState("");
-  const agregar = async (pid: string) => {
-    const p = productos.find((x) => x.id === pid);
-    if (!p || pid === id || f.componentes.some((c) => c.productoId === pid)) return;
-    // Trae su costo y su unidad para mostrar el costo de la receta
-    const d = await api<{ costoReferencia?: string | number; unidadBase?: string }>(`/central/productos/${pid}`).catch(() => null);
-    const componentes = [...f.componentes, { productoId: pid, nombre: p.nombre, sku: p.sku, cantidad: "1", unidad: d?.unidadBase, costo: d?.costoReferencia != null ? String(d.costoReferencia) : undefined }];
-    // El nombre del combo se arma solo con sus componentes mientras no se haya escrito uno propio
-    const auto = (l: typeof componentes) => l.map((c) => c.nombre).join(" + ").slice(0, 120);
-    const sugerido = !f.nombre.trim() || f.nombre === auto(f.componentes);
-    cambiar(sugerido ? { componentes, nombre: auto(componentes) } : { componentes });
-    setElegido("");
-  };
-  const costoTotal = f.componentes.reduce((a, c) => a + n(c.cantidad) * n(c.costo), 0);
-  const precio1 = n(f.presentaciones[0]?.precios["1"]);
-  const mg = precio1 > 0 ? margen(precio1, costoTotal, tasa, f.precioIncluyeItbis) : null;
-  return (
-    <div className="panel">
-      <div className="encabezado-sub"><h3>Componentes del combo / receta</h3></div>
-      <p className="suave pequeno">Al vender el combo se descuenta del inventario cada componente. La existencia del combo es lo que alcanza con sus componentes, y su costo es la suma de ellos.</p>
-      <div style={{ maxWidth: 420, marginBottom: 12 }}><SelectorProducto valor={elegido} onCambio={agregar} placeholder="Agregar producto al combo…" /></div>
-      {f.componentes.length ? (
-        <table className="tabla tabla-edicion">
-          <thead><tr><th>Producto</th><th className="der">Cantidad</th><th className="der">Costo</th><th /></tr></thead>
-          <tbody>
-            {f.componentes.map((c, i) => (
-              <tr key={c.productoId}>
-                <td><b>{c.nombre}</b> <span className="suave">{c.sku}{c.unidad ? ` · en ${c.unidad}` : ""}</span></td>
-                <td className="der" style={{ width: 120 }}><input className="numero" inputMode="decimal" value={c.cantidad} onChange={(e) => cambiar({ componentes: f.componentes.map((x, j) => (j === i ? { ...x, cantidad: e.target.value.replace(/[^\d.]/g, "") } : x)) })} /></td>
-                <td className="der suave">{n(c.costo) > 0 ? (n(c.cantidad) * n(c.costo)).toFixed(2) : "—"}</td>
-                <td><button className="boton fantasma" onClick={() => cambiar({ componentes: f.componentes.filter((_, j) => j !== i) })} aria-label="Quitar">✕</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <p className="texto-alerta pequeno">Agregue al menos un componente.</p>}
-      {f.componentes.length > 0 && (
-        <p className="pequeno" style={{ marginTop: 10 }}>
-          <b>Costo de la receta: RD$ {costoTotal.toFixed(2)}</b>
-          {mg != null && <> · Margen con el precio 1: <b>{mg.toFixed(1)}%</b></>}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /* ---------- Vista previa e imagen ---------- */
 /* =================================================================== */
 /* Ventana de creación directa: lo mínimo para vender, con los 3 niveles de precio. */
@@ -988,7 +936,7 @@ function recalcular(nv: Record<string, Niv>, costo: number, tasa: number, incluy
   })) as Record<string, Niv>;
 }
 
-/** Abre la misma ventana compacta de «Nuevo producto» para modificar uno existente. Combos y precio libre van directo a la ficha completa. */
+/** Abre la misma ventana compacta de «Nuevo producto» para modificar uno existente. El precio libre va directo a la ficha completa. */
 function EditarRapido({ id, aux, recargarAux, onCerrar, onFichaCompleta, onGuardado }: {
   id: string; aux: Auxiliares; recargarAux: () => void; onCerrar: () => void; onFichaCompleta: (pestana?: Pestana) => void; onGuardado: (nombre: string) => void;
 }) {
@@ -996,7 +944,7 @@ function EditarRapido({ id, aux, recargarAux, onCerrar, onFichaCompleta, onGuard
   const [error, setError] = useState("");
   useEffect(() => {
     api<Ficha>(`/central/productos/${id}`).then((d) => {
-      if (d.tipo === "COMBO" || d.precioVariable) return onFichaCompleta();
+      if (d.precioVariable) return onFichaCompleta();
       setFicha({ ...d, id, costoReferencia: String(Number(d.costoReferencia).toFixed(2)) });
     }).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1183,7 +1131,7 @@ function ProductoRapido({ aux, recargarAux, onCerrar, onCreado, onCompleta, edit
     } finally { setGuardando(false); }
   };
 
-  const pasos: { v: Tipo; t: string }[] = [{ v: "INVENTARIABLE", t: "Inventariable" }, { v: "SERVICIO", t: "Servicio" }, { v: "COMBO", t: "Combo" }];
+  const pasos: { v: Tipo; t: string }[] = [{ v: "INVENTARIABLE", t: "Inventariable" }, { v: "SERVICIO", t: "Servicio" }];
 
   return (
     <div className="fondo-modal" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
@@ -1198,8 +1146,8 @@ function ProductoRapido({ aux, recargarAux, onCerrar, onCreado, onCompleta, edit
           <div className="pr-tipos" role="radiogroup" aria-label="Tipo de producto">
             {pasos.map((p) => (
               <button key={p.v} role="radio" aria-checked={tipo === p.v} className={tipo === p.v ? "activo" : ""}
-                onClick={() => (p.v === "COMBO" ? onCompleta({ ...armar(), tipo: "COMBO" }) : setTipo(p.v))}>
-                {p.t}{p.v === "COMBO" && <small>ficha completa →</small>}
+                onClick={() => setTipo(p.v)}>
+                {p.t}
               </button>
             ))}
           </div>

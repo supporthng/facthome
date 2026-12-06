@@ -223,7 +223,7 @@ async function revisarCupos(ajustes: Ajustes, items: { presentacionId: string; c
   const estricto: Record<string, boolean> = {};
   for (const it of items) {
     const p = idx.get(it.presentacionId);
-    if (!p || !p.controlaStock || p.tipo === "COMBO") continue;
+    if (!p || !p.controlaStock) continue;
     gasto[p.productoId] = (gasto[p.productoId] ?? 0) + Number(it.cantidad) * Number(p.factor);
     nombres[p.productoId] = p.nombre;
     estricto[p.productoId] = p.permiteSinExistencia === false;
