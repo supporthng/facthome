@@ -291,8 +291,42 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
   };
   const ItemsSchema = z.array(z.object({ presentacionId: uuid, cantidad: z.string().regex(/^\d+(\.\d{1,3})?$/, "Cantidad inválida"), descuentoManual: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(), precioVariable: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), precioLibre: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), series: z.array(z.string().trim().min(1).max(60)).max(500).optional(), vendedorId: uuid.optional() })).min(1, "La factura necesita al menos un producto").max(200);
 
+  /**
+   * Venta que viene de una cotización: mientras la cotización esté vigente (no rechazada y sin pasar su fecha de validez), sus productos se
+   * cobran al precio cotizado, con el descuento de la cotización ya incluido en ese precio. Esos precios no piden el permiso de precio libre:
+   * los fijó la cotización. Vencida, se cobra el precio de hoy.
+   */
+  const aplicarCotizacion = async (empresaId: string, cotizacionId: string | undefined, items: z.infer<typeof ItemsSchema>) => {
+    const cotizadas = new Set<string>();
+    if (!cotizacionId) return { items, cotizadas, numero: null as string | null };
+    const c = (await pool.query<{ numero: string; vigente: boolean }>(
+      `SELECT 'COT-' || lpad(numero::text, 4, '0') AS numero, estado <> 'RECHAZADA' AND vence >= (now() AT TIME ZONE 'America/Santo_Domingo')::date AS vigente
+         FROM cotizaciones WHERE id = $1 AND empresa_id = $2`, [cotizacionId, empresaId])).rows[0];
+    if (!c) throw new ErrorNegocio("No existe esa cotización", 404);
+    if (!c.vigente) return { items, cotizadas, numero: c.numero };
+    const lineas = (await pool.query<{ presentacionId: string; cantidad: string; precio: string; incluye: boolean; tasa: string; descuento: string; prodIncluye: boolean }>(
+      `SELECT cl.presentacion_id AS "presentacionId", cl.cantidad::text, cl.precio::text, cl.incluye_itbis AS incluye, cl.tasa_itbis::text AS tasa, cl.descuento::text,
+              p.precio_incluye_impuesto AS "prodIncluye"
+         FROM cotizacion_lineas cl JOIN presentaciones pr ON pr.id = cl.presentacion_id JOIN productos p ON p.id = pr.producto_id
+        WHERE cl.cotizacion_id = $1 ORDER BY cl.orden`, [cotizacionId])).rows;
+    const porPres = new Map<string, (typeof lineas)[number]>();
+    for (const l of lineas) if (!porPres.has(l.presentacionId)) porPres.set(l.presentacionId, l);
+    const nuevos = items.map((i) => {
+      const l = porPres.get(i.presentacionId);
+      if (!l || i.precioVariable || new Decimal(l.cantidad).lte(0)) return i;
+      let unidad = new Decimal(l.precio).minus(new Decimal(l.descuento).div(l.cantidad)); // el descuento cotizado, repartido por unidad
+      if (l.incluye && !l.prodIncluye) unidad = unidad.div(new Decimal(1).plus(l.tasa)); // la cotización y el producto expresan el ITBIS distinto
+      else if (!l.incluye && l.prodIncluye) unidad = unidad.mul(new Decimal(1).plus(l.tasa));
+      if (unidad.lte(0)) return i;
+      cotizadas.add(i.presentacionId);
+      const { descuentoManual: _d, ...resto } = i;
+      return { ...resto, precioLibre: unidad.toDecimalPlaces(2).toFixed(2) };
+    });
+    return { items: nuevos, cotizadas, numero: c.numero };
+  };
+
   /** Verifica descuentos y precios libres de una venta (permiso + motivo) y devuelve la autorización de descuento si hace falta */
-  const exigirPermisosItems = async (req: { headers: Record<string, unknown> }, cajaId: string, items: z.infer<typeof ItemsSchema>, motivoDescuento?: string, motivoPrecio?: string, descuentoGeneral?: string) => {
+  const exigirPermisosItems = async (req: { headers: Record<string, unknown> }, cajaId: string, items: z.infer<typeof ItemsSchema>, motivoDescuento?: string, motivoPrecio?: string, descuentoGeneral?: string, cotizadas = new Set<string>()) => {
     let autorizacion: string | undefined;
     if (items.some((i) => Number(i.descuentoManual ?? 0) > 0) || Number(descuentoGeneral ?? 0) > 0) {
       if (!tienePermiso(permisos(req), "venta.descuento")) throw new ErrorNegocio("Los descuentos requieren el permiso de aprobar descuentos (supervisor).", 403);
@@ -300,7 +334,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const yo = (await pool.query<{ nombre: string }>("SELECT nombre FROM usuarios WHERE id = $1", [usuarioDe(req)])).rows[0];
       autorizacion = autorizacionDirecta(usuarioDe(req), yo?.nombre ?? "Administración", "venta.descuento", cajaId);
     }
-    if (items.some((i) => i.precioLibre)) {
+    if (items.some((i) => i.precioLibre && !cotizadas.has(i.presentacionId))) {
       if (!tienePermiso(permisos(req), "venta.precio_libre")) throw new ErrorNegocio("Cambiar el precio de una línea requiere el permiso «Facturar con precio libre».", 403);
       if (!motivoPrecio || motivoPrecio.length < 5) throw new ErrorNegocio("Indique el motivo del cambio de precio (mínimo 5 caracteres).");
     }
@@ -314,6 +348,8 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, notas: z.string().trim().max(300).optional(), descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(),
       /** Mueblería: la venta nace de un apartado. Lo ya abonado entra como pago previo; los productos son los del apartado. */
       apartadoId: uuid.optional(),
+      /** La venta viene de una cotización: si sigue vigente, se cobra a sus precios */
+      cotizacionId: uuid.optional(),
       motivoDescuento: z.string().trim().max(200).optional(), motivoPrecio: z.string().trim().max(200).optional(),
       financiamiento: FinanciamientoSchema.optional(),
     }).parse(req.body);
@@ -332,7 +368,11 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       pagoPrevio = ap.pagado;
       b.notas = `Apartado APA-${ap.numero.padStart(4, "0")}${b.notas ? ` · ${b.notas}` : ""}`.slice(0, 300);
     }
-    await exigirPermisosItems(req, b.cajaId, b.items, b.motivoDescuento, b.motivoPrecio, b.descuentoGeneral);
+    const cz = await aplicarCotizacion(empresaDe(req), b.cotizacionId, b.items);
+    b.items = cz.items;
+    if (cz.numero) b.notas = `Cotización ${cz.numero}${b.notas ? ` · ${b.notas}` : ""}`.slice(0, 300);
+    if (cz.cotizadas.size && !b.motivoPrecio) b.motivoPrecio = `Precio de la cotización ${cz.numero}`;
+    await exigirPermisosItems(req, b.cajaId, b.items, b.motivoDescuento, b.motivoPrecio, b.descuentoGeneral, cz.cotizadas);
     await exigirSeriesPresentes(pool, b.items);
     const q = resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral, ...(b.apartadoId ? { excluirApartado: b.apartadoId } : {}) }, false)); // valida precios, existencia y cliente
     if (b.apartadoId && new Decimal(pagoPrevio).gt((q as { total: string }).total)) {
@@ -479,10 +519,13 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
 
   /** Precios e ITBIS de lo que se va a facturar (con los precios del nivel del cliente) */
   const cotizarFactura = async (req: any) => {
-    const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional() }).parse(req.body);
+    const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(), cotizacionId: uuid.optional() }).parse(req.body);
     const ctx = await cajaPermitida(req, b.cajaId);
-    if (b.items.some((i) => i.precioLibre) && !tienePermiso(permisos(req), "venta.precio_libre")) throw new ErrorNegocio("Cambiar el precio de una línea requiere el permiso «Facturar con precio libre».", 403);
-    return resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false));
+    const cz = await aplicarCotizacion(empresaDe(req), b.cotizacionId, b.items);
+    b.items = cz.items;
+    if (b.items.some((i) => i.precioLibre && !cz.cotizadas.has(i.presentacionId)) && !tienePermiso(permisos(req), "venta.precio_libre")) throw new ErrorNegocio("Cambiar el precio de una línea requiere el permiso «Facturar con precio libre».", 403);
+    const q = resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false));
+    return { ...q, ...(cz.numero ? { cotizacion: { numero: cz.numero, vigente: cz.cotizadas.size > 0, presentaciones: [...cz.cotizadas] } } : {}) };
   };
   for (const u of ["/central/facturas/cotizar", "/central/ventas/cotizar"]) app.post(u, cotizarFactura);
 
@@ -492,6 +535,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       cajaId: uuid, clienteId: uuid.optional(), tipoDocumento: z.enum(["E32", "E31", "B01", "B02", "B14", "B15", "B16", "SIN"]),
       notas: z.string().trim().max(300).optional(), ventaId: uuid.optional(), items: ItemsSchema, motivoPrecio: z.string().trim().max(200).optional(),
       motivoDescuento: z.string().trim().max(200).optional(), descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(),
+      cotizacionId: uuid.optional(),
       /** Venta a plazos en una sola operación (modo «una sola persona»): `pagos` es solo la inicial; el resto queda a crédito con su plan de cuotas */
       financiamiento: FinanciamientoSchema.optional(),
       pagos: z.array(z.object({
@@ -502,6 +546,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     const ctxCaja = await cajaPermitida(req, b.cajaId);
     await exigirLicenciaParaVender();
     const usuarioId = usuarioDe(req);
+    const cz = await aplicarCotizacion(empresaDe(req), b.cotizacionId, b.items);
+    b.items = cz.items;
+    if (cz.numero) b.notas = `Cotización ${cz.numero}${b.notas ? ` · ${b.notas}` : ""}`.slice(0, 300);
     if (b.tipoDocumento === "SIN") await exigirSinComprobante(b.cajaId);
     // Venta a plazos: solo en el modo «una sola persona»; se valida el plan y quién puede aprobar las excepciones del cliente
     let plazos: { ev: Awaited<ReturnType<typeof evaluarFinanciamiento>>; motivo: string | null; por: string | null } | null = null;
@@ -531,7 +578,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       autorizacion = autorizacionDirecta(usuarioId, yo?.nombre ?? "Administración", "venta.descuento", b.cajaId);
     }
     // Precio libre: solo con el permiso y con motivo; queda en la auditoría
-    const libres = b.items.filter((i) => i.precioLibre);
+    const libres = b.items.filter((i) => i.precioLibre && !cz.cotizadas.has(i.presentacionId));
     if (libres.length) {
       if (!tienePermiso(permisos(req), "venta.precio_libre")) throw new ErrorNegocio("Cambiar el precio de una línea requiere el permiso «Facturar con precio libre».", 403);
       if (!b.motivoPrecio || b.motivoPrecio.length < 5) throw new ErrorNegocio("Indique el motivo del cambio de precio (mínimo 5 caracteres).");
@@ -579,7 +626,8 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     await pool.query(
       `INSERT INTO auditoria (id, sucursal_id, usuario_id, autorizado_por, accion, entidad, entidad_id, detalle)
        VALUES ($1,(SELECT sucursal_id FROM cajas WHERE id = $2),$3,$3,'venta.admin','venta',$4,$5)`,
-      [uuidv7(), b.cajaId, usuarioId, (r as { id: string }).id, JSON.stringify({ origen: "administración", tipo: b.tipoDocumento, ...(libres.length ? { precioLibre: libres.map((i) => ({ presentacionId: i.presentacionId, precio: i.precioLibre })), motivoPrecio: b.motivoPrecio } : {}) })]).catch(() => undefined);
+      [uuidv7(), b.cajaId, usuarioId, (r as { id: string }).id, JSON.stringify({ origen: "administración", tipo: b.tipoDocumento, ...(libres.length ? { precioLibre: libres.map((i) => ({ presentacionId: i.presentacionId, precio: i.precioLibre })), motivoPrecio: b.motivoPrecio } : {}),
+        ...(cz.cotizadas.size ? { cotizacion: cz.numero, precioCotizado: b.items.filter((i) => cz.cotizadas.has(i.presentacionId)).map((i) => ({ presentacionId: i.presentacionId, precio: i.precioLibre })) } : {}) })]).catch(() => undefined);
     rep.code(201);
     return r;
   });

@@ -12,6 +12,8 @@ import { MiTurno, type MiTurnoCaja } from "./MiTurno";
 interface CajaAbierta { cajaId: string; caja: string; tipo?: string; sucursalId: string; sucursal: string; cajero: string | null; abiertoEn: string }
 export interface ClienteB { id: string; nombre: string; documento: string | null; tipoDocumento?: string | null; telefono?: string | null; correo?: string | null; direccion?: string | null; nivel?: number | null; limiteCredito?: string; diasCredito?: number; saldo?: string }
 interface Cotizacion {
+  /** la venta viene de una cotización: si sigue vigente, estos productos van al precio cotizado */
+  cotizacion?: { numero: string; vigente: boolean; presentaciones: string[] };
   subtotal: string; descuento: string; itbis: string; total: string;
   lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; tasaItbis?: string; incluyeItbis?: boolean; bruto?: string; descuento?: string; descuentoGeneral?: string; itbis?: string; total: string }[];
 }
@@ -42,6 +44,8 @@ export interface BaseDuplicada {
   lineas: { presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio escrito (precio libre o de un cargo) */ precio?: string; vendedorId?: string; cargo?: "FLETE" | "ARMADO" }[];
   /** Borrador: el descuento general y el vendedor de la factura tal como se dejaron */
   descuentoGeneral?: { valor: string; pct: boolean }; vendedorId?: string;
+  /** Viene de una cotización: mientras esté vigente, sus productos se cobran al precio cotizado */
+  cotizacionId?: string;
 }
 
 /** `borradorId`: la venta se abrió desde un borrador; al facturarla o enviarla a caja, el borrador se borra. */
@@ -134,7 +138,8 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   // Base del descuento general: lo que queda de cada línea después de su propio descuento (sin contar la parte del general)
   const baseGeneral = (cot?.lineas ?? []).reduce((a, c) => a + n(c.bruto) - n(c.descuento) + n(c.descuentoGeneral), 0);
   const montoGeneral = puedeDescuento ? Math.round((descGenPct ? baseGeneral * Math.min(100, n(descGen)) / 100 : n(descGen)) * 100) / 100 : 0;
-  const general = () => (montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {});
+  const deCotizacion = () => (duplicarDe?.cotizacionId ? { cotizacionId: duplicarDe.cotizacionId } : {});
+  const general = () => ({ ...(montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {}), ...deCotizacion() });
   const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}),
     ...(l.precioVar ? (n(l.precio) > 0 ? { precioVariable: n(l.precio).toFixed(2) } : {}) : puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
   // Precios del servidor: se recalculan al cambiar productos, cantidades o cliente
@@ -263,7 +268,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   // Borrador: se guarda la venta en curso para terminarla después (cada usuario ve los suyos en «Borradores»)
   const idBorrador = useRef(borradorId ?? null);
   const foto = (): BaseDuplicada => ({
-    tipo, notas: notas.trim() || null, cliente, vendedorId: vendedor || undefined,
+    tipo, notas: notas.trim() || null, cliente, vendedorId: vendedor || undefined, ...deCotizacion(),
     ...(n(descGen) > 0 ? { descuentoGeneral: { valor: descGen, pct: descGenPct } } : {}),
     lineas: lineas.map((l) => ({ presentacionId: l.presentacionId, nombre: l.nombre, cantidad: l.cantidad, descuento: l.descuento, ...(l.precio ? { precio: l.precio } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}), ...(l.cargo ? { cargo: l.cargo } : {}) })),
   });
@@ -565,6 +570,13 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         )}
       </section>
 
+      {cot?.cotizacion && (
+        <p className={cot.cotizacion.vigente ? "texto-ok pequeno" : "texto-alerta pequeno"} style={{ margin: "4px 0" }}>
+          {cot.cotizacion.vigente
+            ? `Precios de la cotización ${cot.cotizacion.numero}: se respetan mientras esté vigente (con su descuento incluido).`
+            : `La cotización ${cot.cotizacion.numero} venció o fue rechazada: se cobran los precios de hoy.`}
+        </p>
+      )}
       <div className="nv-acciones">
         {!soloEnviar && (puedeCobrarAqui || miTurno.datos?.modo) && (
           <button className="boton primario nv-cobrar" disabled={!puedeCobrarAqui || !!problemaVenta || guardando}

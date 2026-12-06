@@ -232,9 +232,9 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
     const conProducto = lineas.filter((l) => l.presentacionId);
     if (!conProducto.length) { setMsg("Ninguna línea tiene producto del inventario: agréguelas desde Facturas."); return; }
     setFacturando({
-      tipo: "", notas: cab.notas || null,
+      tipo: "", notas: cab.notas || null, cotizacionId: id ?? undefined,
       cliente: cab.clienteId ? { id: cab.clienteId, nombre: cab.clienteNombre, documento: cab.clienteDocumento || null, telefono: cab.clienteTelefono || null, correo: cab.clienteCorreo || null } : null,
-      lineas: conProducto.map((l) => ({ presentacionId: l.presentacionId!, nombre: l.descripcion, cantidad: String(l.cantidad), descuento: String(l.descuento ?? 0) })),
+      lineas: conProducto.map((l) => ({ presentacionId: l.presentacionId!, nombre: l.descripcion, cantidad: String(l.cantidad), descuento: "0" })), // el descuento cotizado ya va en el precio
     });
   };
 
@@ -332,7 +332,7 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
           {estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("ACEPTADA")}>Marcar aceptada</button>}
           {estado !== "RECHAZADA" && estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("RECHAZADA")}>Marcar rechazada</button>}
           {(estado === "RECHAZADA" || estado === "ACEPTADA") && <button className="boton" onClick={() => cambiarEstado("BORRADOR")}>Reabrir como borrador</button>}
-          {id && puedeFacturar && estado !== "RECHAZADA" && <button className="boton primario" disabled={guardando} onClick={abrirFactura} title="Abre la factura con estas líneas, a los precios de hoy">Facturar</button>}
+          {id && puedeFacturar && estado !== "RECHAZADA" && <button className="boton primario" disabled={guardando} onClick={abrirFactura} title="Abre la factura con estas líneas; mientras la cotización esté vigente se cobran sus precios">Facturar</button>}
           {!det.datos?.pedidoId && estado !== "RECHAZADA" && <button className="boton primario" onClick={() => setAPedido({ sucursalId: sucursales[0]?.id ?? "" })}>Convertir en pedido</button>}
           {det.datos?.pedidoId && <span className="suave">Convertida en el pedido <b>{det.datos.pedidoNumero}</b> · <a href="#pedidos">ver pedidos</a></span>}
           {estado === "BORRADOR" && <button className="enlace texto-alerta" onClick={async () => { if (confirm("¿Borrar este borrador?")) { await api(`/central/cotizaciones/${id}`, { metodo: "DELETE" }); onCerrar(); } }}>Borrar borrador</button>}
