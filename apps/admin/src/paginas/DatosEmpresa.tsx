@@ -92,21 +92,13 @@ function ModulosExtra() {
   return (
     <>
       <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
-        <h3 style={{ marginTop: 0 }}>Peluquería, barbería, uñas o spa</h3>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked={d.extra.includes("SALON")} onChange={(e) => void cambiar("SALON", e.target.checked)} />
-          <span>Este negocio presta servicios con cita o turno (agenda por estilista, servicios con duración, comisión por servicio)</span>
-        </label>
-        <p className="suave" style={{ margin: "6px 0 0" }}>Agrega la pantalla «Citas y servicios» en Ventas. Después de encenderlo, dé el permiso «Salón y barbería» a quien lo use.</p>
-        {msg && <p className="suave" style={{ margin: "6px 0 0" }}>{msg}</p>}
-      </div>
-      <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
         <h3 style={{ marginTop: 0 }}>Ropa, zapatos, carteras y accesorios</h3>
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <input type="checkbox" checked={d.extra.includes("BOUTIQUE")} onChange={(e) => void cambiar("BOUTIQUE", e.target.checked)} />
           <span>Este negocio vende artículos con talla y color (modelos con sus variantes y etiquetas de código de barras)</span>
         </label>
         <p className="suave" style={{ margin: "6px 0 0" }}>Agrega «Modelos y tallas» en Inventario.</p>
+        {msg && <p className="suave" style={{ margin: "6px 0 0" }}>{msg}</p>}
       </div>
     </>
   );

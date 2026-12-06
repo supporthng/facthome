@@ -42,7 +42,6 @@ const Cobranza = lazy(() => import("./paginas/Cobranza").then((m) => ({ default:
 const RutasCobro = lazy(() => import("./paginas/RutasCobro").then((m) => ({ default: m.RutasCobro })));
 const ServicioTecnico = lazy(() => import("./paginas/ServicioTecnico").then((m) => ({ default: m.ServicioTecnico })));
 const Boutique = lazy(() => import("./paginas/Boutique").then((m) => ({ default: m.Boutique })));
-const Salon = lazy(() => import("./paginas/Salon").then((m) => ({ default: m.Salon })));
 const ClientesAtrasados = lazy(() => import("./paginas/ClientesAtrasados").then((m) => ({ default: m.ClientesAtrasados })));
 const Entregas = lazy(() => import("./paginas/Entregas").then((m) => ({ default: m.Entregas })));
 const Apartados = lazy(() => import("./paginas/Apartados").then((m) => ({ default: m.Apartados })));
@@ -120,7 +119,6 @@ const SECCIONES = [
   { id: "planes", titulo: "Planes de financiamiento", grupo: "Finanzas", C: PlanesFinanciamiento, i: "cxc", p: ["admin.cxc"] },
   { id: "comisiones", titulo: "Comisiones", grupo: "Ventas", C: Comisiones, i: "clientes", p: ["admin.comisiones"] },
   { id: "boutique", titulo: "Modelos y tallas", grupo: "Inventario", C: Boutique, i: "inventario", p: ["admin.inventario"] },
-  { id: "salon", titulo: "Citas y servicios", grupo: "Ventas", C: Salon, i: "ticket", p: ["admin.salon"] },
   { id: "servicio", titulo: "Servicio técnico", grupo: "Ventas", C: ServicioTecnico, i: "traspasos", p: ["admin.servicio"] },
   { id: "entregas", titulo: "Entregas", grupo: "Ventas", C: Entregas, i: "traspasos", p: ["admin.entregas"] },
   { id: "apartados", titulo: "Apartados", grupo: "Ventas", C: Apartados, i: "ticket", p: ["admin.apartados"] },
@@ -353,7 +351,7 @@ function AppInterna() {
     );
   }
 
-  const visibles = ((enPortal ? SECCIONES_PORTAL : SECCIONES) as readonly Item[]).filter((s) => s.p.some(puede) && seccionDisponible(s.id, tipoNegocio) && (s.id !== "boutique" || !!modulos?.includes("BOUTIQUE")) && (s.id !== "salon" || !!modulos?.includes("SALON")) && (enPortal || !vm.movil || vm.admin || vm.secciones.has(s.id)));
+  const visibles = ((enPortal ? SECCIONES_PORTAL : SECCIONES) as readonly Item[]).filter((s) => s.p.some(puede) && seccionDisponible(s.id, tipoNegocio) && (s.id !== "boutique" || !!modulos?.includes("BOUTIQUE")) && (enPortal || !vm.movil || vm.admin || vm.secciones.has(s.id)));
   const grupos = [...new Set(visibles.map((s) => s.grupo))];
   const enGrupo = (g: string) => visibles.filter((s) => s.grupo === g);
   // Buscador del inicio: sin acentos ni mayúsculas, por nombre de la opción, su módulo o su descripción

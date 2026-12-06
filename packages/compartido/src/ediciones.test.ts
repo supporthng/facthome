@@ -15,12 +15,9 @@ describe("ediciones", () => {
   it("farmacia ya no es una edición de FactHome", () => {
     expect(edicionPorId("FARMACIA")).toBeUndefined();
   });
-  it("peluquería y barbería son ediciones que encienden el módulo SALON", () => {
-    for (const id of ["PELUQUERIA", "BARBERIA"]) {
-      expect(edicionPorId(id)?.tipoNegocio).toBe("TIENDA");
-      expect(edicionPorId(id)?.modulos).toEqual(["SALON"]);
-    }
-    expect(nombreEdicion("BARBERIA")).toBe("FactHome Barbería");
+  it("peluquería y barbería ya no son ediciones de FactHome", () => {
+    expect(edicionPorId("PELUQUERIA")).toBeUndefined();
+    expect(edicionPorId("BARBERIA")).toBeUndefined();
   });
   it("boutique enciende solo su módulo", () => {
     expect(edicionPorId("BOUTIQUE")?.modulos).toEqual(["BOUTIQUE"]);

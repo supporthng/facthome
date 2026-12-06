@@ -21,13 +21,7 @@ const { Client } = createRequire(path.join(servidor, "package.json"))("pg");
 const EDICIONES = [
   { slug: "abarrotes", puerto: 3001, tipo: "TIENDA", nombre: "FactHome (abarrotes, supermercados y licorerías)" },
   { slug: "muebleria", puerto: 3002, tipo: "MUEBLERIA", nombre: "FactHome Mueblería" },
-  { slug: "farmacia", puerto: 3003, tipo: "FARMACIA", nombre: "FactHome Farmacia" },
-  { slug: "bar-restaurante", puerto: 3004, tipo: "RESTAURANTE", nombre: "FactHome Bar y Restaurante, Comida Rápida" },
-  { slug: "auto-detailing", puerto: 3005, tipo: "TIENDA", nombre: "FactHome Auto Detailing", extras: ["LAVADO"] },
-  { slug: "peluqueria", puerto: 3006, tipo: "TIENDA", nombre: "FactHome Peluquería", extras: ["SALON"] },
-  { slug: "barberia", puerto: 3007, tipo: "TIENDA", nombre: "FactHome Barbería", extras: ["SALON"] },
   { slug: "boutique", puerto: 3009, tipo: "TIENDA", nombre: "FactHome Boutique", extras: ["BOUTIQUE"] },
-  { slug: "gomera", puerto: 3008, tipo: "TIENDA", nombre: "FactHome Gomera", extras: ["GOMERA", "LAVADO"] },
 ];
 const args = process.argv.slice(2);
 const reiniciar = args.includes("--reiniciar");
