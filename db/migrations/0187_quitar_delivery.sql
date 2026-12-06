@@ -8,3 +8,7 @@ DROP VIEW IF EXISTS rpt_delivery_pendiente;
 DROP TABLE IF EXISTS pedidos_delivery;
 
 UPDATE configuracion_sucursal SET modulos = modulos - 'delivery' WHERE modulos ? 'delivery';
+
+-- Planes del portal: quitar la función de la lista que ve el cliente
+UPDATE portal_planes SET funciones = ARRAY(SELECT f FROM unnest(funciones) AS f WHERE f NOT ILIKE 'Delivery%')
+ WHERE EXISTS (SELECT 1 FROM unnest(funciones) AS f WHERE f ILIKE 'Delivery%');
