@@ -23,7 +23,7 @@ describe("caja: precios al día", () => {
   });
   it("no cambia lo que se baja ni cómo se calcula la versión en el servidor", () => {
     const srv = leer("./rutas/productos.ts");
-    expect(srv).toMatch(/const sqlVersion = \(s: string\) =>/);
+    expect(srv).toMatch(/const SQL_VERSION = `COALESCE\(\(SELECT GREATEST\(/);
     expect(srv).toMatch(/rep\.header\("cache-control", "no-store"\)/);
   });
 });
