@@ -30,10 +30,10 @@ describe("productos de mueblería", () => {
     expect(tsx).not.toMatch(/ProductosMueble|producto_mueble|productos-mueble|minDigitosCodigo/);
   });
 
-  it("solo Mueblería ve su pantalla; con otro tipo o sin saber el tipo se muestra la de siempre", () => {
+  it("Mueblería (y sin saber el tipo) ve su pantalla; la tienda general sigue con la de siempre", () => {
     const sel = leer("../../admin/src/paginas/ProductosSegunTipo.tsx");
     expect(sel).toMatch(/tipo === "MUEBLERIA" \? <ProductosMueble \/> : <Productos \/>/);
-    expect(sel).toMatch(/\.catch\(\(\) => setTipo\(""\)\)/);
+    expect(sel).toMatch(/\.catch\(\(\) => setTipo\("MUEBLERIA"\)\)/);
     const app = leer("../../admin/src/App.tsx");
     expect(app).toMatch(/import\("\.\/paginas\/ProductosSegunTipo"\)/);
   });
