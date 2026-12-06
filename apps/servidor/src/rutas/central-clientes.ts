@@ -3,6 +3,7 @@ import { z } from "zod";
 import { uuidv7, rncValido, cedulaValida } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { encolarFilas } from "../sync/outbox.js";
+import { sucursalesDe } from "../sesion.js";
 
 /**
  * Clientes, desde la administración.
@@ -85,6 +86,31 @@ export async function rutasCentralClientes(app: FastifyInstance) {
     }
     rep.code(201);
     return (await pool.query(`${SELECT} WHERE c.id = $1`, [id])).rows[0];
+  });
+
+  /** Historial del cliente: sus facturas (con las anuladas marcadas) y sus cotizaciones, con la factura en que terminó cada una */
+  app.get("/central/clientes/:id/historial", async (req) => {
+    const { id } = z.object({ id: uuid }).parse(req.params);
+    const empresaId = empresaDe(req);
+    const cli = (await pool.query<{ nombre: string }>("SELECT nombre FROM clientes WHERE id = $1 AND empresa_id = $2", [id, empresaId])).rows[0];
+    if (!cli) throw new ErrorNegocio("No existe ese cliente", 404);
+    const facturas = (await pool.query(
+      `SELECT v.id, v.numero_interno AS numero, v.tipo_documento AS tipo, COALESCE(d.encf, v.numero_documento) AS comprobante, v.total::text, v.creado_en AS fecha,
+              s.nombre AS sucursal,
+              EXISTS (SELECT 1 FROM ventas n WHERE n.venta_origen_id = v.id AND NOT n.parcial AND n.tipo_documento IN ('E34','ANU')) AS anulada,
+              (SELECT 'COT-' || lpad(c.numero::text, 4, '0') FROM cotizaciones c WHERE c.venta_id = v.id LIMIT 1) AS cotizacion
+         FROM ventas v JOIN sucursales s ON s.id = v.sucursal_id LEFT JOIN ecf_documentos d ON d.venta_id = v.id
+        WHERE v.cliente_id = $1 AND s.empresa_id = $2 AND v.tipo_documento IN ('E31','E32','B01','B02','B14','B15','B16','SIN')
+          AND ($3::uuid[] IS NULL OR v.sucursal_id = ANY($3::uuid[]))
+        ORDER BY v.creado_en DESC LIMIT 200`, [id, empresaId, sucursalesDe(req) ?? null])).rows;
+    const cotizaciones = (await pool.query(
+      `SELECT c.id, 'COT-' || lpad(c.numero::text, 4, '0') AS numero, to_char(c.fecha,'YYYY-MM-DD') AS fecha, to_char(c.vence,'YYYY-MM-DD') AS vence, c.estado, c.total::text,
+              c.facturada_en AS "facturadaEn", COALESCE(d.encf, v.numero_documento) AS factura,
+              CASE WHEN f.id IS NOT NULL THEN '#' || f.numero::text END AS "porCobrar", f.estado AS "porCobrarEstado"
+         FROM cotizaciones c LEFT JOIN ventas v ON v.id = c.venta_id LEFT JOIN ecf_documentos d ON d.venta_id = v.id
+         LEFT JOIN ventas_por_cobrar f ON f.id = c.por_cobrar_id
+        WHERE c.empresa_id = $1 AND c.cliente_id = $2 ORDER BY c.numero DESC LIMIT 200`, [empresaId, id])).rows;
+    return { cliente: cli.nombre, facturas, cotizaciones };
   });
 
   app.put("/central/clientes/:id", async (req) => {

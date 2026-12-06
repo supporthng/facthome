@@ -21,6 +21,7 @@ export function Clientes() {
   const [nivel, setNivel] = useState("");
   const [inactivos, setInactivos] = useState(false);
   const [editar, setEditar] = useState<Cliente | "nuevo" | null>(null);
+  const [historial, setHistorial] = useState<Cliente | null>(null);
   const [recarga, setRecarga] = useState(0);
   const lista = useDatos<Cliente[]>(
     `/central/clientes?${new URLSearchParams({ ...(q.trim().length >= 2 ? { q: q.trim() } : {}), ...(nivel ? { nivel } : {}), ...(inactivos ? { inactivos: "1" } : {}) })}`, [recarga]);
@@ -51,8 +52,10 @@ export function Clientes() {
           { titulo: "Nivel de precio", valor: (f) => <span className={f.nivel && f.nivel > 1 ? "texto-ok" : "suave"}>{f.nivel ? `Precio ${f.nivel}` : "Precio 1"}</span> },
           { titulo: "Límite de crédito", valor: (f) => (Number(f.limiteCredito) ? rd(f.limiteCredito) : <span className="suave">Sin límite</span>), der: true },
           { titulo: "Estado", valor: (f) => (f.activo ? "Activo" : <span className="suave">Inactivo</span>) },
+          { titulo: "", valor: (f) => <button className="boton chico" onClick={() => setHistorial(f)}>Historial</button>, der: true },
         ]}
       />
+      {historial && <HistorialCliente id={historial.id} onCerrar={() => setHistorial(null)} />}
       {editar && <FormCliente cliente={editar === "nuevo" ? null : editar} onCerrar={() => setEditar(null)} onListo={() => { setEditar(null); setRecarga((x) => x + 1); }} />}
     </>
   );
@@ -123,6 +126,55 @@ function FormCliente({ cliente, onCerrar, onListo }: { cliente: Cliente | null; 
           <button className="boton" onClick={onCerrar}>Cancelar</button>
           <button className="boton primario" disabled={guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar"}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Historial del cliente: lo que se le ha facturado y lo que se le ha cotizado (y en qué factura terminó cada cotización) */
+interface Historial {
+  cliente: string;
+  facturas: { id: string; numero: number; tipo: string; comprobante: string | null; total: string; fecha: string; sucursal: string; anulada: boolean; cotizacion: string | null }[];
+  cotizaciones: { id: string; numero: string; fecha: string; vence: string; estado: string; total: string; facturadaEn: string | null; factura: string | null; porCobrar: string | null; porCobrarEstado: string | null }[];
+}
+const ESTADO_COT: Record<string, string> = { BORRADOR: "Borrador", ENVIADA: "Enviada", ACEPTADA: "Aceptada", RECHAZADA: "Rechazada" };
+function HistorialCliente({ id, onCerrar }: { id: string; onCerrar: () => void }) {
+  const h = useDatos<Historial>(`/central/clientes/${id}/historial`);
+  const [ver, setVer] = useState<"facturas" | "cotizaciones">("facturas");
+  const dia = (f: string) => new Date(f.length === 10 ? f + "T12:00:00" : f).toLocaleDateString("es-DO", { timeZone: "America/Santo_Domingo" });
+  return (
+    <div className="fondo-modal" onClick={onCerrar}>
+      <div className="modal" style={{ maxWidth: 860, width: "95%" }} onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>Historial · {h.datos?.cliente ?? "…"}</h3>
+        <Aviso texto={h.error} />
+        <div className="fila-acciones" style={{ marginTop: 0 }}>
+          <button className={"boton" + (ver === "facturas" ? " primario" : "")} onClick={() => setVer("facturas")}>Facturas ({h.datos?.facturas.length ?? 0})</button>
+          <button className={"boton" + (ver === "cotizaciones" ? " primario" : "")} onClick={() => setVer("cotizaciones")}>Cotizaciones ({h.datos?.cotizaciones.length ?? 0})</button>
+        </div>
+        <div style={{ maxHeight: "60vh", overflow: "auto" }}>
+          {ver === "facturas" ? (
+            <Tabla filas={h.datos?.facturas ?? []} clave={(f) => f.id} vacio="No tiene facturas."
+              columnas={[
+                { titulo: "Fecha", valor: (f) => dia(f.fecha) },
+                { titulo: "Comprobante", valor: (f) => <>{f.comprobante ?? `Nº ${f.numero}`}{f.anulada && <span className="texto-alerta pequeno"> · anulada</span>}</> },
+                { titulo: "Sucursal", valor: (f) => f.sucursal },
+                { titulo: "De la cotización", valor: (f) => f.cotizacion ?? <span className="suave">—</span> },
+                { titulo: "Total", valor: (f) => rd(f.total), der: true },
+              ]} />
+          ) : (
+            <Tabla filas={h.datos?.cotizaciones ?? []} clave={(c) => c.id} vacio="No tiene cotizaciones."
+              columnas={[
+                { titulo: "Número", valor: (c) => c.numero },
+                { titulo: "Fecha", valor: (c) => dia(c.fecha) },
+                { titulo: "Estado", valor: (c) => ESTADO_COT[c.estado] ?? c.estado },
+                { titulo: "Facturada", valor: (c) => c.factura ? `${c.factura}${c.facturadaEn ? ` · ${dia(c.facturadaEn)}` : ""}`
+                  : c.porCobrar ? `Enviada a caja ${c.porCobrar}${c.porCobrarEstado === "ANULADA" ? " (anulada)" : c.porCobrarEstado === "COBRADA" ? " (cobrada)" : ""}` : <span className="suave">No</span> },
+                { titulo: "Total", valor: (c) => rd(c.total), der: true },
+              ]} />
+          )}
+        </div>
+        <p className="suave pequeno">Para volver a vender lo de una cotización, ábrala en Cotizaciones y use «Duplicar como cotización» o «Duplicar como factura».</p>
+        <div className="fila-acciones"><button className="boton" onClick={onCerrar}>Cerrar</button></div>
       </div>
     </div>
   );
