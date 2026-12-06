@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7, TIPOS_NEGOCIO, MODULOS_EMPRESA } from "@facthome/compartido";
+import { uuidv7, TIPOS_NEGOCIO } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { hashClave, claveSegura } from "../sesion.js";
 import { hashPin } from "../autorizacion.js";
@@ -58,9 +58,7 @@ export async function rutasInicio(app: FastifyInstance) {
       const q = (sql: string, p: unknown[]) => c.query(sql, p);
       // Tipo de negocio elegido al instalar (TIPO_NEGOCIO en el .env); sin él, tienda como siempre
       const tipoInstalado = (TIPOS_NEGOCIO as readonly string[]).includes((process.env.TIPO_NEGOCIO ?? "").trim().toUpperCase()) ? (process.env.TIPO_NEGOCIO ?? "").trim().toUpperCase() : "TIENDA";
-      // Funciones adicionales elegidas al instalar (MODULOS_EXTRA en el .env): solo las que existen
-      const extraInstalado = [...new Set((process.env.MODULOS_EXTRA ?? "").split(/[,;\s]+/).map((m) => m.trim().toUpperCase()).filter((m) => (MODULOS_EMPRESA as readonly string[]).includes(m)))];
-      await q("INSERT INTO empresas (id, rnc, razon_social, nombre_comercial, tipo_negocio, modulos_extra) VALUES ($1,$2,$3,$4,$5,$6)", [empresa, b.rnc, b.razonSocial, b.nombreComercial, tipoInstalado, extraInstalado]);
+      await q("INSERT INTO empresas (id, rnc, razon_social, nombre_comercial, tipo_negocio) VALUES ($1,$2,$3,$4,$5)", [empresa, b.rnc, b.razonSocial, b.nombreComercial, tipoInstalado]);
       await q("INSERT INTO sucursales (id, empresa_id, codigo, nombre) VALUES ($1,$2,'S01',$3)", [suc, empresa, b.sucursal]);
       await q("INSERT INTO almacenes (id, sucursal_id, nombre, es_principal) VALUES ($1,$2,'Piso de venta',true)", [alm, suc]);
       await q("INSERT INTO cajas (id, sucursal_id, numero, nombre, almacen_id) VALUES ($1,$2,1,'Caja 1',$3)", [caja, suc, alm]);

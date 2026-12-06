@@ -271,7 +271,6 @@ npm run demos -- --reiniciar       # borra y vuelve a crear los datos de demostr
 |---|---|
 | FactHome: abarrotes, supermercados y licorerías (`abarrotes`) | 3001 |
 | Mueblería (`muebleria`) | 3002 |
-| Boutique (`boutique`) | 3009 |
 
 La mueblería también sirve para probar el modo «una sola persona»: se enciende en Administración › Datos de la empresa.
 

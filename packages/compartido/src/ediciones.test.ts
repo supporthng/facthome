@@ -19,17 +19,15 @@ describe("ediciones", () => {
     expect(edicionPorId("PELUQUERIA")).toBeUndefined();
     expect(edicionPorId("BARBERIA")).toBeUndefined();
   });
-  it("boutique enciende solo su módulo", () => {
-    expect(edicionPorId("BOUTIQUE")?.modulos).toEqual(["BOUTIQUE"]);
-    expect(nombreEdicion("BOUTIQUE")).toBe("FactHome Boutique");
+  it("boutique ya no es una edición de FactHome", () => {
+    expect(edicionPorId("BOUTIQUE")).toBeUndefined();
   });
   it("lavado y gomera ya no son ediciones de FactHome", () => {
     expect(edicionPorId("AUTOLAVADO")).toBeUndefined();
     expect(edicionPorId("GOMERA")).toBeUndefined();
   });
-  it("comercio es la edición de abarrotes, supermercado y licorería: tipo tienda y sin módulos extra", () => {
+  it("comercio es la edición de abarrotes, supermercado y licorería: tipo tienda", () => {
     expect(edicionPorId("COMERCIO")?.tipoNegocio).toBe("TIENDA");
-    expect(edicionPorId("COMERCIO")?.modulos).toBeUndefined();
     expect(nombreEdicion("COMERCIO")).toBe("FactHome Comercio");
   });
   it("abarrotes, supermercado y licorería son FactHome a secas (no tienen edición)", () => {

@@ -118,38 +118,6 @@ export const PROPUESTAS: PropuestaTipo[] = [
     ],
     viñetas: ["Venta a plazos con planes de cuotas, inicial y mora", "Cobranza en ruta y recibos de ingreso", "Entregas con chofer y garantías por número de serie", "Facturación electrónica e inventario por sucursal"],
   },
-  // ------------------------------------------------------------------------------------------ Boutique
-  {
-    id: "BOUTIQUE", slug: "boutique", nombre: "FactHome Boutique",
-    para: "Para tiendas de ropa, zapatos, carteras y accesorios, con una o varias sucursales",
-    titulo: "Cada modelo con sus tallas y colores, y todo cuadrado",
-    resumen: "Todo lo del punto de venta, más modelos con tallas y colores, existencia de cada talla por sucursal, etiquetas con código de barras y el aviso de lo que no se vende.",
-    retos: [
-      { t: "«¿Tienes esta en mi talla?»", d: "Cada talla y color tiene su existencia; vea al instante cuántas hay en cada sucursal." },
-      { t: "Cientos de artículos por modelo", d: "Cree el modelo una vez, marque las tallas y los colores, y salen todas las combinaciones con su código de barras." },
-      { t: "Etiquetar la mercancía", d: "Etiquetas con modelo, talla, color, precio y código de barras, listas para imprimir al recibir." },
-      { t: "Lo que se queda en el rack", d: "Los modelos que no se venden desde hace meses aparecen solos para liquidarlos." },
-    ],
-    areas: [
-      { nombre: "Modelos", titulo: "Un modelo, todas sus tallas", intro: "Cree todo de una vez y cambie el precio de un modelo completo.", tarjetas: [
-        { i: "👗", t: "Tallas y colores", d: "Juegos de tallas para ropa, calzado de dama, caballero y niño, o la talla única de las carteras." },
-        { i: "🔲", t: "Matriz de existencias", d: "Una cuadrícula de colores y tallas con lo que hay de cada una; las agotadas en rojo." },
-        { i: "🏷️", t: "Etiquetas de código de barras", d: "Una por unidad, con el tamaño que use su impresora." },
-        { i: "💲", t: "Precio de todo el modelo", d: "Cambie el precio una vez y se aplica a todas las variantes, con su historial." },
-      ] },
-      { nombre: "Caja", titulo: "Venda escribiendo o escaneando", intro: "El modelo, el color y la talla están en el nombre.", tarjetas: [
-        { i: "⚡", t: "Caja rápida", d: "Escriba «sandalia negro 38» o escanee la etiqueta; cobre con comprobante fiscal." },
-        { i: "💳", t: "Pago mixto", d: "Efectivo, tarjeta y transferencia, con cuadre al cierre del turno." },
-        { i: "💵", t: "Comisión por vendedor", d: "Lo que le corresponde a cada vendedor, calculado solo." },
-      ] },
-      { nombre: "Inventario", titulo: "Sepa dónde está cada pieza", intro: "Existencias por sucursal y traspasos entre tiendas.", tarjetas: [
-        { i: "🏪", t: "Existencia por sucursal", d: "Cuántas de cada talla hay en cada tienda, sin llamar por teléfono." },
-        { i: "🔁", t: "Traspasos", d: "Mueva mercancía entre sucursales con su control." },
-        { i: "📉", t: "Sin movimiento", d: "Modelos con existencia que no se venden desde hace más de 90 días." },
-      ] },
-    ],
-    viñetas: ["Modelos con tallas y colores", "Etiquetas con código de barras", "Existencia por talla y sucursal", "Aviso de lo que no se vende"],
-  },
 ];
 
 export const propuestaPorId = (id: string) => PROPUESTAS.find((p) => p.id === id);
