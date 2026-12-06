@@ -22,7 +22,7 @@ interface Ficha {
   sku: string; nombre: string; nombreCorto: string | null; marca: string | null; categoriaId: string | null; tipo: Tipo;
   impuestoId: string; precioIncluyeItbis: boolean; esPesable: boolean; costoReferencia: string;
   permiteSinExistencia: boolean; precioVariable: boolean; precioVariableMin: string | null; precioVariableMax: string | null;
-  controlaLotes: boolean; volumenMl: number | null; gradoAlcohol: number | null; imagen: string | null; activo: boolean; valeConsumos?: number; usaSeries?: boolean; garantiaMeses?: number;
+  controlaLotes: boolean; volumenMl: number | null; gradoAlcohol: number | null; imagen: string | null; activo: boolean; usaSeries?: boolean; garantiaMeses?: number;
   presentaciones: Presentacion[];
   sucursales: { sucursalId: string; sucursal?: string; existencia?: string; stockMinimo: string; stockMaximo: string | null; ubicacion: string | null; activo: boolean }[];
   proveedores: { proveedorId: string; nombre?: string; codigoProveedor: string | null; ultimoCosto: string | null; principal: boolean }[];
@@ -465,7 +465,6 @@ function General({ f, cambiar, id, aux, recargarAux, setMsg }: {
   // Cada tipo de negocio ve solo las funciones de ficha que le tocan (lo que el producto ya tenga guardado sigue visible)
   const [tipoNeg, setTipoNeg] = useState("");
   useEffect(() => { api<{ tipoNegocio: string }>("/central/empresa/tipo-negocio").then((r) => setTipoNeg(r.tipoNegocio)).catch(() => {}); }, []);
-  const verVale = funcionProductoDisponible("valeConsumos", tipoNeg) || !!f.valeConsumos;
   const verSeries = funcionProductoDisponible("seriesGarantia", tipoNeg) || !!f.usaSeries || !!f.garantiaMeses;
   const esLicor = /licor|ron|whisky|vino|cerveza|vodka|alcohol/i.test(aux.categorias.find((c) => c.id === f.categoriaId)?.nombre ?? "");
 
@@ -543,13 +542,7 @@ function General({ f, cambiar, id, aux, recargarAux, setMsg }: {
         )}
       </div>
 
-      {(verVale || verSeries) && <div className="panel">
-        {verVale && <>
-        <label className="campo" style={{ maxWidth: 420 }}><span>Consumos incluidos (vale) <span className="suave">· para entradas con tragos; 0 = sin vale</span></span>
-          <input className="numero" inputMode="numeric" value={f.valeConsumos ? String(f.valeConsumos) : ""} placeholder="0"
-            onChange={(e) => cambiar({ valeConsumos: Math.min(20, Number(e.target.value.replace(/\D/g, "")) || 0) })} /></label>
-        {!!f.valeConsumos && <p className="suave" style={{ margin: "4px 0 0" }}>Cada unidad vendida imprime un vale de {f.valeConsumos} consumo(s) que se canjea en la barra (solo en negocios con cuentas; no se vende sin servidor).</p>}
-        </>}
+      {verSeries && <div className="panel">
         {verSeries && <>
               <label className="campo" style={{ maxWidth: 420, marginTop: 12 }}><span>Garantía (meses) <span className="suave">· 0 = sin garantía</span></span>
           <input className="numero" inputMode="numeric" value={f.garantiaMeses ? String(f.garantiaMeses) : ""} placeholder="0"

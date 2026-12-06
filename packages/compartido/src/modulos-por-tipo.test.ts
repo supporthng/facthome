@@ -25,8 +25,6 @@ describe("pantallas por tipo de negocio", () => {
     }
   });
   it("funciones de la ficha del producto", () => {
-    expect(funcionProductoDisponible("valeConsumos", "DISCOTECA")).toBe(true);
-    expect(funcionProductoDisponible("valeConsumos", "TIENDA")).toBe(false);
     expect(funcionProductoDisponible("seriesGarantia", "BAR")).toBe(false);
   });
 });

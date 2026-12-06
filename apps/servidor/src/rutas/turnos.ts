@@ -66,15 +66,14 @@ export async function rutasTurnos(app: FastifyInstance) {
     const { cajaId } = z.object({ cajaId: z.string().uuid() }).parse(req.params);
     const r = await pool.query(
       `SELECT ca.id, ca.numero, ca.nombre, s.id AS "sucursalId", s.nombre AS sucursal,
-              e.nombre_comercial AS empresa, e.rnc, e.tipo_negocio AS "tipoNegocio", e.modulos_extra AS "modulosExtra", e.aforo_activo AS "aforoActivo",
+              e.nombre_comercial AS empresa, e.rnc, e.tipo_negocio AS "tipoNegocio", e.modulos_extra AS "modulosExtra",
               COALESCE(cs.modulos, '{}'::jsonb) AS modulos,
               jsonb_build_object('logo', m.logo, 'primario', COALESCE(m.color_primario, '#b44d27'),
                                  'secundario', CASE WHEN m.empresa_id IS NULL THEN '#231b16' ELSE m.color_secundario END, 'logoEnTicket', COALESCE(m.logo_en_ticket, true), 'usarColores', COALESCE(m.usar_colores_logo, true),
                                  'formato', COALESCE(m.formato_ticket, '{}'::jsonb),
                                  'pantallaCliente', COALESCE(m.pantalla_cliente, '{}'::jsonb)) AS marca,
               COALESCE(NULLIF(btrim(s.direccion), ''), NULLIF(btrim(e.direccion), '')) AS direccion,
-              COALESCE(NULLIF(btrim(s.telefono), ''), NULLIF(btrim(e.telefono), '')) AS telefono, e.id AS "empresaId",
-              COALESCE((SELECT i.tasa * 100 FROM impuestos i WHERE i.empresa_id = e.id AND i.tipo = 'PROPINA' AND i.activo ORDER BY i.actualizado_en DESC LIMIT 1), 10)::float AS "propinaPct"
+              COALESCE(NULLIF(btrim(s.telefono), ''), NULLIF(btrim(e.telefono), '')) AS telefono, e.id AS "empresaId"
          FROM cajas ca JOIN sucursales s ON s.id = ca.sucursal_id JOIN empresas e ON e.id = s.empresa_id
          LEFT JOIN configuracion_sucursal cs ON cs.sucursal_id = s.id
          LEFT JOIN configuracion_marca m ON m.empresa_id = e.id
