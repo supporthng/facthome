@@ -146,6 +146,12 @@ function Arte({ icono }: { icono?: string | null }) {
     lata: <><rect x="32" y="16" width="36" height="76" rx="8" fill={c} /><rect x="32" y="40" width="36" height="26" fill="#fff" opacity=".85" /><rect x="36" y="12" width="28" height="6" rx="3" fill={c} /></>,
     saco: <><path d="M30 30c4-10 36-10 40 0l6 54a8 8 0 0 1-8 9H32a8 8 0 0 1-8-9z" fill={c} /><path d="M34 26c6 4 26 4 32 0" stroke="#fff" strokeWidth="3" fill="none" opacity=".7" /><rect x="36" y="52" width="28" height="18" rx="3" fill="#fff" opacity=".85" /></>,
     embutido: <><rect x="18" y="40" width="64" height="26" rx="13" fill={c} /><circle cx="82" cy="53" r="9" fill="#fff" opacity=".85" /><circle cx="82" cy="53" r="5" fill={c} opacity=".6" /></>,
+    // Mueblería y electrodomésticos
+    sofa: <><rect x="14" y="44" width="72" height="26" rx="6" fill={c} /><rect x="22" y="30" width="56" height="20" rx="6" fill={c} opacity=".8" /><rect x="10" y="40" width="14" height="32" rx="5" fill={c} /><rect x="76" y="40" width="14" height="32" rx="5" fill={c} /><rect x="18" y="70" width="6" height="10" rx="2" fill={c} /><rect x="76" y="70" width="6" height="10" rx="2" fill={c} /></>,
+    mesa: <><rect x="12" y="34" width="76" height="10" rx="3" fill={c} /><rect x="20" y="44" width="7" height="40" rx="2" fill={c} /><rect x="73" y="44" width="7" height="40" rx="2" fill={c} /><rect x="30" y="18" width="40" height="10" rx="3" fill={c} opacity=".55" /></>,
+    cama: <><rect x="10" y="30" width="12" height="54" rx="3" fill={c} /><rect x="22" y="52" width="68" height="20" rx="4" fill={c} /><rect x="26" y="42" width="20" height="12" rx="4" fill={c} opacity=".6" /><rect x="84" y="62" width="6" height="22" rx="2" fill={c} /></>,
+    nevera: <><rect x="28" y="8" width="44" height="84" rx="6" fill={c} /><rect x="28" y="38" width="44" height="3" fill="#fff" opacity=".8" /><rect x="62" y="18" width="4" height="14" rx="2" fill="#fff" opacity=".85" /><rect x="62" y="48" width="4" height="20" rx="2" fill="#fff" opacity=".85" /></>,
+    tv: <><rect x="10" y="18" width="80" height="52" rx="5" fill={c} /><rect x="16" y="24" width="68" height="40" rx="2" fill="#fff" opacity=".85" /><rect x="44" y="70" width="12" height="10" fill={c} /><rect x="30" y="80" width="40" height="6" rx="3" fill={c} /></>,
     servicio: <><circle cx="50" cy="50" r="30" fill={c} /><path d="M38 50h24M50 38v24" stroke="#fff" strokeWidth="6" strokeLinecap="round" /></>,
   };
   return (
