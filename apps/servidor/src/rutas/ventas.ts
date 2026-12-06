@@ -240,6 +240,8 @@ export function resumen(q: Awaited<ReturnType<typeof cotizar>>) {
       descripcion: `${l.prod.nombre} ${l.prod.presentacion}`.trim(),
       cantidad: l.cantidad,
       precio: l.prod.precio,
+      tasaItbis: l.prod.tasaItbis,
+      incluyeItbis: l.prod.precioIncluyeItbis,
       descuentoGeneral: l.descuentoGeneral,
       ...l.calc,
     })),

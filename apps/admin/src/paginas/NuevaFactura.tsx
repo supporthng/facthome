@@ -12,8 +12,10 @@ import { MiTurno, type MiTurnoCaja } from "./MiTurno";
 interface CajaAbierta { cajaId: string; caja: string; tipo?: string; sucursalId: string; sucursal: string; cajero: string | null; abiertoEn: string }
 export interface ClienteB { id: string; nombre: string; documento: string | null; tipoDocumento?: string | null; telefono?: string | null; correo?: string | null; direccion?: string | null; nivel?: number | null; limiteCredito?: string; diasCredito?: number; saldo?: string }
 interface Cotizacion {
+  /** la venta viene de una cotización: si sigue vigente, estos productos van al precio cotizado */
+  cotizacion?: { numero: string; vigente: boolean; presentaciones: string[] };
   subtotal: string; descuento: string; itbis: string; total: string;
-  lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; bruto?: string; descuento?: string; descuentoGeneral?: string; itbis?: string; total: string }[];
+  lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; tasaItbis?: string; incluyeItbis?: boolean; bruto?: string; descuento?: string; descuentoGeneral?: string; itbis?: string; total: string }[];
 }
 interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string;
   /** producto de precio libre dentro de un rango (flete, armado…): el precio se escribe en la línea y es obligatorio */ precioVar?: { min: string | null; max: string | null };
@@ -37,9 +39,17 @@ const limpiar = (v: string) => v.replace(/[^\d.]/g, "");
 
 /** `soloEnviar`: pantalla del vendedor (terminal de ventas): arma la venta y la envía a una caja; no cobra ni emite comprobantes. */
 /** Factura que se copia para hacer otra igual (Duplicar): cliente, tipo, notas y líneas; los precios se vuelven a calcular con los de hoy. */
-export interface BaseDuplicada { tipo: string; notas: string | null; cliente: ClienteB | null; lineas: { presentacionId: string; nombre: string; cantidad: string; descuento: string }[] }
+export interface BaseDuplicada {
+  tipo: string; notas: string | null; cliente: ClienteB | null;
+  lineas: { presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio escrito (precio libre o de un cargo) */ precio?: string; vendedorId?: string; cargo?: "FLETE" | "ARMADO" }[];
+  /** Borrador: el descuento general y el vendedor de la factura tal como se dejaron */
+  descuentoGeneral?: { valor: string; pct: boolean }; vendedorId?: string;
+  /** Viene de una cotización: mientras esté vigente, sus productos se cobran al precio cotizado */
+  cotizacionId?: string;
+}
 
-export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarDe }: { onCerrar: () => void; onCreada: (id: string) => void; soloEnviar?: boolean; duplicarDe?: BaseDuplicada }) {
+/** `borradorId`: la venta se abrió desde un borrador; al facturarla o enviarla a caja, el borrador se borra. */
+export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarDe, borradorId }: { onCerrar: () => void; onCreada: (id: string) => void; soloEnviar?: boolean; duplicarDe?: BaseDuplicada; borradorId?: string }) {
   const base = soloEnviar ? "/central/ventas" : "/central/facturas";
   // «Sin comprobante» solo si un administrador lo activó en Sistema › Seguridad
   const { habilitada: sinComprobante } = useFuncionSeguridad("venta_sin_comprobante");
@@ -62,14 +72,14 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [busca, setBusca] = useState("");
   const [encontrados, setEncontrados] = useState<ClienteB[]>([]);
   const [tipo, setTipo] = useState(duplicarDe && TIPOS.some((x) => x.id === duplicarDe.tipo) ? duplicarDe.tipo : "E32");
-  const [lineas, setLineas] = useState<LineaF[]>(() => (duplicarDe?.lineas ?? []).map((l) => ({ clave: crypto.randomUUID(), presentacionId: l.presentacionId, nombre: l.nombre, cantidad: String(Number(l.cantidad)), descuento: Number(l.descuento) > 0 ? String(Number(l.descuento)) : "", precio: "", usaSeries: false, series: "", vendedorId: "" })));
+  const [lineas, setLineas] = useState<LineaF[]>(() => (duplicarDe?.lineas ?? []).map((l) => ({ clave: crypto.randomUUID(), presentacionId: l.presentacionId, nombre: l.nombre, cantidad: String(Number(l.cantidad)), descuento: Number(l.descuento) > 0 ? String(Number(l.descuento)) : "", precio: l.precio ?? "", usaSeries: false, series: "", vendedorId: l.vendedorId ?? "", ...(l.cargo ? { cargo: l.cargo } : {}) })));
   const [cot, setCot] = useState<Cotizacion | null>(null);
   const [errCot, setErrCot] = useState("");
   const [pagos, setPagos] = useState<PagoF[]>([{ id: crypto.randomUUID(), forma: "EFECTIVO", monto: "", recibido: "", referencia: "" }]);
   const [motivo, setMotivo] = useState("");
   /** Descuento de toda la factura: en RD$ o en % de lo que queda después de los descuentos de cada línea; se reparte entre las líneas */
-  const [descGen, setDescGen] = useState("");
-  const [descGenPct, setDescGenPct] = useState(false);
+  const [descGen, setDescGen] = useState(duplicarDe?.descuentoGeneral?.valor ?? "");
+  const [descGenPct, setDescGenPct] = useState(!!duplicarDe?.descuentoGeneral?.pct);
   const puedeDescuento = puede("venta.descuento");
   const puedeLibre = puede("venta.precio_libre");
   const [motivoPrecio, setMotivoPrecio] = useState("");
@@ -85,7 +95,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [foco, setFoco] = useState<string | null>(null);
   // Vendedor: el de la factura se pone en cada línea nueva; una línea puede llevar otro (dos vendedores en la misma venta)
   const vendedores = useDatos<{ id: string; nombre: string }[]>(`${base}/vendedores`);
-  const [vendedor, setVendedor] = useState("");
+  const [vendedor, setVendedor] = useState(duplicarDe?.vendedorId ?? "");
   useEffect(() => {
     if (vendedor || !vendedores.datos?.length) return;
     const yo = sesionActual().usuarioId;
@@ -128,7 +138,8 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   // Base del descuento general: lo que queda de cada línea después de su propio descuento (sin contar la parte del general)
   const baseGeneral = (cot?.lineas ?? []).reduce((a, c) => a + n(c.bruto) - n(c.descuento) + n(c.descuentoGeneral), 0);
   const montoGeneral = puedeDescuento ? Math.round((descGenPct ? baseGeneral * Math.min(100, n(descGen)) / 100 : n(descGen)) * 100) / 100 : 0;
-  const general = () => (montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {});
+  const deCotizacion = () => (duplicarDe?.cotizacionId ? { cotizacionId: duplicarDe.cotizacionId } : {});
+  const general = () => ({ ...(montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {}), ...deCotizacion() });
   const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}),
     ...(l.precioVar ? (n(l.precio) > 0 ? { precioVariable: n(l.precio).toFixed(2) } : {}) : puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
   // Precios del servidor: se recalculan al cambiar productos, cantidades o cliente
@@ -254,6 +265,47 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   // Lo que falta para vender, sin contar el cobro (comprobante y pagos se resuelven en la ventana de cobro)
   const problemaVenta = calcularProblema(true);
 
+  // Borrador: se guarda la venta en curso para terminarla después (cada usuario ve los suyos en «Borradores»)
+  const idBorrador = useRef(borradorId ?? null);
+  const foto = (): BaseDuplicada => ({
+    tipo, notas: notas.trim() || null, cliente, vendedorId: vendedor || undefined, ...deCotizacion(),
+    ...(n(descGen) > 0 ? { descuentoGeneral: { valor: descGen, pct: descGenPct } } : {}),
+    lineas: lineas.map((l) => ({ presentacionId: l.presentacionId, nombre: l.nombre, cantidad: l.cantidad, descuento: l.descuento, ...(l.precio ? { precio: l.precio } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}), ...(l.cargo ? { cargo: l.cargo } : {}) })),
+  });
+  const guardarBorrador = async () => {
+    if (!lineas.length) return;
+    setMsg(""); setEnviada("");
+    try {
+      const id = idBorrador.current ?? crypto.randomUUID();
+      await api(`${base}/borradores/${id}`, { metodo: "PUT", cuerpo: { datos: foto(), clienteNombre: cliente?.nombre ?? null, lineas: lineas.length, total: Math.round(total * 100) / 100 } });
+      idBorrador.current = id;
+      setEnviada("Borrador guardado. Lo encuentra en «Borradores» para terminar la venta después.");
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  const borrarBorrador = async () => {
+    const id = idBorrador.current;
+    if (!id) return;
+    idBorrador.current = null;
+    try { await api(`${base}/borradores/${id}`, { metodo: "DELETE" }); } catch { /* queda en la lista; el vendedor lo borra a mano */ }
+  };
+  // Cotización: la misma venta, con los precios de hoy, queda en Cotizaciones para enviarla al cliente
+  const puedeCotizar = puede("admin.cotizaciones");
+  const guardarCotizacion = async () => {
+    if (!cot || !lineas.length) return;
+    setMsg(""); setEnviada("");
+    const hoyIso = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
+    const vence = new Date(Date.now() + 15 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
+    try {
+      const r = await api<{ numero: number }>("/central/cotizaciones", { cuerpo: {
+        clienteId: cliente?.id ?? null, clienteNombre: cliente?.nombre ?? "Cliente", clienteDocumento: cliente?.documento ?? null,
+        clienteCorreo: cliente?.correo ?? null, clienteTelefono: cliente?.telefono ?? null, fecha: hoyIso, vence, notas: notas.trim() || null, condiciones: null,
+        lineas: cot.lineas.map((c) => ({ presentacionId: c.presentacionId, descripcion: c.descripcion, cantidad: n(c.cantidad), precio: n(c.precio),
+          incluyeItbis: c.incluyeItbis ?? true, tasaItbis: n(c.tasaItbis ?? 0.18), descuento: n(c.descuento) })),
+      } });
+      setEnviada(`Cotización COT-${String(r.numero).padStart(4, "0")} guardada en Cotizaciones, válida por 15 días. Desde allí se envía al cliente y, cuando acepte, se factura.`);
+    } catch (e) { setMsg((e as Error).message); }
+  };
+
   const enviar = async () => {
     if (problemaEnviar || !cot) return;
     setGuardando(true); setMsg(""); setEnviada("");
@@ -263,6 +315,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(aPlazos ? { financiamiento: financiamiento() } : {}),
       } });
+      void borrarBorrador();
       setEnviada(`Venta #${r.numero} enviada a ${cajaSel?.caja ?? "la caja"}: el cajero la verá en «Por cobrar»${aPlazos ? ` y cobrará la inicial de ${rd(n(inicial))}` : ""}.`);
       setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
       setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
@@ -291,8 +344,9 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       } });
       if (planId && cliente && montoCredito > 0) {
         try { await api(`/central/cxc/${cliente.id}/planes`, { cuerpo: { planId, ventaId: r.id, capital: montoCredito.toFixed(2) } }); }
-        catch (e) { setSinPlan({ id: r.id, error: (e as Error).message }); setGuardando(false); return; } // la factura ya está hecha: se avisa y se deja ir a verla
+        catch (e) { void borrarBorrador(); setSinPlan({ id: r.id, error: (e as Error).message }); setGuardando(false); return; } // la factura ya está hecha: se avisa y se deja ir a verla
       }
+      await borrarBorrador();
       onCreada(r.id);
     } catch (e) {
       const m = (e as Error).message;
@@ -516,6 +570,13 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         )}
       </section>
 
+      {cot?.cotizacion && (
+        <p className={cot.cotizacion.vigente ? "texto-ok pequeno" : "texto-alerta pequeno"} style={{ margin: "4px 0" }}>
+          {cot.cotizacion.vigente
+            ? `Precios de la cotización ${cot.cotizacion.numero}: se respetan mientras esté vigente (con su descuento incluido).`
+            : `La cotización ${cot.cotizacion.numero} venció o fue rechazada: se cobran los precios de hoy.`}
+        </p>
+      )}
       <div className="nv-acciones">
         {!soloEnviar && (puedeCobrarAqui || miTurno.datos?.modo) && (
           <button className="boton primario nv-cobrar" disabled={!puedeCobrarAqui || !!problemaVenta || guardando}
@@ -528,6 +589,8 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
             {guardando ? "Enviando…" : aPlazos && n(inicial) > 0 ? `Enviar a caja · inicial ${rd(n(inicial))}` : "Enviar a caja"}
           </button>
         )}
+        <button className="boton" disabled={!lineas.length || guardando} onClick={() => void guardarBorrador()} title="Guarda la venta para terminarla después">Guardar borrador</button>
+        {puedeCotizar && <button className="boton" disabled={!cot || !lineas.length || guardando} onClick={() => void guardarCotizacion()} title="La guarda en Cotizaciones para enviarla al cliente">Guardar como cotización</button>}
         <button className="boton nv-cancelar" onClick={cancelar}>Cancelar</button>
         {problemaVenta && lineas.length > 0 && <span className="suave pequeno">{problemaVenta}</span>}
       </div>
@@ -607,6 +670,33 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
             </div>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Borradores de venta del usuario: abrir uno lo carga en la pantalla de venta; al facturarlo o enviarlo a caja se borra solo. */
+export function BorradoresVenta({ base, onAbrir }: { base: "/central/facturas" | "/central/ventas"; onAbrir: (id: string, datos: BaseDuplicada) => void }) {
+  const r = useDatos<{ id: string; clienteNombre: string | null; lineas: number; total: string; datos: BaseDuplicada; actualizadoEn: string }[]>(`${base}/borradores`);
+  const [msg, setMsg] = useState("");
+  const borrar = async (id: string) => {
+    if (!confirm("¿Borrar este borrador?")) return;
+    try { await api(`${base}/borradores/${id}`, { metodo: "DELETE" }); await r.recargar(); } catch (e) { setMsg((e as Error).message); }
+  };
+  const cuando = (iso: string) => new Date(iso).toLocaleString("es-DO", { timeZone: "America/Santo_Domingo", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return (
+    <div className="panel">
+      <Aviso texto={r.error || msg} />
+      {!r.datos?.length ? <p className="suave">No tiene borradores. En la venta, use «Guardar borrador» para dejarla a medias y terminarla después.</p> : (
+        <div className="tabla-contenedor"><table className="tabla">
+          <thead><tr><th>Cliente</th><th className="der">Líneas</th><th className="der">Total</th><th>Guardado</th><th /></tr></thead>
+          <tbody>{r.datos.map((b) => (
+            <tr key={b.id}>
+              <td>{b.clienteNombre ?? <span className="suave">Sin cliente</span>}</td><td className="der">{b.lineas}</td><td className="der">{rd(b.total)}</td><td className="suave">{cuando(b.actualizadoEn)}</td>
+              <td className="der"><button className="boton chico primario" onClick={() => onAbrir(b.id, b.datos)}>Abrir</button> <button className="boton chico" onClick={() => void borrar(b.id)}>Borrar</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
       )}
     </div>
   );

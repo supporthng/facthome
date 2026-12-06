@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, esLocal, fijarSucursalPropia, rd, sucursalPropia } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
-import { NuevaFactura } from "./NuevaFactura";
+import { BorradoresVenta, NuevaFactura, type BaseDuplicada } from "./NuevaFactura";
 
 /**
  * Terminal de ventas (vendedor): arma la venta con los precios del cliente y la envía a una caja, donde el cliente paga
@@ -41,7 +41,8 @@ function MisVentas() {
 }
 
 export function Vender() {
-  const [pestana, setPestana] = useState<"nueva" | "mias">("nueva");
+  const [pestana, setPestana] = useState<"nueva" | "mias" | "borradores">("nueva");
+  const [borrador, setBorrador] = useState<{ id: string; datos: BaseDuplicada } | null>(null);
   const [version, setVersion] = useState(0); // al enviar una venta se reinicia la pantalla
   // Recién instalado, el servidor tarda un momento en reconocer su sucursal: mientras la pantalla esté bloqueada se vuelve a preguntar
   // (cada 10 s, hasta 5 minutos) y se abre sola en cuanto la tenga, sin tener que salir y volver a entrar.
@@ -77,10 +78,15 @@ export function Vender() {
       <div className="fila-acciones" style={{ marginTop: 0 }}>
         <button className={"boton" + (pestana === "nueva" ? " primario" : "")} onClick={() => setPestana("nueva")}>Nueva venta</button>
         <button className={"boton" + (pestana === "mias" ? " primario" : "")} onClick={() => setPestana("mias")}>Mis ventas enviadas</button>
+        <button className={"boton" + (pestana === "borradores" ? " primario" : "")} onClick={() => setPestana("borradores")}>Borradores</button>
       </div>
       {pestana === "nueva"
-        ? <NuevaFactura key={version} soloEnviar onCerrar={() => setVersion(version + 1)} onCreada={() => setVersion(version + 1)} />
-        : <><Encabezado titulo="Mis ventas enviadas" descripcion="Lo que envió a caja y si ya fue cobrado." /><MisVentas /></>}
+        ? <NuevaFactura key={version} soloEnviar duplicarDe={borrador?.datos} borradorId={borrador?.id}
+            onCerrar={() => { setBorrador(null); setVersion(version + 1); }} onCreada={() => { setBorrador(null); setVersion(version + 1); }} />
+        : pestana === "mias"
+          ? <><Encabezado titulo="Mis ventas enviadas" descripcion="Lo que envió a caja y si ya fue cobrado." /><MisVentas /></>
+          : <><Encabezado titulo="Borradores" descripcion="Ventas que dejó a medias para terminarlas después." />
+              <BorradoresVenta base="/central/ventas" onAbrir={(id, datos) => { setBorrador({ id, datos }); setVersion(version + 1); setPestana("nueva"); }} /></>}
     </>
   );
 }

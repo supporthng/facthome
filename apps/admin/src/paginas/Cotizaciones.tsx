@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, puede, rd, num, hoy } from "../api";
+import { api, esLocal, puede, rd, num, hoy } from "../api";
+import { NuevaFactura, type BaseDuplicada } from "./NuevaFactura";
 import { imprimirCarta } from "../impresion";
 import { EntregaEstimada } from "./EntregaEstimada";
 import { Aviso, Encabezado, SelectorProducto, SelectorSucursal, useCatalogo, useDatos } from "../ui";
@@ -86,6 +87,9 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
   const { sucursales } = useCatalogo();
   const [correo, setCorreo] = useState<{ para: string; mensaje: string } | null>(null);
   const bloqueada = estado === "ACEPTADA" || !edita;
+  // Facturar: abre la pantalla de factura con el cliente y las líneas de la cotización (con los precios de hoy) y, al emitirla, la marca aceptada
+  const [facturando, setFacturando] = useState<BaseDuplicada | null>(null);
+  const puedeFacturar = esLocal() && puede("admin.facturas");
 
   useEffect(() => {
     const d = det.datos;
@@ -216,6 +220,24 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
     });
   };
 
+  if (facturando) return (
+    <NuevaFactura duplicarDe={facturando} onCerrar={() => setFacturando(null)}
+      onCreada={async () => {
+        setFacturando(null);
+        if (estado !== "ACEPTADA") await cambiarEstado("ACEPTADA");
+        setOk("Factura emitida. La cotización quedó aceptada; la factura está en Facturas.");
+      }} />
+  );
+  const abrirFactura = () => {
+    const conProducto = lineas.filter((l) => l.presentacionId);
+    if (!conProducto.length) { setMsg("Ninguna línea tiene producto del inventario: agréguelas desde Facturas."); return; }
+    setFacturando({
+      tipo: "", notas: cab.notas || null, cotizacionId: id ?? undefined,
+      cliente: cab.clienteId ? { id: cab.clienteId, nombre: cab.clienteNombre, documento: cab.clienteDocumento || null, telefono: cab.clienteTelefono || null, correo: cab.clienteCorreo || null } : null,
+      lineas: conProducto.map((l) => ({ presentacionId: l.presentacionId!, nombre: l.descripcion, cantidad: String(l.cantidad), descuento: "0" })), // el descuento cotizado ya va en el precio
+    });
+  };
+
   return (
     <>
       <div className="migas"><button className="enlace" onClick={onCerrar}>Cotizaciones</button><span>/</span><span>{numero ? codigo(numero) : "Nueva cotización"}</span></div>
@@ -310,6 +332,7 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
           {estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("ACEPTADA")}>Marcar aceptada</button>}
           {estado !== "RECHAZADA" && estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("RECHAZADA")}>Marcar rechazada</button>}
           {(estado === "RECHAZADA" || estado === "ACEPTADA") && <button className="boton" onClick={() => cambiarEstado("BORRADOR")}>Reabrir como borrador</button>}
+          {id && puedeFacturar && estado !== "RECHAZADA" && <button className="boton primario" disabled={guardando} onClick={abrirFactura} title="Abre la factura con estas líneas; mientras la cotización esté vigente se cobran sus precios">Facturar</button>}
           {!det.datos?.pedidoId && estado !== "RECHAZADA" && <button className="boton primario" onClick={() => setAPedido({ sucursalId: sucursales[0]?.id ?? "" })}>Convertir en pedido</button>}
           {det.datos?.pedidoId && <span className="suave">Convertida en el pedido <b>{det.datos.pedidoNumero}</b> · <a href="#pedidos">ver pedidos</a></span>}
           {estado === "BORRADOR" && <button className="enlace texto-alerta" onClick={async () => { if (confirm("¿Borrar este borrador?")) { await api(`/central/cotizaciones/${id}`, { metodo: "DELETE" }); onCerrar(); } }}>Borrar borrador</button>}
