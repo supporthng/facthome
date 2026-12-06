@@ -49,7 +49,6 @@ export function DatosEmpresa() {
         </div>
       </div>
       <TipoNegocio />
-      <ModulosExtra />
       <UnaSolaPersona />
     </>
   );
@@ -71,36 +70,6 @@ function TipoNegocio() {
       <p style={{ margin: "0 0 6px" }}><b>{TIPOS.find(([v]) => v === tipo)?.[1] ?? tipo}</b></p>
       <p className="suave" style={{ margin: 0 }}>Se definió al instalar y lo confirma su licencia: solo están activas las funciones de este tipo de negocio. No se cambia desde el programa; si necesita otro, comuníquese con FactHome.</p>
     </div>
-  );
-}
-
-/** Módulos que se encienden además de los del tipo de negocio. */
-function ModulosExtra() {
-  const [d, setD] = useState<{ tipoNegocio: string; extra: string[]; activos: string[] } | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { api<{ tipoNegocio: string; extra: string[]; activos: string[] }>("/central/empresa/modulos").then(setD).catch(() => setD(null)); }, []);
-  if (!d) return null;
-  const cambiar = async (modulo: string, v: boolean) => {
-    setMsg(null);
-    const extra = v ? [...new Set([...d.extra, modulo])] : d.extra.filter((m) => m !== modulo);
-    try {
-      const r = await api<{ extra: string[] }>("/central/empresa/modulos", { metodo: "PUT", cuerpo: { extra } });
-      setD({ ...d, extra: r.extra, activos: v ? [...new Set([...d.activos, modulo])] : d.activos.filter((m) => m !== modulo) });
-      window.dispatchEvent(new Event("facthome:modulos"));
-    } catch (e) { setMsg((e as Error).message); }
-  };
-  return (
-    <>
-      <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
-        <h3 style={{ marginTop: 0 }}>Ropa, zapatos, carteras y accesorios</h3>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input type="checkbox" checked={d.extra.includes("BOUTIQUE")} onChange={(e) => void cambiar("BOUTIQUE", e.target.checked)} />
-          <span>Este negocio vende artículos con talla y color (modelos con sus variantes y etiquetas de código de barras)</span>
-        </label>
-        <p className="suave" style={{ margin: "6px 0 0" }}>Agrega «Modelos y tallas» en Inventario.</p>
-        {msg && <p className="suave" style={{ margin: "6px 0 0" }}>{msg}</p>}
-      </div>
-    </>
   );
 }
 

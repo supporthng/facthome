@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { uuidv7, TIPOS_NEGOCIO, MODULOS_EMPRESA, modulosDeEmpresa } from "@facthome/compartido";
+import { uuidv7, TIPOS_NEGOCIO } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 
 /**
@@ -568,17 +568,6 @@ export async function rutasCentralProductos(app: FastifyInstance) {
   app.get("/central/empresa/tipo-negocio", async (req) => {
     const r = await pool.query<{ t: string }>("SELECT tipo_negocio AS t FROM empresas WHERE id = $1", [empresaDe(req)]);
     return { tipoNegocio: r.rows[0]?.t ?? "TIENDA" };
-  });
-  /** Módulos que la empresa enciende además de los de su tipo (hoy: BOUTIQUE). */
-  app.get("/central/empresa/modulos", async (req) => {
-    const r = await pool.query<{ t: string; m: string[] }>("SELECT tipo_negocio AS t, modulos_extra AS m FROM empresas WHERE id = $1", [empresaDe(req)]);
-    const t = r.rows[0]?.t ?? "TIENDA";
-    return { tipoNegocio: t, extra: r.rows[0]?.m ?? [], activos: modulosDeEmpresa(t, r.rows[0]?.m) };
-  });
-  app.put("/central/empresa/modulos", async (req) => {
-    const { extra } = z.object({ extra: z.array(z.enum(MODULOS_EMPRESA)).max(MODULOS_EMPRESA.length) }).parse(req.body);
-    await pool.query("UPDATE empresas SET modulos_extra = $2 WHERE id = $1", [empresaDe(req), [...new Set(extra)]]);
-    return { extra: [...new Set(extra)] };
   });
   /** Modo «una sola persona factura y cobra»: quien factura abre y cierra su turno desde la Administración (negocios chicos de cualquier tipo). */
   app.get("/central/empresa/modo-unico", async (req) => {

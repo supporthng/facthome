@@ -22,7 +22,6 @@ export interface ConfigCaja {
   modulos: { delivery: { activo: boolean } };
   /** TIENDA (por defecto) o MUEBLERIA */
   tipoNegocio?: string;
-  modulosExtra?: string[];
   /** Funciones de Seguridad que cambian la pantalla de venta */
   funciones?: { sinComprobante: boolean };
   marca: { logo: string | null; primario: string; secundario: string | null; logoEnTicket: boolean; usarColores?: boolean; formato?: Partial<import("@facthome/compartido").FormatoTicket>; pantallaCliente?: Partial<import("./pantalla-cliente").ConfigPantalla> };

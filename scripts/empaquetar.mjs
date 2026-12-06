@@ -185,10 +185,10 @@ if (makensis) {
     } },
     { nombre: "el instalador de Mono Caja", correr: async () => { const f = join(salida, `FactHome-MonoCaja-Setup.exe`); await armar([`-DSALIDA=${f}`, "-DUNA_PC=1"]); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, una sola PC)`); } },
     { nombre: "el instalador de Caja", correr: async () => { const f = join(salida, `FactHome-Caja-Setup.exe`); await armar([`-DSALIDA=${f}`, "-DTIPO_FIJO=caja"]); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, solo Caja)`); } },
-    // Un instalador por edición (FactHome-Farmacia-Setup.exe…): mismo programa, con el tipo de negocio ya fijado y el nombre de la edición.
+    // Un instalador por edición (FactHome-Muebleria-Setup.exe…): mismo programa, con el tipo de negocio ya fijado y el nombre de la edición.
     ...EDICIONES.map((ed) => ({ nombre: `el instalador de ${ed.nombre}`, correr: async () => {
       const f = join(salida, `FactHome-${ed.slug}-Setup.exe`.replace(/^FactHome-(.)/, (_, c) => `FactHome-${c.toUpperCase()}`));
-      await armar([`-DSALIDA=${f}`, `-DNOMBRE=${ed.nombre}`, `-DNEGOCIO_FIJO=${ed.tipoNegocio}`, ...(ed.modulos?.length ? [`-DMODULOS_FIJO=${ed.modulos.join(",")}`] : [])]);
+      await armar([`-DSALIDA=${f}`, `-DNOMBRE=${ed.nombre}`, `-DNEGOCIO_FIJO=${ed.tipoNegocio}`]);
       console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, ${ed.nombre})`);
     } })),
     { nombre: "el desinstalador de Caja", correr: async () => { const f = join(salida, `FactHome-Caja-Limpiar.exe`); await armar([`-DSALIDA=${f}`], "LimpiarCaja.nsi"); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, limpieza de Caja)`); } },

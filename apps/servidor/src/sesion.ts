@@ -144,7 +144,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
     [/^\/central\/(productos|categorias|proveedores|colecciones)/, "admin.productos"],
     [/^\/central\/(precios|niveles-precio|ofertas|cupones|empresa\/precios-por-sucursal)/, "admin.precios"],
     [/^\/central\/(compras|ordenes-compra)/, "admin.compras"],
-    [/^\/central\/(inventario|ajustes|conteos|productos-existencia|ubicaciones|boutique)/, "admin.inventario"],
+    [/^\/central\/(inventario|ajustes|conteos|productos-existencia|ubicaciones)/, "admin.inventario"],
     [/^\/central\/(traspasos|pedidos-sucursal)/, "admin.traspasos"],
     // Cajero de cobros: cobra abonos y da seguimiento a la mora. Anular abonos, ajustes, límites, planes, mora, recuperaciones y la configuración siguen en admin.cxc.
     [/^\/central\/cxc\/[^/]+\/(abonos|promesas|enviar-estado|planes\/previsualizar)$/, "admin.cobros"],

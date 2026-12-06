@@ -41,7 +41,6 @@ const Comisiones = lazy(() => import("./paginas/Comisiones").then((m) => ({ defa
 const Cobranza = lazy(() => import("./paginas/Cobranza").then((m) => ({ default: m.Cobranza })));
 const RutasCobro = lazy(() => import("./paginas/RutasCobro").then((m) => ({ default: m.RutasCobro })));
 const ServicioTecnico = lazy(() => import("./paginas/ServicioTecnico").then((m) => ({ default: m.ServicioTecnico })));
-const Boutique = lazy(() => import("./paginas/Boutique").then((m) => ({ default: m.Boutique })));
 const ClientesAtrasados = lazy(() => import("./paginas/ClientesAtrasados").then((m) => ({ default: m.ClientesAtrasados })));
 const Entregas = lazy(() => import("./paginas/Entregas").then((m) => ({ default: m.Entregas })));
 const Apartados = lazy(() => import("./paginas/Apartados").then((m) => ({ default: m.Apartados })));
@@ -118,7 +117,6 @@ const SECCIONES = [
   { id: "cxc", titulo: "Cuentas por cobrar", grupo: "Finanzas", C: Cxc, i: "cxc", p: ["admin.cxc", "admin.cobros", "admin.reportes"] },
   { id: "planes", titulo: "Planes de financiamiento", grupo: "Finanzas", C: PlanesFinanciamiento, i: "cxc", p: ["admin.cxc"] },
   { id: "comisiones", titulo: "Comisiones", grupo: "Ventas", C: Comisiones, i: "clientes", p: ["admin.comisiones"] },
-  { id: "boutique", titulo: "Modelos y tallas", grupo: "Inventario", C: Boutique, i: "inventario", p: ["admin.inventario"] },
   { id: "servicio", titulo: "Servicio técnico", grupo: "Ventas", C: ServicioTecnico, i: "traspasos", p: ["admin.servicio"] },
   { id: "entregas", titulo: "Entregas", grupo: "Ventas", C: Entregas, i: "traspasos", p: ["admin.entregas"] },
   { id: "apartados", titulo: "Apartados", grupo: "Ventas", C: Apartados, i: "ticket", p: ["admin.apartados"] },
@@ -194,7 +192,6 @@ type Item = { id: string; titulo: string; grupo: string; C: ComponentType | Lazy
 
 /** Qué hace cada opción (se ve en su recuadro). */
 const DESCRIPCION: Record<string, string> = {
-  boutique: "Modelos con tallas y colores: existencia por sucursal, precio de todo el modelo, etiquetas de código de barras y lo que no se vende",
   ubicaciones: "Estantes, niveles y posiciones de cada almacén: dónde se guarda cada artículo al recibir la compra",
   puesta: "Lo que falta para empezar a vender: empresa, comprobantes, productos, cajas y usuarios",
   ecfplanes: "Rango de e-CF por cliente, uso del mes, costo y margen",
@@ -284,7 +281,6 @@ function AppInterna() {
   const [error, setError] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [tipoNegocio, setTipoNegocio] = useState("");
-  const [modulos, setModulos] = useState<string[] | null>(null); // módulos que la empresa enciende además de los de su tipo (null = todavía no se sabe)
   const [cambiarClave, setCambiarClave] = useState(false);
   /** Entró con la contraseña inicial: tiene que crear la suya antes de usar nada. */
   const [debeCambiar, setDebeCambiar] = useState(false);
@@ -317,11 +313,6 @@ function AppInterna() {
       .catch(() => {});
     return () => window.removeEventListener("facthome:catalogo", recargarCatalogo);
   }, [sesion]);
-  useEffect(() => {
-    const f = () => { if (sesion) api<{ activos: string[] }>("/central/empresa/modulos").then((r) => setModulos(r.activos)).catch(() => {}); };
-    f(); window.addEventListener("facthome:modulos", f);
-    return () => window.removeEventListener("facthome:modulos", f);
-  }, [sesion]);
   useEffect(() => { if (sesion) api<{ tipoNegocio: string }>("/central/empresa/tipo-negocio").then((r) => { setTipoNegocio(r.tipoNegocio); fijarTituloDeTipo(r.tipoNegocio); }).catch(() => {}); }, [sesion]);
   useEffect(() => { if (location.hash.slice(1).split("?")[0] !== seccion) location.hash = seccion; window.scrollTo(0, 0); document.querySelector(".contenido")?.scrollTo(0, 0); }, [seccion]);
   // Enlaces internos (#seccion) desde cualquier pantalla, y atrás/adelante del navegador
@@ -351,7 +342,7 @@ function AppInterna() {
     );
   }
 
-  const visibles = ((enPortal ? SECCIONES_PORTAL : SECCIONES) as readonly Item[]).filter((s) => s.p.some(puede) && seccionDisponible(s.id, tipoNegocio) && (s.id !== "boutique" || !!modulos?.includes("BOUTIQUE")) && (enPortal || !vm.movil || vm.admin || vm.secciones.has(s.id)));
+  const visibles = ((enPortal ? SECCIONES_PORTAL : SECCIONES) as readonly Item[]).filter((s) => s.p.some(puede) && seccionDisponible(s.id, tipoNegocio) && (enPortal || !vm.movil || vm.admin || vm.secciones.has(s.id)));
   const grupos = [...new Set(visibles.map((s) => s.grupo))];
   const enGrupo = (g: string) => visibles.filter((s) => s.grupo === g);
   // Buscador del inicio: sin acentos ni mayúsculas, por nombre de la opción, su módulo o su descripción

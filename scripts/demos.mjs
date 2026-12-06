@@ -21,7 +21,6 @@ const { Client } = createRequire(path.join(servidor, "package.json"))("pg");
 const EDICIONES = [
   { slug: "abarrotes", puerto: 3001, tipo: "TIENDA", nombre: "FactHome (abarrotes, supermercados y licorerías)" },
   { slug: "muebleria", puerto: 3002, tipo: "MUEBLERIA", nombre: "FactHome Mueblería" },
-  { slug: "boutique", puerto: 3009, tipo: "TIENDA", nombre: "FactHome Boutique", extras: ["BOUTIQUE"] },
 ];
 const args = process.argv.slice(2);
 const reiniciar = args.includes("--reiniciar");
@@ -44,7 +43,7 @@ for (const e of lista) {
   if (r.status !== 0) { console.error(`[${e.slug}] no se pudo preparar la base`); process.exit(1); }
   const c = new Client({ connectionString: urlDe(e.slug) });
   await c.connect();
-  await c.query("UPDATE empresas SET tipo_negocio = $1, nombre_comercial = $2, modulos_extra = $3", [e.tipo, e.nombre, e.extras ?? []]);
+  await c.query("UPDATE empresas SET tipo_negocio = $1, nombre_comercial = $2", [e.tipo, e.nombre]);
   await c.end();
 }
 await a.end();

@@ -87,8 +87,7 @@ Var Tipo          ; master (completa) | servidor | caja | admin
 Var ModoPC        ; (solo con -DMODO_ELEGIR) mono = una sola PC | multi = varias computadoras
 Var hMo1
 Var hMo2
-Var Modulos       ; funciones adicionales (separadas por coma): LAVADO | GOMERA | SALON
-Var Negocio       ; tipo de negocio del servidor: TIENDA | MUEBLERIA | RESTAURANTE | BAR | DISCOTECA | COMIDA_RAPIDA
+Var Negocio       ; tipo de negocio del servidor: TIENDA | MUEBLERIA
 Var Empresa
 Var Licencia
 Var Codigo
@@ -120,15 +119,6 @@ Var PowerShell  ; powershell.exe de 64 bits si Windows es x64 (el stub NSIS es x
 ; controles
 Var hN1
 Var hN2
-Var hN3
-Var hN4
-Var hN5
-Var hN6
-Var hN7
-Var hM1
-Var hM2
-Var hM3
-Var hM4
 Var hR1
 Var hR5
 Var hR2
@@ -150,7 +140,6 @@ Page custom PaginaExistente PaginaExistenteSalir
 Page custom PaginaModo PaginaModoSalir
 Page custom PaginaTipo PaginaTipoSalir
 Page custom PaginaNegocio PaginaNegocioSalir
-Page custom PaginaModulos PaginaModulosSalir
 Page custom PaginaDatos PaginaDatosSalir
 ; La impresora se elige después: la caja imprime por la predeterminada de Windows
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SaltarCarpeta
@@ -569,34 +558,14 @@ Function PaginaNegocio
     Abort
   ${EndIf}
 
-  ${NSD_CreateRadioButton} 0 0 100% 12u "Tienda, colmado, licorería o supermercado"
+  ${NSD_CreateRadioButton} 0 0 100% 12u "Tienda (venta de contado y a crédito)"
   Pop $hN1
   ${NSD_AddStyle} $hN1 ${WS_GROUP}
   ${NSD_CreateRadioButton} 0 18u 100% 12u "Mueblería y electrodomésticos (venta a plazos, apartados y entregas)"
   Pop $hN2
-  ${NSD_CreateRadioButton} 0 36u 100% 12u "Restaurante (mesas, comandas, cuentas abiertas y propina)"
-  Pop $hN3
-  ${NSD_CreateRadioButton} 0 54u 100% 12u "Bar (mesas, cuentas abiertas, propina y control de aforo)"
-  Pop $hN4
-  ${NSD_CreateRadioButton} 0 72u 100% 12u "Discoteca (cuentas abiertas, entradas y control de aforo)"
-  Pop $hN5
-  ${NSD_CreateRadioButton} 0 90u 100% 12u "Comida rápida"
-  Pop $hN6
-  ${NSD_CreateRadioButton} 0 108u 100% 12u "Farmacia (vencimientos, ubicación en tramería y venta con receta)"
-  Pop $hN7
 
   ${If} $Negocio == "MUEBLERIA"
     ${NSD_Check} $hN2
-  ${ElseIf} $Negocio == "RESTAURANTE"
-    ${NSD_Check} $hN3
-  ${ElseIf} $Negocio == "BAR"
-    ${NSD_Check} $hN4
-  ${ElseIf} $Negocio == "DISCOTECA"
-    ${NSD_Check} $hN5
-  ${ElseIf} $Negocio == "COMIDA_RAPIDA"
-    ${NSD_Check} $hN6
-  ${ElseIf} $Negocio == "FARMACIA"
-    ${NSD_Check} $hN7
   ${Else}
     ${NSD_Check} $hN1
   ${EndIf}
@@ -605,94 +574,10 @@ FunctionEnd
 
 Function PaginaNegocioSalir
   ${NSD_GetState} $hN2 $0
-  ${NSD_GetState} $hN3 $1
-  ${NSD_GetState} $hN4 $2
-  ${NSD_GetState} $hN5 $3
-  ${NSD_GetState} $hN6 $4
-  ${NSD_GetState} $hN7 $5
   ${If} $0 == ${BST_CHECKED}
     StrCpy $Negocio "MUEBLERIA"
-  ${ElseIf} $1 == ${BST_CHECKED}
-    StrCpy $Negocio "RESTAURANTE"
-  ${ElseIf} $2 == ${BST_CHECKED}
-    StrCpy $Negocio "BAR"
-  ${ElseIf} $3 == ${BST_CHECKED}
-    StrCpy $Negocio "DISCOTECA"
-  ${ElseIf} $4 == ${BST_CHECKED}
-    StrCpy $Negocio "COMIDA_RAPIDA"
-  ${ElseIf} $5 == ${BST_CHECKED}
-    StrCpy $Negocio "FARMACIA"
   ${Else}
     StrCpy $Negocio "TIENDA"
-  ${EndIf}
-FunctionEnd
-
-; ------------------------------------------------------------------ 1c. funciones adicionales
-; Sobre cualquier tipo de negocio: taller o lavado de vehículos, gomera (neumáticos) y salón (citas y servicios). El instalador de una edición
-; las trae ya definidas (MODULOS_FIJO) y no pregunta.
-Function PaginaModulos
-!ifdef NEGOCIO_FIJO
-  !ifdef MODULOS_FIJO
-    StrCpy $Modulos "${MODULOS_FIJO}"
-  !endif
-  Abort
-!endif
-  ${If} $Tipo != "master"
-  ${AndIf} $Tipo != "servidor"
-    Abort
-  ${EndIf}
-  ${If} $Accion == "actualizar"
-  ${AndIf} $ServLoc != ""
-    Abort
-  ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "¿Necesita alguna función adicional?" "Marque las que usa su negocio. Puede dejar todas sin marcar."
-  nsDialogs::Create 1018
-  Pop $0
-  ${If} $0 == error
-    Abort
-  ${EndIf}
-  ${NSD_CreateCheckBox} 0 0 100% 12u "Taller o lavado de vehículos (órdenes, operarios y comisión)"
-  Pop $hM1
-  ${NSD_CreateCheckBox} 0 22u 100% 12u "Gomera: neumáticos por medida, DOT y ubicación (marque también la de arriba para los pinchazos)"
-  Pop $hM2
-  ${NSD_CreateCheckBox} 0 44u 100% 12u "Peluquería, barbería, uñas o spa (citas, turnos y comisión por servicio)"
-  Pop $hM3
-  ${NSD_CreateCheckBox} 0 66u 100% 12u "Ropa, zapatos, carteras y accesorios (modelos con tallas y colores, etiquetas)"
-  Pop $hM4
-  ${NSD_CreateLabel} 0 92u 100% 24u "Estas funciones se pueden activar o apagar después en Administración > Datos de la empresa."
-  Pop $0
-  nsDialogs::Show
-FunctionEnd
-
-Function PaginaModulosSalir
-  StrCpy $Modulos ""
-  ${NSD_GetState} $hM1 $0
-  ${If} $0 == ${BST_CHECKED}
-    StrCpy $Modulos "LAVADO"
-  ${EndIf}
-  ${NSD_GetState} $hM2 $0
-  ${If} $0 == ${BST_CHECKED}
-    ${If} $Modulos == ""
-      StrCpy $Modulos "GOMERA"
-    ${Else}
-      StrCpy $Modulos "$Modulos,GOMERA"
-    ${EndIf}
-  ${EndIf}
-  ${NSD_GetState} $hM3 $0
-  ${If} $0 == ${BST_CHECKED}
-    ${If} $Modulos == ""
-      StrCpy $Modulos "SALON"
-    ${Else}
-      StrCpy $Modulos "$Modulos,SALON"
-    ${EndIf}
-  ${EndIf}
-  ${NSD_GetState} $hM4 $0
-  ${If} $0 == ${BST_CHECKED}
-    ${If} $Modulos == ""
-      StrCpy $Modulos "BOUTIQUE"
-    ${Else}
-      StrCpy $Modulos "$Modulos,BOUTIQUE"
-    ${EndIf}
   ${EndIf}
 FunctionEnd
 
@@ -926,9 +811,6 @@ Section "FactHome" SecPrincipal
       StrCpy $1 "$1 -Master"
       ${If} $Negocio != ""
         StrCpy $1 "$1 -TipoNegocio '$Negocio'"
-      ${EndIf}
-      ${If} $Modulos != ""
-        StrCpy $1 "$1 -Modulos '$Modulos'"
       ${EndIf}
       ${If} $Licencia != ""
         StrCpy $1 "$1 -Licencia '$Licencia'"
