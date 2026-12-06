@@ -292,9 +292,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
   const ItemsSchema = z.array(z.object({ presentacionId: uuid, cantidad: z.string().regex(/^\d+(\.\d{1,3})?$/, "Cantidad inválida"), descuentoManual: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(), precioVariable: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), precioLibre: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), series: z.array(z.string().trim().min(1).max(60)).max(500).optional(), vendedorId: uuid.optional() })).min(1, "La factura necesita al menos un producto").max(200);
 
   /** Verifica descuentos y precios libres de una venta (permiso + motivo) y devuelve la autorización de descuento si hace falta */
-  const exigirPermisosItems = async (req: { headers: Record<string, unknown> }, cajaId: string, items: z.infer<typeof ItemsSchema>, motivoDescuento?: string, motivoPrecio?: string) => {
+  const exigirPermisosItems = async (req: { headers: Record<string, unknown> }, cajaId: string, items: z.infer<typeof ItemsSchema>, motivoDescuento?: string, motivoPrecio?: string, descuentoGeneral?: string) => {
     let autorizacion: string | undefined;
-    if (items.some((i) => Number(i.descuentoManual ?? 0) > 0)) {
+    if (items.some((i) => Number(i.descuentoManual ?? 0) > 0) || Number(descuentoGeneral ?? 0) > 0) {
       if (!tienePermiso(permisos(req), "venta.descuento")) throw new ErrorNegocio("Los descuentos requieren el permiso de aprobar descuentos (supervisor).", 403);
       if (!motivoDescuento || motivoDescuento.length < 5) throw new ErrorNegocio("Indique el motivo del descuento (mínimo 5 caracteres).");
       const yo = (await pool.query<{ nombre: string }>("SELECT nombre FROM usuarios WHERE id = $1", [usuarioDe(req)])).rows[0];
@@ -311,7 +311,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
   app.post("/central/por-cobrar", async (req, rep) => {
     soloSucursal();
     const b = z.object({
-      cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, notas: z.string().trim().max(300).optional(),
+      cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, notas: z.string().trim().max(300).optional(), descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(),
       /** Mueblería: la venta nace de un apartado. Lo ya abonado entra como pago previo; los productos son los del apartado. */
       apartadoId: uuid.optional(),
       motivoDescuento: z.string().trim().max(200).optional(), motivoPrecio: z.string().trim().max(200).optional(),
@@ -332,9 +332,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       pagoPrevio = ap.pagado;
       b.notas = `Apartado APA-${ap.numero.padStart(4, "0")}${b.notas ? ` · ${b.notas}` : ""}`.slice(0, 300);
     }
-    await exigirPermisosItems(req, b.cajaId, b.items, b.motivoDescuento, b.motivoPrecio);
+    await exigirPermisosItems(req, b.cajaId, b.items, b.motivoDescuento, b.motivoPrecio, b.descuentoGeneral);
     await exigirSeriesPresentes(pool, b.items);
-    const q = resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, ...(b.apartadoId ? { excluirApartado: b.apartadoId } : {}) }, false)); // valida precios, existencia y cliente
+    const q = resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral, ...(b.apartadoId ? { excluirApartado: b.apartadoId } : {}) }, false)); // valida precios, existencia y cliente
     if (b.apartadoId && new Decimal(pagoPrevio).gt((q as { total: string }).total)) {
       throw new ErrorNegocio(`Lo abonado en el apartado (RD$ ${new Decimal(pagoPrevio).toFixed(2)}) es mayor que el total de hoy (RD$ ${(q as { total: string }).total}): revise los precios antes de completarlo.`);
     }
@@ -358,10 +358,11 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       await c.query("SELECT pg_advisory_xact_lock(hashtext('por_cobrar:' || $1))", [ctx.sucursalId]);
       const r = await c.query<{ numero: string }>(
         `INSERT INTO ventas_por_cobrar (id, sucursal_id, numero, caja_id, cliente_id, items, total, notas, motivo_descuento, motivo_precio, creada_por,
-                                        plan_id, inicial, primera_cuota, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, apartado_id, pago_previo)
-         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING numero::text`,
+                                        plan_id, inicial, primera_cuota, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, apartado_id, pago_previo,
+                                        descuento_general)
+         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING numero::text`,
         [id, ctx.sucursalId, b.cajaId, b.clienteId ?? null, JSON.stringify(b.items), (q as { total: string }).total, b.notas ?? null, b.motivoDescuento ?? null, b.motivoPrecio ?? null, usuarioDe(req),
-         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio]);
+         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0"]);
       if (b.apartadoId) await c.query("UPDATE apartados SET venta_por_cobrar_id = $2 WHERE id = $1 AND venta_por_cobrar_id IS NULL", [b.apartadoId, id]);
       return r.rows[0].numero;
     });
@@ -438,10 +439,10 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
 
   /** Precios e ITBIS de lo que se va a facturar (con los precios del nivel del cliente) */
   const cotizarFactura = async (req: any) => {
-    const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema }).parse(req.body);
+    const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional() }).parse(req.body);
     const ctx = await cajaPermitida(req, b.cajaId);
     if (b.items.some((i) => i.precioLibre) && !tienePermiso(permisos(req), "venta.precio_libre")) throw new ErrorNegocio("Cambiar el precio de una línea requiere el permiso «Facturar con precio libre».", 403);
-    return resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items }, false));
+    return resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false));
   };
   for (const u of ["/central/facturas/cotizar", "/central/ventas/cotizar"]) app.post(u, cotizarFactura);
 
@@ -450,7 +451,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     const b = z.object({
       cajaId: uuid, clienteId: uuid.optional(), tipoDocumento: z.enum(["E32", "E31", "B01", "B02", "B14", "B15", "B16", "SIN"]),
       notas: z.string().trim().max(300).optional(), ventaId: uuid.optional(), items: ItemsSchema, motivoPrecio: z.string().trim().max(200).optional(),
-      motivoDescuento: z.string().trim().max(200).optional(),
+      motivoDescuento: z.string().trim().max(200).optional(), descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(),
       /** Venta a plazos en una sola operación (modo «una sola persona»): `pagos` es solo la inicial; el resto queda a crédito con su plan de cuotas */
       financiamiento: FinanciamientoSchema.optional(),
       pagos: z.array(z.object({
@@ -468,7 +469,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const modo = (await pool.query<{ u: boolean }>("SELECT una_sola_persona AS u FROM empresas WHERE id = $1", [empresaDe(req)])).rows[0]?.u;
       if (!modo) throw new ErrorNegocio("La venta a plazos desde la administración requiere el modo «una sola persona factura y cobra»");
       if (b.pagos.some((p) => p.formaPago === "CREDITO")) throw new ErrorNegocio("En una venta a plazos se cobra solo la inicial; el resto queda a crédito solo");
-      const tot = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, items: b.items }, false)).total;
+      const tot = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false)).total;
       const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: tot, f: b.financiamiento });
       if (!b.pagos.reduce((a, x) => a.plus(x.monto), new Decimal(0)).eq(ev.inicial)) throw new ErrorNegocio(`La inicial acordada es RD$ ${new Decimal(ev.inicial).toFixed(2)}: cobre exactamente ese monto`);
       let motivo: string | null = null, por: string | null = null;
@@ -481,7 +482,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       plazos = { ev, motivo, por };
     }
     // Descuentos manuales: solo con el permiso de aprobar descuentos (la persona que factura es quien los autoriza) y con motivo
-    const hayDescuento = b.items.some((i) => Number(i.descuentoManual ?? 0) > 0);
+    const hayDescuento = b.items.some((i) => Number(i.descuentoManual ?? 0) > 0) || Number(b.descuentoGeneral ?? 0) > 0;
     let autorizacion: string | undefined;
     if (hayDescuento) {
       if (!tienePermiso(permisos(req), "venta.descuento")) throw new ErrorNegocio("Los descuentos requieren el permiso de aprobar descuentos (supervisor).", 403);
@@ -507,7 +508,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const pagosVenta = plazos ? [...b.pagos, { formaPago: "CREDITO" as const, monto: plazos.ev.financiado }] : b.pagos;
       const saldoAntes = plazos ? new Decimal((await c.query("SELECT COALESCE(SUM(monto),0) AS s FROM cxc_movimientos WHERE cliente_id = $1", [b.clienteId])).rows[0].s) : new Decimal(0);
       const venta = await registrarVenta(c, b.cajaId, {
-      usuarioId, ventaId: b.ventaId, clienteId: b.clienteId, tipoDocumento: b.tipoDocumento, notas: b.notas, items: b.items, pagos: pagosVenta,
+      usuarioId, ventaId: b.ventaId, clienteId: b.clienteId, tipoDocumento: b.tipoDocumento, notas: b.notas, items: b.items, descuentoGeneral: b.descuentoGeneral, pagos: pagosVenta,
       ...(plazos ? { autorizacionCredito: autorizacionDirecta(plazos.por ?? usuarioId, "Administración", "venta.credito", b.cajaId) } : {}),
       ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: b.motivoDescuento } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!plazos?.por });

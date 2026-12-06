@@ -39,4 +39,15 @@ describe("descuento por nivel de precio (precios 2 y 3 como % sobre el precio 1)
     const c = r.lineas[0]!.calc;
     expect(Number(c.base) + Number(c.itbis)).toBeCloseTo(Number(c.total), 2);
   });
+
+  it("reparte el descuento general entre las líneas y la suma es exacta", () => {
+    const r = cotizarCarrito([linea({ precio: "1000.00", cantidad: "1" }), linea({ precio: "2000.00", cantidad: "1" }), linea({ precio: "333.33", cantidad: "3" })], "100");
+    const total = r.lineas.reduce((a, l) => a + Number(l.descuentoGeneral), 0);
+    expect(total.toFixed(2)).toBe("100.00");
+    expect(r.lineas[1].descuentoGeneral).toBe("50.00");
+    expect(Number(r.totales.descuento)).toBeCloseTo(100, 2);
+  });
+  it("el descuento general no puede pasar del importe", () => {
+    expect(() => cotizarCarrito([linea({ precio: "100.00", cantidad: "1" })], "150")).toThrow(/supera el importe/);
+  });
 });

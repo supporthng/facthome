@@ -21,12 +21,14 @@ interface Fila { id: string; numero: string; items: { presentacionId: string; ca
   planId: string | null; inicial: string; primeraCuota: string | null; garante: { nombre: string | null; documento: string | null; telefono: string | null };
   excepciones: string[]; excepcionMotivo: string | null; excepcionPor: string | null;
   /** Mueblería: la venta nace de un apartado y lo ya abonado entra como pago previo */
-  apartadoId: string | null; pagoPrevio: string; }
+  apartadoId: string | null; pagoPrevio: string;
+  /** Descuento de toda la factura (RD$), que se reparte entre las líneas */
+  descuentoGeneral: string; }
 const COLS = `id, numero::text, items, cliente_id AS "clienteId", notas, motivo_descuento AS "motivoDescuento", creada_por AS "creadaPor", total::text,
   plan_id AS "planId", inicial::text, to_char(primera_cuota,'YYYY-MM-DD') AS "primeraCuota",
   jsonb_build_object('nombre', garante_nombre, 'documento', garante_documento, 'telefono', garante_telefono) AS garante,
   excepciones, excepcion_motivo AS "excepcionMotivo", excepcion_por AS "excepcionPor",
-  apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio"`;
+  apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio", descuento_general::text AS "descuentoGeneral"`;
 
 export async function rutasPorCobrar(app: FastifyInstance) {
   const usuarioDe = (req: unknown) => ((req as { sesionCaja?: { u?: string } }).sesionCaja?.u) ?? null;
@@ -51,7 +53,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
     const { cajaId, id } = z.object({ cajaId: uuid, id: uuid }).parse(req.params);
     const f = await cargar(cajaId, id);
     const ctx = await contextoCaja(cajaId);
-    const q = await cotizar(pool, ctx, { clienteId: f.clienteId ?? undefined, items: f.items, excluirApartado: f.id }, false);
+    const q = await cotizar(pool, ctx, { clienteId: f.clienteId ?? undefined, items: f.items, descuentoGeneral: f.descuentoGeneral, excluirApartado: f.id }, false);
     const cl = f.clienteId ? (await pool.query("SELECT id, nombre, tipo_documento AS \"tipoDocumento\", documento FROM clientes WHERE id = $1", [f.clienteId])).rows[0] : null;
     let plazos = null;
     if (f.planId) {
@@ -98,7 +100,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
         if (!cobradoInicial.eq(cobraHoy)) throw new ErrorNegocio(previo.gt(0)
           ? `La inicial es RD$ ${new Decimal(f.inicial).toFixed(2)}, de los que RD$ ${previo.toFixed(2)} ya se abonaron en el apartado: la caja debe cobrar RD$ ${cobraHoy.toFixed(2)}`
           : `La inicial acordada es RD$ ${new Decimal(f.inicial).toFixed(2)}: la caja debe cobrar exactamente ese monto`);
-        const total = new Decimal(resumen(await cotizar(c, ctx, { clienteId: f.clienteId, items: f.items, excluirApartado: f.id }, false)).total);
+        const total = new Decimal(resumen(await cotizar(c, ctx, { clienteId: f.clienteId, items: f.items, descuentoGeneral: f.descuentoGeneral, excluirApartado: f.id }, false)).total);
         if (total.lte(f.inicial)) throw new ErrorNegocio("El total cambió y la inicial ya cubre todo: pida al vendedor que rehaga la venta");
         pagos = [...b.pagos, ...pagoPrevio, { formaPago: "CREDITO" as const, monto: total.minus(f.inicial).toFixed(2) }];
         const aprobador = f.excepcionPor ?? f.creadaPor;
@@ -108,14 +110,14 @@ export async function rutasPorCobrar(app: FastifyInstance) {
       }
       if (f.apartadoId && !f.planId) {
         // De contado: lo abonado en el apartado entra como pago previo y la caja cobra solo lo que falta
-        const total = new Decimal(resumen(await cotizar(c, ctx, { clienteId: f.clienteId ?? undefined, items: f.items, excluirApartado: f.id }, false)).total);
+        const total = new Decimal(resumen(await cotizar(c, ctx, { clienteId: f.clienteId ?? undefined, items: f.items, descuentoGeneral: f.descuentoGeneral, excluirApartado: f.id }, false)).total);
         const falta = total.minus(previo);
         if (falta.lt(0)) throw new ErrorNegocio("Lo abonado en el apartado es mayor que el total: pida a la oficina que revise los precios");
         const cobrando = b.pagos.reduce((a, p) => a.plus(p.monto), new Decimal(0));
         if (!cobrando.eq(falta)) throw new ErrorNegocio(`Falta cobrar RD$ ${falta.toFixed(2)} (el total es RD$ ${total.toFixed(2)} y ya se abonaron RD$ ${previo.toFixed(2)} en el apartado)`);
         pagos = [...b.pagos, ...pagoPrevio];
       }
-      const hayDescuento = f.items.some((i) => Number(i.descuentoManual ?? 0) > 0);
+      const hayDescuento = f.items.some((i) => Number(i.descuentoManual ?? 0) > 0) || Number(f.descuentoGeneral) > 0;
       let autorizacion: string | undefined;
       if (hayDescuento && f.creadaPor) {
         const u = (await c.query<{ nombre: string }>("SELECT nombre FROM usuarios WHERE id = $1", [f.creadaPor])).rows[0];
@@ -123,7 +125,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
       }
       const v = await registrarVenta(c, cajaId, {
         usuarioId, clienteId: f.clienteId ?? undefined, tipoDocumento: b.tipoDocumento, notas: `Venta por cobrar #${f.numero}${f.notas ? ` · ${f.notas}` : ""}`.slice(0, 300),
-        items: f.items, excluirApartado: f.id, pagos, ...(autorizacionCredito ? { autorizacionCredito } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
+        items: f.items, descuentoGeneral: Number(f.descuentoGeneral) > 0 ? new Decimal(f.descuentoGeneral).toFixed(2) : undefined, excluirApartado: f.id, pagos, ...(autorizacionCredito ? { autorizacionCredito } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!f.excepcionPor });
       const ventaId = (v as { id: string }).id;
       await c.query("UPDATE ventas_por_cobrar SET estado = 'COBRADA', cerrada_en = now(), cerrada_por = $2, venta_id = $3 WHERE id = $1", [id, usuarioId, ventaId]);
