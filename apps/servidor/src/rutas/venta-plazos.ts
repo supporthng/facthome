@@ -29,33 +29,58 @@ export const FinanciamientoSchema = z.object({
     telefono: z.string().trim().max(30).optional(),
   }).optional(),
   motivoExcepcion: z.string().trim().max(200).optional(),
+  /** Financiar solo estas líneas (posición en la venta); las demás se pagan de contado junto con la inicial. Sin esto, se financia todo. */
+  lineas: z.array(z.number().int().min(0).max(499)).min(1).max(500).optional(),
 });
 export type Financiamiento = z.infer<typeof FinanciamientoSchema>;
 
 const hoyRD = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
 const soloDigitos = (s: string) => s.replace(/\D/g, "");
 
+/** Línea de la venta tal como sale de la cotización (para financiar solo algunas) */
+export interface LineaVenta { presentacionId?: string; descripcion?: string; cantidad?: string; total: string }
+export interface ProductoFinanciado { presentacionId: string | null; descripcion: string; cantidad: string; total: string }
+
 export interface EvaluacionCredito {
   plan: { id: string; nombre: string; cuotas: number; frecuencia: Frecuencia; interesPct: string };
+  /** `inicial`: lo que se paga hoy (lo de contado + la inicial de lo financiado); es lo que cobra la caja */
   total: string; inicial: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string;
+  /** lo que se financia antes de la inicial, lo que se paga de contado y la inicial de lo financiado */
+  base: string; contado: string; inicialFinanciado: string; inicialMinima: string; productos: ProductoFinanciado[] | null;
   /** Requisitos que el cliente no cumple: solo un supervisor los puede pasar por alto */
   excepciones: string[];
 }
 
 /** Valida el plan y los requisitos del crédito. Los errores de plan (monto, inicial) son definitivos; los del cliente son «excepciones». */
-export async function evaluarFinanciamiento(c: Db, p: { empresaId: string; clienteId: string | undefined; total: Decimal.Value; f: Financiamiento }): Promise<EvaluacionCredito> {
+/** Lo que se financia de la venta: todo, o solo las líneas elegidas (lo demás va de contado) */
+export function partirFinanciado(total: Decimal.Value, lineas: LineaVenta[] | undefined, elegidas: number[] | undefined) {
+  if (!elegidas?.length) return { base: new Decimal(total), contado: new Decimal(0), productos: null as ProductoFinanciado[] | null };
+  if (!lineas) throw new ErrorNegocio("Para financiar solo algunos productos hacen falta las líneas de la venta");
+  const unicas = [...new Set(elegidas)];
+  if (unicas.some((i) => i >= lineas.length)) throw new ErrorNegocio("Alguna de las líneas a financiar ya no está en la venta: revise la selección");
+  const productos = unicas.sort((a, b) => a - b).map((i) => ({ presentacionId: lineas[i]!.presentacionId ?? null, descripcion: lineas[i]!.descripcion ?? "", cantidad: lineas[i]!.cantidad ?? "1", total: new Decimal(lineas[i]!.total).toFixed(2) }));
+  const base = productos.reduce((a, x) => a.plus(x.total), new Decimal(0));
+  return { base, contado: new Decimal(total).minus(base), productos: unicas.length === lineas.length ? null : productos };
+}
+
+export async function evaluarFinanciamiento(c: Db, p: { empresaId: string; clienteId: string | undefined; total: Decimal.Value; f: Financiamiento; lineas?: LineaVenta[] }): Promise<EvaluacionCredito> {
   if (!p.clienteId) throw new ErrorNegocio("La venta a plazos requiere un cliente");
   const total = new Decimal(p.total);
+  const { base, contado, productos } = partirFinanciado(total, p.lineas, p.f.lineas);
   const inicial = new Decimal(p.f.inicial);
-  const plan = (await c.query<{ id: string; nombre: string; cuotas: number; frecuencia: Frecuencia; interes_pct: string; inicial_min_pct: string; monto_minimo: string }>(
-    `SELECT id, nombre, cuotas, frecuencia, interes_pct::text, inicial_min_pct::text, monto_minimo::text
+  const plan = (await c.query<{ id: string; nombre: string; cuotas: number; frecuencia: Frecuencia; interes_pct: string; inicial_min_pct: string; monto_minimo: string; inicial_tipo: string; inicial_min_monto: string }>(
+    `SELECT id, nombre, cuotas, frecuencia, interes_pct::text, inicial_min_pct::text, monto_minimo::text, inicial_tipo, inicial_min_monto::text
        FROM cxc_planes_catalogo WHERE id = $1 AND empresa_id = $2 AND activo`, [p.f.planId, p.empresaId])).rows[0];
   if (!plan) throw new ErrorNegocio("Ese plan de financiamiento no existe o está inactivo", 404);
+  if (base.lte(0)) throw new ErrorNegocio("Elija al menos un producto para financiar");
   if (inicial.lte(0)) throw new ErrorNegocio("Indique la inicial que paga el cliente (mayor que cero)");
-  if (inicial.gte(total)) throw new ErrorNegocio("La inicial debe ser menor que el total: no queda nada que financiar");
-  const minimaInicial = total.mul(plan.inicial_min_pct).div(100).toDecimalPlaces(2, Decimal.ROUND_UP);
-  if (inicial.lt(minimaInicial)) throw new ErrorNegocio(`El plan «${plan.nombre}» pide una inicial de al menos ${plan.inicial_min_pct} % (RD$ ${minimaInicial.toFixed(2)})`);
-  const financiado = total.minus(inicial);
+  if (inicial.gte(base)) throw new ErrorNegocio("La inicial debe ser menor que lo que se financia: no queda nada en cuotas");
+  // Inicial mínima del plan: un % de lo que se financia, o un monto fijo
+  const minimaInicial = plan.inicial_tipo === "FIJA" ? new Decimal(plan.inicial_min_monto) : base.mul(plan.inicial_min_pct).div(100).toDecimalPlaces(2, Decimal.ROUND_UP);
+  if (inicial.lt(minimaInicial)) throw new ErrorNegocio(plan.inicial_tipo === "FIJA"
+    ? `El plan «${plan.nombre}» pide una inicial de al menos RD$ ${minimaInicial.toFixed(2)}`
+    : `El plan «${plan.nombre}» pide una inicial de al menos ${plan.inicial_min_pct} % (RD$ ${minimaInicial.toFixed(2)})`);
+  const financiado = base.minus(inicial);
   if (financiado.lt(plan.monto_minimo)) throw new ErrorNegocio(`El plan «${plan.nombre}» financia desde RD$ ${new Decimal(plan.monto_minimo).toFixed(2)}`);
 
   const cl = (await c.query<{ nombre: string; tipo_documento: string; documento: string | null; limite: string; saldo: string; vencido: string }>(
@@ -80,7 +105,8 @@ export async function evaluarFinanciamiento(c: Db, p: { empresaId: string; clien
   const cal = armarCuotas({ capital: financiado, interesPct: plan.interes_pct, cuotas: plan.cuotas, frecuencia: plan.frecuencia, desde: hoyRD(), primera: p.f.primeraCuota });
   return {
     plan: { id: plan.id, nombre: plan.nombre, cuotas: plan.cuotas, frecuencia: plan.frecuencia, interesPct: plan.interes_pct },
-    total: total.toFixed(2), inicial: inicial.toFixed(2), financiado: financiado.toFixed(2), interes: cal.interes, totalAPagar: cal.total, cuotaMonto: cal.cuotas[0].monto,
+    total: total.toFixed(2), inicial: contado.plus(inicial).toFixed(2), financiado: financiado.toFixed(2), interes: cal.interes, totalAPagar: cal.total, cuotaMonto: cal.cuotas[0].monto,
+    base: base.toFixed(2), contado: contado.toFixed(2), inicialFinanciado: inicial.toFixed(2), inicialMinima: minimaInicial.toFixed(2), productos,
     excepciones,
   };
 }
@@ -90,6 +116,8 @@ interface DatosPlan {
   planId: string; financiado: string; inicial: string; primeraCuota?: string | null;
   garante: { nombre: string; documento: string; telefono?: string | null } | null;
   excepciones: string[]; excepcionMotivo: string | null; excepcionPor: string | null; notas: string;
+  /** Solo algunos productos financiados: lo pagado de contado (va en `inicial`) y cuáles se financian */
+  contado?: string; productos?: ProductoFinanciado[] | null;
 }
 
 /** Crea el plan de cuotas de la venta ya registrada (el saldo a crédito ya está cargado al cliente). Devuelve el calendario. */
@@ -105,10 +133,10 @@ export async function crearPlanDeVenta(c: Db, d: DatosPlan) {
   const numero = await siguienteNumeroContrato(c, d.empresaId);
   await c.query(
     `INSERT INTO cxc_planes (id, empresa_id, cliente_id, venta_id, nombre, capital, interes_pct, interes, total, cuotas, frecuencia, mora_pct, dias_gracia, notas, usuario_id,
-                             inicial, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, numero)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+                             inicial, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, numero, contado, productos)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb)`,
     [id, d.empresaId, d.clienteId, d.ventaId, plan.nombre, cal.capital, plan.interes_pct, cal.interes, cal.total, plan.cuotas, plan.frecuencia, cfg?.mora_pct ?? "0.00", cfg?.dias_gracia ?? 0,
-     d.notas, d.usuarioId, d.inicial, d.garante?.nombre ?? null, d.garante?.documento ?? null, d.garante?.telefono ?? null, d.excepciones, d.excepcionMotivo, d.excepcionPor, numero]);
+     d.notas, d.usuarioId, new Decimal(d.inicial).minus(d.contado ?? 0).toFixed(2), d.garante?.nombre ?? null, d.garante?.documento ?? null, d.garante?.telefono ?? null, d.excepciones, d.excepcionMotivo, d.excepcionPor, numero, new Decimal(d.contado ?? 0).toFixed(2), d.productos ? JSON.stringify(d.productos) : null]);
   await ligarFacturas(c, id, [d.ventaId]);
   for (const q of cal.cuotas) await c.query("INSERT INTO cxc_cuotas (id, plan_id, numero, vence, monto) VALUES ($1,$2,$3,$4,$5)", [uuidv7(), id, q.numero, q.vence, q.monto]);
   if (new Decimal(cal.interes).gt(0)) {
