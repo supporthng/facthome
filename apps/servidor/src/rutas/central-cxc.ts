@@ -126,7 +126,9 @@ export async function rutasCentralCxc(app: FastifyInstance) {
     const r = await pool.query(
       `SELECT f.venta_id AS "ventaId", v.numero_interno AS factura, COALESCE(d.encf, v.numero_documento) AS documento, s.nombre AS sucursal,
               f.creado_en AS fecha, (f.creado_en + make_interval(days => cl.dias_credito)) AS vence,
-              f.cargo, f.cargo - f.pendiente AS pagado, f.pendiente
+              f.cargo, f.cargo - f.pendiente AS pagado, f.pendiente,
+              (SELECT 'CON-' || lpad(p.numero::text, 4, '0') FROM cxc_planes p WHERE p.estado = 'ACTIVO'
+                  AND (p.venta_id = f.venta_id OR p.id IN (SELECT plan_id FROM cxc_plan_facturas WHERE venta_id = f.venta_id)) ORDER BY p.numero LIMIT 1) AS contrato
          FROM rpt_cxc_facturas f
          JOIN clientes cl ON cl.id = f.cliente_id
          JOIN ventas v ON v.id = f.venta_id

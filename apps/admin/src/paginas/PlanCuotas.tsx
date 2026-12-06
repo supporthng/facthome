@@ -6,7 +6,7 @@ import { Aviso, useDatos } from "../ui";
 interface Cuota { numero: number; vence: string; monto: string; pagado: string; pendiente: string; estado: "PAGADA" | "PARCIAL" | "VENCIDA" | "PENDIENTE"; diasAtraso: number; moraDevengada: string; moraCobrada: string; moraPorCobrar: string }
 interface Plan {
   id: string; numero: number; contrato: string; nombre: string; capital: string; interesPct: string; interes: string; total: string; inicial: string; cuotas: number; frecuencia: string;
-  moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO"; notas: string | null; creadoEn: string; ventaId: string | null; factura: string | null;
+  moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO" | "REFINANCIADO"; facturas?: string[] | null; ventaIds?: string[] | null; refinanciadoEn?: string | null; notas: string | null; creadoEn: string; ventaId: string | null; factura: string | null;
   garanteNombre: string | null; garanteDocumento: string | null; garanteTelefono: string | null;
   calendario: Cuota[]; pagado: string; pendiente: string; moraPorCobrar: string; vencidas: number;
 }
@@ -18,7 +18,7 @@ const dia = (f: string) => new Date(f + "T12:00:00").toLocaleDateString("es-DO")
 export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { clienteId: string; saldo: string; onCambio: () => void; empresa?: string; cliente?: { nombre: string; documento?: string | null; telefono?: string | null } }) {
   const r = useDatos<Plan[]>(`/central/cxc/${clienteId}/planes`);
   const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
-  const [financiar, setFinanciar] = useState(false);
+  const [financiar, setFinanciar] = useState<false | "deuda" | { facturas: string[] }>(false);
   const [imprimir, setImprimir] = useState<Plan | null>(null);
   const [pago, setPago] = useState<{ plan: Plan; tipo: "capital" | "saldar" } | null>(null);
   const activos = (r.datos ?? []).filter((p) => p.estado === "ACTIVO");
@@ -42,7 +42,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       {activos.map((activo) => (
         <div key={activo.id} style={{ marginBottom: 14 }}>
-          <p style={{ margin: "0 0 4px" }}><b>Contrato {activo.contrato}</b>{activo.factura ? <span className="suave"> · factura {activo.factura}</span> : <span className="suave"> · deuda general</span>} · debe <b>{rd(activo.pendiente)}</b>{activo.vencidas > 0 && <span className="texto-alerta"> · {activo.vencidas} cuota{activo.vencidas > 1 ? "s" : ""} vencida{activo.vencidas > 1 ? "s" : ""}</span>}</p>
+          <p style={{ margin: "0 0 4px" }}><b>Contrato {activo.contrato}</b>{activo.facturas && activo.facturas.length > 1 ? <span className="suave"> · facturas {activo.facturas.join(", ")}</span> : activo.factura ? <span className="suave"> · factura {activo.factura}</span> : <span className="suave"> · deuda general</span>} · debe <b>{rd(activo.pendiente)}</b>{activo.vencidas > 0 && <span className="texto-alerta"> · {activo.vencidas} cuota{activo.vencidas > 1 ? "s" : ""} vencida{activo.vencidas > 1 ? "s" : ""}</span>}</p>
           <p className="suave pequeno" style={{ margin: "0 0 6px" }}>
             {activo.nombre} · {activo.cuotas} cuotas {FREC[activo.frecuencia as keyof typeof FREC]}es · financiado {rd(activo.capital)}{Number(activo.interes) > 0 ? ` + interés ${rd(activo.interes)} (${activo.interesPct}%)` : " sin interés"} = <b>{rd(activo.total)}</b>
             {Number(activo.moraPct) > 0 && <> · mora {activo.moraPct}% mensual{activo.diasGracia ? `, ${activo.diasGracia} días de gracia` : ""}</>}
@@ -63,14 +63,20 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
             {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "capital" })}>Abono a capital</button>}
             {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "saldar" })}>Saldar contrato</button>}
             {puede("admin.cxc") && Number(activo.moraPorCobrar) > 0 && <button className="boton primario chico" onClick={() => mora(activo)}>Cobrar mora ({rd(activo.moraPorCobrar)})</button>}
+            {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setFinanciar({ facturas: activo.ventaIds?.length ? activo.ventaIds : [activo.ventaId!] })}>Refinanciar</button>}
             {puede("admin.cxc") && <button className="boton chico" onClick={() => cancelar(activo)}>Cancelar contrato</button>}
           </div>
         </div>
       ))}
       {activos.length > 0 && <p className="suave pequeno no-imprimir" style={{ margin: "0 0 6px" }}>Lo que se abona a la factura de un contrato se aplica a sus cuotas por orden (primero la mora cargada). Para perdonar mora use «Ajuste».</p>}
-      {puede("admin.cxc") && Number(saldo) > 0 && !conDeudaGeneral && !financiar && <button className="boton chico no-imprimir" onClick={() => setFinanciar(true)}>Financiar deuda en un contrato</button>}
-      {financiar && <FormFinanciar clienteId={clienteId} saldo={saldo} onCerrar={() => setFinanciar(false)} onListo={() => { setFinanciar(false); setMsg({ t: "Contrato creado. El interés ya está en el estado de cuenta.", tipo: "ok" }); cambio(); }} />}
-      {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : "cancelado"})`).join(", ")}</p>}
+      {puede("admin.cxc") && Number(saldo) > 0 && !financiar && (
+        <div className="fila-acciones no-imprimir">
+          <button className="boton chico" onClick={() => setFinanciar({ facturas: [] })}>Refinanciar o consolidar facturas</button>
+          {!conDeudaGeneral && <button className="boton chico" onClick={() => setFinanciar("deuda")}>Financiar la deuda general</button>}
+        </div>
+      )}
+      {financiar && <FormFinanciar key={JSON.stringify(financiar)} clienteId={clienteId} saldo={saldo} facturas={financiar === "deuda" ? undefined : financiar.facturas} onCerrar={() => setFinanciar(false)} onListo={() => { setFinanciar(false); setMsg({ t: "Contrato creado. El interés ya está en el estado de cuenta.", tipo: "ok" }); cambio(); }} />}
+      {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : p.estado === "REFINANCIADO" ? `refinanciado en ${p.refinanciadoEn ?? "otro contrato"}` : "cancelado"})`).join(", ")}</p>}
       {pago && <PagoContrato clienteId={clienteId} plan={pago.plan} tipo={pago.tipo} onCerrar={() => setPago(null)}
         onListo={(t) => { setPago(null); setMsg({ t, tipo: "ok" }); cambio(); }} />}
       {imprimir && <TablaAmortizacion plan={imprimir} empresa={empresa} cliente={cliente} onCerrar={() => setImprimir(null)} />}
@@ -174,7 +180,7 @@ function TablaAmortizacion({ plan, empresa, cliente, onCerrar }: { plan: Plan; e
             <div><span className="suave">Cliente:</span> <b>{cliente?.nombre ?? ""}</b>{cliente?.documento ? ` · ${cliente.documento}` : ""}</div>
             {cliente?.telefono && <div><span className="suave">Teléfono:</span> {cliente.telefono}</div>}
             <div><span className="suave">Fecha:</span> {new Date(plan.creadoEn).toLocaleDateString("es-DO", { timeZone: "America/Santo_Domingo" })}</div>
-            {plan.factura && <div><span className="suave">Factura:</span> {plan.factura}</div>}
+            {plan.facturas && plan.facturas.length > 1 ? <div><span className="suave">Facturas:</span> {plan.facturas.join(", ")}</div> : plan.factura && <div><span className="suave">Factura:</span> {plan.factura}</div>}
             {Number(plan.inicial) > 0 && <div><span className="suave">Inicial pagada:</span> {rd(plan.inicial)}</div>}
             <div><span className="suave">Financiado:</span> {rd(plan.capital)}</div>
             <div><span className="suave">Interés fijo:</span> {plan.interesPct}% · {rd(plan.interes)}</div>
@@ -201,20 +207,29 @@ function TablaAmortizacion({ plan, empresa, cliente, onCerrar }: { plan: Plan; e
   );
 }
 
-function FormFinanciar({ clienteId, saldo, onCerrar, onListo }: { clienteId: string; saldo: string; onCerrar: () => void; onListo: () => void }) {
+interface FacturaPend { ventaId: string; factura: number; documento: string | null; fecha: string; pendiente: string; contrato: string | null }
+/**
+ * Financiar en un contrato. Sin `facturas`: la deuda general del cliente. Con `facturas` (refinanciar / consolidar): se eligen facturas y
+ * todo lo que deben (con el interés pendiente de sus contratos y la mora) pasa a un contrato nuevo; los contratos anteriores quedan refinanciados.
+ */
+function FormFinanciar({ clienteId, saldo, onCerrar, onListo, facturas }: { clienteId: string; saldo: string; onCerrar: () => void; onListo: () => void; facturas?: string[] }) {
   const cat = useDatos<Catalogo[]>("/central/cxc/config/planes");
+  const refi = !!facturas;
+  const pend = useDatos<FacturaPend[]>(refi ? `/central/cxc/${clienteId}/facturas` : null);
+  const [elegidas, setElegidas] = useState<string[]>(facturas ?? []);
+  const alternar = (id: string) => { setVista(null); setElegidas((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id])); };
   const [planId, setPlanId] = useState("");
   const [cuotas, setCuotas] = useState("");
   const [frecuencia, setFrecuencia] = useState<Catalogo["frecuencia"]>("MENSUAL");
   const [interes, setInteres] = useState("");
   const [capital, setCapital] = useState(saldo);
   const [primera, setPrimera] = useState("");
-  const [vista, setVista] = useState<{ capital: string; interes: string; total: string; cuotas: { numero: number; vence: string; monto: string }[] } | null>(null);
+  const [vista, setVista] = useState<{ capital: string; interes: string; total: string; cuotas: { numero: number; vence: string; monto: string }[]; refinancia?: string[] } | null>(null);
   const [error, setError] = useState("");
   const elegido = cat.datos?.find((c) => c.id === planId);
   const cuerpo = () => ({
     ...(planId ? { planId } : {}), ...(cuotas ? { cuotas: Number(cuotas) } : {}), ...(!planId || elegido ? { frecuencia } : {}), ...(interes !== "" ? { interesPct: Number(interes) } : {}),
-    capital: Number(capital).toFixed(2), ...(primera ? { primeraCuota: primera } : {}),
+    ...(refi ? { ventaIds: elegidas } : { capital: Number(capital).toFixed(2) }), ...(primera ? { primeraCuota: primera } : {}),
   });
   const elegir = (id: string) => {
     setPlanId(id); setVista(null);
@@ -225,7 +240,20 @@ function FormFinanciar({ clienteId, saldo, onCerrar, onListo }: { clienteId: str
   const crear = async () => { setError(""); try { await api(`/central/cxc/${clienteId}/planes`, { cuerpo: cuerpo() }); onListo(); } catch (e) { setError((e as Error).message); } };
   return (
     <div className="panel no-imprimir" style={{ marginTop: 8 }}>
-      <b>Financiar en cuotas</b>
+      <b>{refi ? "Refinanciar o consolidar" : "Financiar la deuda en cuotas"}</b>
+      {refi && (
+        <>
+          <p className="suave pequeno" style={{ margin: "4px 0" }}>Elija las facturas. Todo lo que deben (incluido el interés que falta de sus contratos y la mora) pasa a un contrato nuevo; los contratos anteriores quedan refinanciados.</p>
+          <table className="tabla"><thead><tr><th /><th>Factura</th><th>Fecha</th><th>Contrato</th><th className="der">Debe</th></tr></thead>
+            <tbody>{(pend.datos ?? []).map((f) => (
+              <tr key={f.ventaId} onClick={() => alternar(f.ventaId)} style={{ cursor: "pointer" }}>
+                <td><input type="checkbox" checked={elegidas.includes(f.ventaId)} readOnly /></td><td>{f.documento ?? `Nº ${f.factura}`}</td><td>{dia(f.fecha.slice(0, 10))}</td>
+                <td>{f.contrato ?? <span className="suave">—</span>}</td><td className="der">{rd(f.pendiente)}</td>
+              </tr>
+            ))}</tbody></table>
+          <p style={{ margin: "4px 0" }}>Deben: <b>{rd((pend.datos ?? []).filter((f) => elegidas.includes(f.ventaId)).reduce((a, f) => a + Number(f.pendiente), 0))}</b></p>
+        </>
+      )}
       <div className="fila-acciones" style={{ flexWrap: "wrap", alignItems: "end" }}>
         <label className="campo"><span>Plan</span>
           <select value={planId} onChange={(e) => elegir(e.target.value)}>
@@ -238,21 +266,21 @@ function FormFinanciar({ clienteId, saldo, onCerrar, onListo }: { clienteId: str
             <option value="SEMANAL">Semanal</option><option value="QUINCENAL">Quincenal</option><option value="MENSUAL">Mensual</option>
           </select></label>
         <label className="campo"><span>Interés total %</span><input inputMode="decimal" value={interes} onChange={(e) => { setInteres(e.target.value.replace(/[^\d.]/g, "")); setVista(null); }} style={{ width: 90 }} /></label>
-        <label className="campo"><span>Monto a financiar</span><input inputMode="decimal" value={capital} onChange={(e) => { setCapital(e.target.value.replace(/[^\d.]/g, "")); setVista(null); }} style={{ width: 130 }} /></label>
+        {!refi && <label className="campo"><span>Monto a financiar</span><input inputMode="decimal" value={capital} onChange={(e) => { setCapital(e.target.value.replace(/[^\d.]/g, "")); setVista(null); }} style={{ width: 130 }} /></label>}
         <label className="campo"><span>Primera cuota (opcional)</span><input type="date" value={primera} onChange={(e) => { setPrimera(e.target.value); setVista(null); }} /></label>
       </div>
-      <p className="suave pequeno" style={{ margin: "4px 0" }}>El interés es fijo sobre el monto financiado y se reparte en cuotas iguales. Hasta {rd(saldo)} (lo que debe hoy).</p>
+      <p className="suave pequeno" style={{ margin: "4px 0" }}>El interés es fijo sobre el monto financiado y se reparte en cuotas iguales.{refi ? "" : ` Hasta ${rd(saldo)} (lo que debe hoy).`}</p>
       {error && <Aviso texto={error} />}
       {vista && (
         <>
-          <p style={{ margin: "6px 0" }}>Financia {rd(vista.capital)} + interés {rd(vista.interes)} = <b>{rd(vista.total)}</b></p>
+          <p style={{ margin: "6px 0" }}>Financia {rd(vista.capital)} + interés {rd(vista.interes)} = <b>{rd(vista.total)}</b>{vista.refinancia?.length ? <span className="suave"> · cierra {vista.refinancia.join(", ")}</span> : null}</p>
           <table className="tabla"><thead><tr><th>Cuota</th><th>Vence</th><th className="der">Monto</th></tr></thead>
             <tbody>{vista.cuotas.map((c) => <tr key={c.numero}><td>{c.numero}</td><td>{dia(c.vence)}</td><td className="der">{rd(c.monto)}</td></tr>)}</tbody></table>
         </>
       )}
       <div className="fila-acciones">
-        <button className="boton" disabled={!(Number(capital) > 0) || !(Number(cuotas) > 0) || interes === ""} onClick={ver}>Ver cuotas</button>
-        <button className="boton primario" disabled={!vista} onClick={crear}>Crear plan</button>
+        <button className="boton" disabled={(refi ? !elegidas.length : !(Number(capital) > 0)) || !(Number(cuotas) > 0) || interes === ""} onClick={ver}>Ver cuotas</button>
+        <button className="boton primario" disabled={!vista} onClick={crear}>{refi ? "Crear contrato nuevo" : "Crear contrato"}</button>
         <button className="boton" onClick={onCerrar}>Cancelar</button>
       </div>
     </div>

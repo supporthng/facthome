@@ -4,7 +4,7 @@ import { estadoCuotas, type CuotaEstado } from "./credito-plan.js";
 /**
  * Estado de un contrato de financiamiento (cxc_planes): lo pagado y su calendario.
  * Un cliente puede tener varios contratos, así que lo pagado se cuenta por la factura financiada: todo lo que entró a esa factura
- * desde que se hizo el contrato (abonos, abonos anulados, mercancía recuperada…), sin contar el interés y la mora del propio contrato.
+ * después de hacer el contrato (lo cargado en la misma operación, como la mora de un contrato que se refinancia, ya va en el capital) (abonos, abonos anulados, mercancía recuperada…), sin contar el interés y la mora del propio contrato.
  * La mora cargada se paga primero; lo demás va a las cuotas por orden. Un contrato sin factura (deuda general) cuenta lo que abona el cliente.
  */
 type Db = { query: <R = Record<string, unknown>>(sql: string, p?: unknown[]) => Promise<{ rows: R[] }> };
@@ -18,11 +18,24 @@ export async function siguienteNumeroContrato(c: Db, empresaId: string): Promise
   return r.rows[0].n;
 }
 
+/** Liga el contrato a sus facturas (la principal y las consolidadas). Una factura que aún no llegó de la sucursal se omite. */
+export async function ligarFacturas(c: Db, planId: string, ventaIds: string[]) {
+  if (ventaIds.length) await c.query(
+    `INSERT INTO cxc_plan_facturas (plan_id, venta_id) SELECT $1, v.id FROM ventas v WHERE v.id = ANY($2::uuid[]) ON CONFLICT DO NOTHING`, [planId, ventaIds]);
+}
+/** Facturas del contrato con lo que debe cada una, de la más vieja a la más nueva */
+export async function facturasContrato(c: Db, p: { id: string; venta_id: string | null }) {
+  return (await c.query<{ ventaId: string; pendiente: string }>(
+    `SELECT f.venta_id AS "ventaId", f.pendiente::text FROM rpt_cxc_facturas f
+      WHERE f.venta_id = $1 OR f.venta_id IN (SELECT venta_id FROM cxc_plan_facturas WHERE plan_id = $2) ORDER BY f.creado_en, f.venta_id`, [p.venta_id, p.id])).rows;
+}
+
 export async function pagadoContrato(c: Db, p: ContratoBase): Promise<Decimal> {
   const r = p.venta_id
     ? await c.query<{ p: string }>(
       `SELECT COALESCE(-SUM(monto), 0)::text AS p FROM cxc_movimientos
-        WHERE venta_id = $1 AND tipo <> 'CARGO' AND creado_en >= $2 AND (plan_id IS NULL OR plan_id <> $3)`, [p.venta_id, p.creado_en, p.id])
+        WHERE (venta_id = $1 OR venta_id IN (SELECT venta_id FROM cxc_plan_facturas WHERE plan_id = $3))
+          AND tipo <> 'CARGO' AND creado_en > $2 AND (plan_id IS NULL OR plan_id <> $3)`, [p.venta_id, p.creado_en, p.id])
     : await c.query<{ p: string }>(
       `SELECT (COALESCE(-SUM(monto) FILTER (WHERE tipo = 'ABONO'), 0) + COALESCE(SUM(monto) FILTER (WHERE tipo = 'AJUSTE' AND notas LIKE 'Anulación del abono%'), 0))::text AS p
          FROM cxc_movimientos WHERE cliente_id = $1 AND creado_en >= $2`, [p.cliente_id, p.creado_en]);

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { cedulaValida, uuidv7 } from "@facthome/compartido";
 import { ErrorNegocio } from "../db.js";
-import { siguienteNumeroContrato, codigoContrato } from "./contrato.js";
+import { siguienteNumeroContrato, codigoContrato, ligarFacturas } from "./contrato.js";
 import { armarCuotas, type Frecuencia } from "./credito-plan.js";
 import { encolarFilas } from "../sync/outbox.js";
 import { devengarComision } from "./comision.js";
@@ -109,6 +109,7 @@ export async function crearPlanDeVenta(c: Db, d: DatosPlan) {
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
     [id, d.empresaId, d.clienteId, d.ventaId, plan.nombre, cal.capital, plan.interes_pct, cal.interes, cal.total, plan.cuotas, plan.frecuencia, cfg?.mora_pct ?? "0.00", cfg?.dias_gracia ?? 0,
      d.notas, d.usuarioId, d.inicial, d.garante?.nombre ?? null, d.garante?.documento ?? null, d.garante?.telefono ?? null, d.excepciones, d.excepcionMotivo, d.excepcionPor, numero]);
+  await ligarFacturas(c, id, [d.ventaId]);
   for (const q of cal.cuotas) await c.query("INSERT INTO cxc_cuotas (id, plan_id, numero, vence, monto) VALUES ($1,$2,$3,$4,$5)", [uuidv7(), id, q.numero, q.vence, q.monto]);
   if (new Decimal(cal.interes).gt(0)) {
     const mov = uuidv7();
