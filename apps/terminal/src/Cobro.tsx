@@ -29,12 +29,8 @@ export interface CobroLocal {
 
 export type MetodoPago = "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | "MIXTO";
 
-export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, propinaLegal, propinaPct = 10, items, aprobacionDescuento, motivoDescuento, local, onCerrar, onVendido, permitirSin = false, conVales = false, alFallar, metodo = "EFECTIVO", notas, tipo, onTipo, onCliente, onBuscarCliente, onMetodo, pedirClienteAlAbrir = true }: {
+export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, items, aprobacionDescuento, motivoDescuento, local, onCerrar, onVendido, permitirSin = false, alFallar, metodo = "EFECTIVO", notas, tipo, onTipo, onCliente, onBuscarCliente, onMetodo, pedirClienteAlAbrir = true }: {
   ajustes: Ajustes; usuario: Usuario; cliente: Cliente | null; cupon: Cupon | null; total: string;
-  /** Propina legal sugerida (10 % del consumo sin ITBIS) para cuentas de restaurante, bar o discoteca; el cliente puede no aceptarla */
-  propinaLegal?: string;
-  /** Porcentaje que se muestra junto a la propina legal */
-  propinaPct?: number;
   items: { presentacionId: string; cantidad: string; descuentoManual?: string; precioVariable?: string; precioNuevo?: string }[];
   aprobacionDescuento?: string; motivoDescuento?: string;
   local?: CobroLocal;
@@ -47,8 +43,6 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, pro
   metodo?: MetodoPago;
   /** Observaciones de la venta */
   notas?: string;
-  /** La venta lleva entradas con vale de consumo: no se hace sin servidor (el vale se crea en el servidor) */
-  conVales?: boolean;
   /** Tipo de comprobante (se elige en la pantalla de venta o aquí) */
   tipo: TipoComprobante; onTipo: (t: TipoComprobante) => void;
   /** Un cliente elegido o creado aquí mismo (RNC con consulta a la DGII) */
@@ -60,10 +54,7 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, pro
   /** Abrir sola la búsqueda de clientes al entrar al cobro si el e-CF/NCF lo exige. Falso si el cajero ya la cerró sin elegir (si no, no se podría cerrar). */
   pedirClienteAlAbrir?: boolean;
 }) {
-  const [conPropina, setConPropina] = useState(true);
-  const propina = propinaLegal && conPropina && Number(propinaLegal) > 0 ? new Decimal(propinaLegal) : new Decimal(0);
-  /** Lo que paga el cliente: el total de la factura más la propina (si la acepta) */
-  const total = new Decimal(totalVenta).plus(propina).toFixed(2);
+  const total = new Decimal(totalVenta).toFixed(2);
   const [tarjeta, setTarjeta] = useState(metodo === "TARJETA" ? total : "");
   const [forma, setForma] = useState<MetodoPago>(metodo);
   const [refTarjeta, setRefTarjeta] = useState("");
@@ -113,9 +104,7 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, pro
   const motivoNoContingencia = cupon ? "Sin servidor no se aplican cupones: quite el cupón" :
     local?.hayDescuentos ? "Sin servidor no se aplican descuentos: quítelos" :
     n(credito).gt(0) ? "Sin servidor no se vende a crédito" :
-    tipoFactura !== "E32" ? "Sin servidor solo se permite factura electrónica de consumo E32" :
-    propina.gt(0) ? "Sin servidor no se cobra propina legal: quítela" :
-    conVales ? "Sin servidor no se venden entradas con vale de consumo (el vale se crea en el servidor)" : "";
+    tipoFactura !== "E32" ? "Sin servidor solo se permite factura electrónica de consumo E32" : "";
   const error = useMemo(() => {
     if (sinServidor && motivoNoContingencia) return motivoNoContingencia;
     if (otros.gt(total)) return "Los pagos superan el total";
@@ -167,7 +156,7 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, pro
       const r = await api<ResultadoVenta>(ajustes.servidor, `/cajas/${ajustes.cajaId}/ventas`, {
         cuerpo: {
           ventaId, usuarioId: usuario.id, clienteId: cliente?.id, cuponCodigo: cupon?.codigo,
-          tipoDocumento: tipoFactura, items, pagos, propinaLegal: propina.gt(0) ? propina.toFixed(2) : undefined,
+          tipoDocumento: tipoFactura, items, pagos,
           autorizacionDescuento: aprobacionDescuento, autorizacionCredito: n(credito).gt(0) ? aprobCredito?.token : undefined, motivoDescuento, notas: notas || undefined,
         },
       });
@@ -205,13 +194,6 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, pro
         </div>
       )}
       <div className="cobro2">
-        {propinaLegal && Number(propinaLegal) > 0 && (
-          <label className="campo" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <input type="checkbox" checked={conPropina} style={{ width: "auto" }}
-              onChange={(e) => { setConPropina(e.target.checked); setTarjeta(""); setTransferencia(""); setCredito(""); setRecibido(""); setForma("EFECTIVO"); onMetodo?.("EFECTIVO"); }} />
-            <span>Propina legal {propinaPct} %: <b>{rd(propinaLegal)}</b> <span className="suave">(factura {rd(totalVenta)} + propina)</span></span>
-          </label>
-        )}
         <div className="cobro-total"><span>Total a pagar</span><b>{rd(total)}</b></div>
         <div className="cobro2-grid">
           <div className={"cobro2-col" + (forma === "MIXTO" ? " mixto" : "")}>

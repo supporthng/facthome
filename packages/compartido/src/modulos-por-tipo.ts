@@ -28,9 +28,8 @@ export const seccionDisponible = (id: string, tipo: string | null | undefined): 
   return (solo as readonly string[]).includes(tipo);
 };
 
-/** Funciones de la ficha de producto propias de un tipo (vale de consumos: negocios de mesas; series y garantía: tiendas y mueblerías) */
+/** Funciones de la ficha de producto propias de un tipo (series y garantía: tiendas y mueblerías) */
 export const FUNCION_PRODUCTO_POR_TIPO = {
-  valeConsumos: ["RESTAURANTE", "BAR", "DISCOTECA", "COMIDA_RAPIDA"],
   seriesGarantia: ["TIENDA", "MUEBLERIA"],
 } as const satisfies Record<string, readonly TipoNegocio[]>;
 

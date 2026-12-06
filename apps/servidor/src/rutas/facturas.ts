@@ -15,7 +15,7 @@ const uuid = z.string().uuid();
 export async function datosTicket(c: Pick<PoolClient, "query">, ventaId: string) {
   const r = await c.query(
     `SELECT v.id, v.numero_interno AS numero, v.numero_documento AS "numeroDocumento", v.tipo_documento AS "tipoDocumento", v.creado_en AS fecha,
-            v.subtotal, v.descuento, v.itbis, v.total, v.propina_legal AS "propinaLegal", v.motivo, v.notas,
+            v.subtotal, v.descuento, v.itbis, v.total, v.motivo, v.notas,
             COALESCE((SELECT SUM(cambio) FROM venta_pagos WHERE venta_id = v.id), 0)::text AS cambio,
             (SELECT jsonb_build_object('codigo', cu.codigo, 'total', u.descuento) FROM cupon_usos u JOIN cupones cu ON cu.id = u.cupon_id WHERE u.venta_id = v.id) AS cupon,
             (SELECT jsonb_agg(jsonb_build_object(
@@ -23,8 +23,6 @@ export async function datosTicket(c: Pick<PoolClient, "query">, ventaId: string)
                 'oferta', o.nombre, 'descuentoOferta', i.descuento_oferta, 'descuentoCupon', i.descuento_cupon,
                 'descuentoManual', i.descuento_manual, 'descuentoNivel', i.descuento_nivel, 'presentacionId', i.presentacion_id) ORDER BY i.linea)
                FROM venta_items i LEFT JOIN ofertas o ON o.id = i.oferta_id WHERE i.venta_id = v.id) AS lineas,
-            (SELECT jsonb_agg(jsonb_build_object('codigo', vc.codigo, 'descripcion', vc.descripcion, 'consumos', vc.consumos) ORDER BY vc.creado_en, vc.codigo)
-               FROM vales_consumo vc WHERE vc.venta_id = v.id) AS vales,
             (SELECT jsonb_agg(jsonb_build_object('formaPago', p.forma_pago, 'monto', p.monto, 'recibido', p.recibido, 'cambio', p.cambio, 'referencia', p.referencia))
                FROM venta_pagos p WHERE p.venta_id = v.id) AS pagos,
             (SELECT jsonb_build_object('encf', d.encf, 'codigoSeguridad', d.codigo_seguridad, 'fechaFirma', d.fecha_firma,

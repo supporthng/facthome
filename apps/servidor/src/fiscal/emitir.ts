@@ -125,8 +125,8 @@ export async function emitirEcfVenta(
 }
 
 /**
- * Los pagos que van en el XML deben sumar el total del comprobante. Si el cliente pagó además la propina legal
- * (que no forma parte del comprobante), se descuenta de los últimos pagos hasta igualar el total.
+ * Los pagos que van en el XML deben sumar el total del comprobante. Si los pagos suman más (por ejemplo, un redondeo),
+ * se descuenta de los últimos pagos hasta igualar el total.
  */
 export function ajustarPagosAlTotal(pagos: { formaPago: string; monto: string }[], total: string | number) {
   let sobra = pagos.reduce((a, p) => a.plus(p.monto), new Decimal(0)).minus(total);

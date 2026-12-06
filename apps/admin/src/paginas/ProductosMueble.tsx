@@ -187,7 +187,7 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
       const base: Ficha = original ?? {
         sku: "", nombre: "", marca: null, categoriaId: null, impuestoId, precioIncluyeItbis: true, costoReferencia: "0", permiteSinExistencia: false, activo: true,
         tipo: "INVENTARIABLE", nombreCorto: null, esPesable: false, precioVariable: false, precioVariableMin: null, precioVariableMax: null, controlaLotes: false,
-        volumenMl: null, gradoAlcohol: null, valeConsumos: 0, imagen: null, presentaciones: [], proveedores: [], componentes: [],
+        volumenMl: null, gradoAlcohol: null, imagen: null, presentaciones: [], proveedores: [], componentes: [],
         sucursales: sucursales.map((s) => ({ sucursalId: s.id, stockMinimo: "0", stockMaximo: null, ubicacion: null, activo: true })),
       };
       const cuerpo = {
