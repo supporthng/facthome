@@ -43,7 +43,7 @@ const NOMBRE_NIVEL: Record<string, string> = { "1": "Detalle", "2": "Mayorista",
 const TIPOS: { v: Tipo; t: string; d: string }[] = [
   { v: "INVENTARIABLE", t: "Inventariable", d: "Lleva existencia y kardex" },
   { v: "SERVICIO", t: "Servicio", d: "Sin inventario (envío, recarga…)" },
-  { v: "COMBO", t: "Combo", d: "Descuenta sus componentes" },
+  { v: "COMBO", t: "Juego", d: "Varias piezas que se venden juntas" },
 ];
 
 /** ¿Existe otro producto con ese código de barras o SKU? Devuelve el nombre del que ya lo tiene. */
@@ -182,7 +182,7 @@ function Listado({ onAbrir, onNuevo, onImportar, onFotos, aux, version, creado }
 
   return (
     <>
-      <Encabezado titulo="Productos" descripcion="Ficha, códigos, los 3 niveles de precio, proveedores y combos. Aquí ve los productos y la existencia de una sucursal; la de todas está en Inventario.">
+      <Encabezado titulo="Productos" descripcion="Ficha, códigos, los 3 niveles de precio, proveedores y juegos. Aquí ve los productos y la existencia de una sucursal; la de todas está en Inventario.">
         <button className="boton" onClick={onFotos} title="Buscar en internet la foto de los productos sin foto, por su código de barras">Buscar fotos</button>
         <button className="boton" onClick={onImportar} title="Cargar su inventario desde Excel o CSV">Importar desde Excel</button>
         <button className="boton primario" onClick={onNuevo}>Nuevo producto</button>
@@ -423,7 +423,7 @@ function Principal({ f, cambiar, nuevo, id, setMsg, tasa }: {
           <div className="dos-col precios-compactos">
             <label className="campo"><span>Precio de costo (sin ITBIS)</span>
               <input className="numero" inputMode="decimal" value={f.costoReferencia} disabled={f.tipo === "COMBO"} onChange={(e) => cambiar({ costoReferencia: e.target.value.replace(/[^\d.]/g, "") })} />
-              <small className="suave">{f.tipo === "COMBO" ? "Suma del costo de sus componentes." : "Con existencia, el costo real lo calcula el kardex."}</small>
+              <small className="suave">{f.tipo === "COMBO" ? "Suma del costo de sus piezas." : "Con existencia, el costo real lo calcula el kardex."}</small>
             </label>
             <label className="campo"><span>Precio de venta {f.precioIncluyeItbis && tasa > 0 ? "(con ITBIS)" : ""}</span>
               <input className="numero" inputMode="decimal" value={p0.precios["1"] ?? ""} disabled={f.precioVariable}
@@ -923,16 +923,16 @@ function ProveedoresFicha({ f, cambiar, aux, recargarAux }: { f: Ficha; cambiar:
   );
 }
 
-/* ---------- Combo ---------- */
+/* ---------- Juego (internamente, tipo COMBO): varias piezas que se venden juntas ---------- */
 function ComboFicha({ f, cambiar, productos, id, tasa }: { f: Ficha; cambiar: (p: Partial<Ficha>) => void; productos: { id: string; nombre: string; sku: string }[]; id: string | null; tasa: number }) {
   const [elegido, setElegido] = useState("");
   const agregar = async (pid: string) => {
     const p = productos.find((x) => x.id === pid);
     if (!p || pid === id || f.componentes.some((c) => c.productoId === pid)) return;
-    // Trae su costo y su unidad para mostrar el costo de la receta
+    // Trae su costo y su unidad para mostrar el costo del juego
     const d = await api<{ costoReferencia?: string | number; unidadBase?: string }>(`/central/productos/${pid}`).catch(() => null);
     const componentes = [...f.componentes, { productoId: pid, nombre: p.nombre, sku: p.sku, cantidad: "1", unidad: d?.unidadBase, costo: d?.costoReferencia != null ? String(d.costoReferencia) : undefined }];
-    // El nombre del combo se arma solo con sus componentes mientras no se haya escrito uno propio
+    // El nombre del juego se arma solo con sus piezas mientras no se haya escrito uno propio
     const auto = (l: typeof componentes) => l.map((c) => c.nombre).join(" + ").slice(0, 120);
     const sugerido = !f.nombre.trim() || f.nombre === auto(f.componentes);
     cambiar(sugerido ? { componentes, nombre: auto(componentes) } : { componentes });
@@ -943,9 +943,9 @@ function ComboFicha({ f, cambiar, productos, id, tasa }: { f: Ficha; cambiar: (p
   const mg = precio1 > 0 ? margen(precio1, costoTotal, tasa, f.precioIncluyeItbis) : null;
   return (
     <div className="panel">
-      <div className="encabezado-sub"><h3>Componentes del combo / receta</h3></div>
-      <p className="suave pequeno">Al vender el combo se descuenta del inventario cada componente. La existencia del combo es lo que alcanza con sus componentes, y su costo es la suma de ellos.</p>
-      <div style={{ maxWidth: 420, marginBottom: 12 }}><SelectorProducto valor={elegido} onCambio={agregar} placeholder="Agregar producto al combo…" /></div>
+      <div className="encabezado-sub"><h3>Piezas del juego</h3></div>
+      <p className="suave pequeno">Un juego reúne varias piezas que se venden juntas (comedor: mesa + 6 sillas; habitación: cama + 2 mesitas + gavetero). Al venderlo se descuenta del inventario cada pieza; hay tantos juegos como alcancen con las piezas, y su costo es la suma de ellas.</p>
+      <div style={{ maxWidth: 420, marginBottom: 12 }}><SelectorProducto valor={elegido} onCambio={agregar} placeholder="Agregar pieza al juego…" /></div>
       {f.componentes.length ? (
         <table className="tabla tabla-edicion">
           <thead><tr><th>Producto</th><th className="der">Cantidad</th><th className="der">Costo</th><th /></tr></thead>
@@ -960,10 +960,10 @@ function ComboFicha({ f, cambiar, productos, id, tasa }: { f: Ficha; cambiar: (p
             ))}
           </tbody>
         </table>
-      ) : <p className="texto-alerta pequeno">Agregue al menos un componente.</p>}
+      ) : <p className="texto-alerta pequeno">Agregue al menos una pieza.</p>}
       {f.componentes.length > 0 && (
         <p className="pequeno" style={{ marginTop: 10 }}>
-          <b>Costo de la receta: RD$ {costoTotal.toFixed(2)}</b>
+          <b>Costo del juego: RD$ {costoTotal.toFixed(2)}</b>
           {mg != null && <> · Margen con el precio 1: <b>{mg.toFixed(1)}%</b></>}
         </p>
       )}
@@ -988,7 +988,7 @@ function recalcular(nv: Record<string, Niv>, costo: number, tasa: number, incluy
   })) as Record<string, Niv>;
 }
 
-/** Abre la misma ventana compacta de «Nuevo producto» para modificar uno existente. Combos y precio libre van directo a la ficha completa. */
+/** Abre la misma ventana compacta de «Nuevo producto» para modificar uno existente. Juegos y precio libre van directo a la ficha completa. */
 function EditarRapido({ id, aux, recargarAux, onCerrar, onFichaCompleta, onGuardado }: {
   id: string; aux: Auxiliares; recargarAux: () => void; onCerrar: () => void; onFichaCompleta: (pestana?: Pestana) => void; onGuardado: (nombre: string) => void;
 }) {
@@ -1183,7 +1183,7 @@ function ProductoRapido({ aux, recargarAux, onCerrar, onCreado, onCompleta, edit
     } finally { setGuardando(false); }
   };
 
-  const pasos: { v: Tipo; t: string }[] = [{ v: "INVENTARIABLE", t: "Inventariable" }, { v: "SERVICIO", t: "Servicio" }, { v: "COMBO", t: "Combo" }];
+  const pasos: { v: Tipo; t: string }[] = [{ v: "INVENTARIABLE", t: "Inventariable" }, { v: "SERVICIO", t: "Servicio" }, { v: "COMBO", t: "Juego" }];
 
   return (
     <div className="fondo-modal" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>

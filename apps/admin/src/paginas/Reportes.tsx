@@ -29,7 +29,7 @@ const REPORTES: Rep[] = [
   { id: "stock-muerto", titulo: "Stock muerto (sin movimiento)", grupo: "Inventario", desc: "Productos con existencia que no se venden hace más de 60 días (o nunca): el dinero parado en mercancía." },
   { id: "margen-categoria", titulo: "Margen por categoría", grupo: "Inventario", fechas: true, desc: "Venta, costo, utilidad y margen de cada categoría en el período." },
   { id: "margen-proveedor", titulo: "Margen por proveedor", grupo: "Inventario", fechas: true, desc: "Venta, costo, utilidad y margen según el proveedor principal de cada producto." },
-  { id: "consumo-insumos", titulo: "Consumo de insumos (recetas)", grupo: "Inventario", fechas: true, desc: "De los insumos de recetas y combos: lo gastado al vender, las mermas y el faltante o sobrante de los conteos." },
+  { id: "consumo-insumos", titulo: "Piezas vendidas en juegos", grupo: "Inventario", fechas: true, desc: "De las piezas que forman los juegos: lo gastado al vender, las mermas y el faltante o sobrante de los conteos." },
   { id: "cartera", titulo: "Cartera por antigüedad", grupo: "Cuentas por cobrar", desc: "Lo que debe cada cliente: al día y vencido a 1-30, 31-60, 61-90 y más de 90 días, con su parte de la cartera." },
   { id: "cobros", titulo: "Cobros a clientes", grupo: "Cuentas por cobrar", fechas: true, desc: "Abonos recibidos: día, cliente, quién cobró y forma de pago." },
   { id: "saldo-clientes", titulo: "Saldo de clientes (fiado)", grupo: "Operación", desc: "Lo que cada cliente debe en este momento." },

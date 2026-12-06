@@ -266,7 +266,7 @@ export async function devolverParcial(c: PoolClient, a: { cajaId: string; ventaI
   const dev = a.lineas.map((l) => {
     const i = porLinea.get(l.linea);
     if (!i) throw new ErrorNegocio(`La línea ${l.linea} no existe en la factura`);
-    if (i.tipo === "COMBO") throw new ErrorNegocio(`${i.descripcion} es un combo: devuélvalo anulando la factura`);
+    if (i.tipo === "COMBO") throw new ErrorNegocio(`${i.descripcion} es un juego: devuélvalo anulando la factura`);
     const cant = new Decimal(l.cantidad);
     const queda = new Decimal(i.cantidad).minus(i.devuelta);
     if (cant.lte(0)) throw new ErrorNegocio(`Cantidad inválida en ${i.descripcion}`);

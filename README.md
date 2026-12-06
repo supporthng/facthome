@@ -64,10 +64,10 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
 - Cada línea puede marcarse **en oferta del proveedor** con su costo normal: el sistema guarda a cuánto se compró en oferta y lo muestra al comprar de nuevo (con la diferencia contra la última compra) y al crear ofertas de venta ("¿hasta dónde puede bajar?": precio normal, costo promedio, última compra normal y última en oferta, cada uno con botón "Usar").
 
 **Productos (Administración › Productos)**
-- Ficha completa: tipo (inventariable, servicio, combo), marca, nombre corto para el ticket, ITBIS, presentaciones con varios códigos de barra.
+- Ficha completa: tipo (inventariable, servicio, juego), marca, nombre corto para el ticket, ITBIS, presentaciones con varios códigos de barra.
 - Los 3 precios se definen **por monto (RD$) o por % de ganancia sobre el costo**, nivel por nivel, con redondeo (centavos, RD$1, RD$5, RD$10). Con %, el precio se calcula solo y, si cambia el costo, avisa y lo recalcula con un clic. La caja siempre lee el monto ya calculado.
 - ITBIS desglosado, ganancia, margen sobre la venta, alerta de precio bajo el costo e historial de cambios con usuario.
-- Combos: al venderse descuentan cada componente; su existencia es lo que alcanza con los componentes y su costo es la suma de ellos. Anularlos devuelve los componentes.
+- Juegos (comedor, habitación, sala): varias piezas que se venden juntas. Al venderse descuentan cada pieza; su existencia es lo que alcanza con las piezas y su costo es la suma de ellas. Anularlos devuelve las piezas.
 - Proveedores por producto (principal, código del proveedor, último costo).
 - Existencia por sucursal de solo lectura (se corrige con un ajuste para que el kardex cuadre), mínimos, máximos y ubicación por sucursal.
 - Alta rápida por código de barras (sugiere nombre, marca e imagen desde Open Food Facts si hay internet), duplicar para variantes, foto reducida a 320 px.

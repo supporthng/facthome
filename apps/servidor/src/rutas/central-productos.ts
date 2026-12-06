@@ -9,7 +9,7 @@ import { pool, enTransaccion, ErrorNegocio } from "../db.js";
  *
  * El formulario guarda todo de una vez: datos generales, presentaciones con sus
  * códigos y precios (3 niveles), parámetros por sucursal, proveedores y
- * componentes del combo. La existencia NO se edita aquí: se consulta por
+ * piezas del juego (tipo COMBO). La existencia NO se edita aquí: se consulta por
  * sucursal y se corrige con un ajuste (queda en el kardex).
  */
 const uuid = z.string().uuid();
@@ -64,7 +64,7 @@ export const ProductoSchema = z
   })
   .refine((p) => !p.precioVariable || (p.precioVariableMin && p.precioVariableMax && Number(p.precioVariableMax) >= Number(p.precioVariableMin)),
     "Indique el rango del precio variable (mínimo y máximo)")
-  .refine((p) => p.tipo !== "COMBO" || p.componentes.length > 0, "Un combo necesita al menos un componente")
+  .refine((p) => p.tipo !== "COMBO" || p.componentes.length > 0, "Un juego necesita al menos una pieza")
   .refine((p) => p.proveedores.filter((x) => x.principal).length <= 1, "Solo puede haber un proveedor principal")
   .refine((p) => new Set(p.presentaciones.flatMap((x) => x.codigos)).size === p.presentaciones.flatMap((x) => x.codigos).length,
     "Hay códigos de barra repetidos");
@@ -214,7 +214,7 @@ export async function guardar(c: PoolClient, empresaId: string, usuarioId: strin
   await c.query("DELETE FROM producto_componentes WHERE combo_id = $1", [id]);
   if (p.tipo === "COMBO") {
     for (const comp of p.componentes) {
-      if (comp.productoId === id) throw new ErrorNegocio("Un combo no puede contenerse a sí mismo");
+      if (comp.productoId === id) throw new ErrorNegocio("Un juego no puede contenerse a sí mismo");
       await c.query("INSERT INTO producto_componentes (combo_id, componente_id, cantidad) VALUES ($1,$2,$3)", [id, comp.productoId, comp.cantidad]);
     }
   }
