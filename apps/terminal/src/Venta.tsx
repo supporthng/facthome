@@ -4,7 +4,7 @@ import { versionCliente } from "./version";
 import { modoInicial } from "./vista";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  cotizarCarrito, marcaEfectiva, indexarCatalogo, precioPara, ofertasPara, leerCodigoBalanza, ErrorCarrito, esNegocioDeMesas, tieneMesas,
+  cotizarCarrito, marcaEfectiva, indexarCatalogo, precioPara, ofertasPara, leerCodigoBalanza, ErrorCarrito,
   type Catalogo, type ProductoCatalogo, type Cupon, type Cotizacion,
 } from "@facthome/compartido";
 import { Decimal } from "decimal.js";
@@ -16,9 +16,6 @@ import { Ticket, type VentaRegistrada } from "./Ticket";
 import { SimboloFactHome } from "./Logo";
 import { VistaCatalogo } from "./Catalogo";
 import { guardarRespaldoPausadas, leerRespaldoPausadas } from "./pausadas-respaldo";
-import { Barra } from "./Comandas";
-import { Aforo, aforoLleno, etiquetaAforo, useAforo } from "./Aforo";
-import { Cuentas, type PlanCobro } from "./Cuentas";
 import { TAMANOS, leerTamano, guardarTamano, leerTema, guardarTema, type Tamano, type Tema } from "./escala";
 import { guardarCache, leerCache, useConexion, disponibleCupo, pedirExistencia, exportarPendientes } from "./contingencia";
 
@@ -69,7 +66,7 @@ interface Linea {
 }
 
 type Modal = null | "precio" | "buscar" | "cliente" | "cupon" | "cobro" | "delivery" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
-  | "cuentas" | "barra" | "aforo" | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura";
+  | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura";
 
 /**
  * Pantalla de venta. Todo lo que pasa mientras se escanea ocurre en memoria:
@@ -107,12 +104,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   /** El cajero cerró la búsqueda de cliente sin elegir: al volver al cobro no se abre otra vez sola (sería imposible cerrarla) */
   const clienteOmitido = useRef(false);
   const [pedidoActivo, setPedidoActivo] = useState<{ id: string; numero: string } | null>(null);
-  /** Parte de una cuenta abierta (restaurante, bar, discoteca) que se está cobrando en esta venta */
-  const [cuentaActiva, setCuentaActiva] = useState<PlanCobro | null>(null);
   const [cupon, setCupon] = useState<Cupon | null>(null);
   const [modal, setModal] = useState<Modal>(null);
-  // Restaurante, bar o discoteca: la caja abre en el salón (mesas y cuentas). Se cierra para vender al mostrador.
-  useEffect(() => { if (esNegocioDeMesas(config.tipoNegocio)) setModal("cuentas"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [aviso, setAviso] = useState<{ texto: string; tipo: "error" | "ok" } | null>(null);
   const [ultima, setUltima] = useState<ResultadoVenta | null>(null);
   const [codigo, setCodigo] = useState("");
@@ -200,7 +193,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     ver(); const t = setInterval(ver, 15000);
     return () => { vivo = false; clearInterval(t); };
   }, [ajustes.servidor, ajustes.cajaId, modal]);
-  const { aforo, recargar: recargarAforo, poner: ponerAforo } = useAforo(ajustes, !!config.aforoActivo);
   const nivelPrecio = descNivelPct && catalogo ? catalogo.nivelPredeterminado : nivelCliente;
 
   // Cotización local, instantánea
@@ -438,7 +430,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     setSel((s) => Math.min(s, lineas.length - 2));
   };
   const nuevaVenta = () => {
-    setPedidoActivo(null); setCuentaActiva(null); setTipoComp(config.funciones?.sinComprobante ? "SIN" : "E32");
+    setPedidoActivo(null); setTipoComp(config.funciones?.sinComprobante ? "SIN" : "E32");
     setLineas([]); setSel(-1); setCliente(null); setCupon(null); setAprobacion(null); setNotas(""); setMetodo("EFECTIVO"); avisadas.current = new Set();
   };
 
@@ -482,22 +474,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     avisar("Venta en pausa. F5 para retomarla.", "ok");
   };
   /** Pasa un pedido completo (alistado) a la venta: los precios son los de hoy y el nivel de su cliente. */
-  /** Carga en la venta lo que se va a cobrar de una cuenta abierta (una persona, o toda la cuenta). */
-  const cobrarCuenta = (plan: PlanCobro) => {
-    if (lineas.length) return avisar("Termine o ponga en pausa la venta actual antes de cobrar la cuenta.");
-    const nuevas: Linea[] = [];
-    const faltan: string[] = [];
-    for (const it of plan.items) {
-      const prod = idx?.porId.get(it.presentacionId);
-      if (!prod) faltan.push(it.presentacionId); else nuevas.push({ prod, cantidad: it.cantidad });
-    }
-    if (faltan.length) return avisar("Hay productos de la cuenta que no están en el catálogo de esta caja. Actualice el catálogo.");
-    setLineas(nuevas); setSel(nuevas.length - 1); setCliente(null); setNotas(`Cuenta ${plan.titulo}`);
-    setCuentaActiva(plan);
-    // Una sola venta: se abre de una vez el cobro normal de la caja. Dividida: queda la parte cargada en el carrito
-    setModal(plan.partes === 1 || plan.directo ? "cobro" : null);
-    avisar(plan.partes > 1 ? `${plan.titulo}: parte ${plan.parte} de ${plan.partes}. Cobre para continuar.` : `${plan.titulo} cargada. Cobre para cerrarla.`, "ok");
-  };
 
   const facturarPedido = async (p: PedidoDetalle) => {
     if (lineas.length) return avisar("Termine o ponga en pausa la venta actual antes de facturar el pedido.");
@@ -839,8 +815,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
                 ["Facturas y devolución", () => setModal("facturasPin"), false],
                 ["Pago de factura", () => setModal("pagoFactura"), false],
                 ["Salida de efectivo", () => setModal("salida"), false],
-                ...(tieneMesas(config.tipoNegocio, config.modulosExtra) ? [["Mesas y cuentas", () => setModal("cuentas"), false] as const, ["Barra", () => setModal("barra"), false] as const] : []),
-                ...(config.aforoActivo ? [[etiquetaAforo(aforo), () => setModal("aforo"), false] as const] : []),
                 ...(config.modulos.delivery.activo ? [["Delivery", () => setModal("delivery"), false] as const] : []),
                 ["Cerrar turno", () => setModal("turno"), false],
               ] as const).map(([t, f, d]) => (
@@ -851,9 +825,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
             <div className="pv-atajos pv-atajos-min" aria-label="Acciones de la venta">
               <button disabled={!lineas.length} onClick={pausar}>Suspender</button>
               <button onClick={() => setModal("pausadas")}>Retomar{pausadas.length ? ` (${pausadas.length})` : ""}</button>
-              {tieneMesas(config.tipoNegocio, config.modulosExtra) && <button onClick={() => setModal("cuentas")}>Mesas y cuentas</button>}
-              {tieneMesas(config.tipoNegocio, config.modulosExtra) && <button onClick={() => setModal("barra")}>Barra</button>}
-              {config.aforoActivo && <button className={aforoLleno(aforo) ? "error" : ""} onClick={() => setModal("aforo")}>{etiquetaAforo(aforo)}</button>}
               {verCatalogo
                 ? <button className={cdAbierto ? "activo" : cupon ? "con-cupon" : ""} onClick={() => { setMasAbierto(false); setCdAbierto((v) => !v); }} aria-expanded={cdAbierto}>Cupón / Desc.</button>
                 : <button onClick={() => setModal("turno")}>Cerrar turno</button>}
@@ -950,7 +921,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
       {modal === "cobro" && cot.r && (
         <Cobro
           ajustes={ajustes} usuario={usuario} cliente={cliente} cupon={cupon} total={cot.r.totales.total}
-          propinaPct={config.propinaPct ?? 10} propinaLegal={cuentaActiva ? new Decimal(cot.r.totales.subtotal).mul((config.propinaPct ?? 10) / 100).toDecimalPlaces(2).toFixed(2) : undefined}
           items={lineas.map((l) => ({ presentacionId: l.prod.presentacionId, cantidad: l.cantidad, descuentoManual: l.descuentoManual, precioVariable: l.precioVariable, precioNuevo: l.precioCambiado }))}
           aprobacionDescuento={lineas.some((l) => l.descuentoManual) ? aprobacion?.token : undefined}
           motivoDescuento={lineas.filter((l) => l.motivoDescuento).map((l) => `${l.prod.nombre}: ${l.motivoDescuento}`).join("; ") || undefined}
@@ -978,14 +948,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           conVales={lineas.some((l) => Number(l.prod.valeConsumos ?? 0) > 0)}
           onVendido={(r, op) => {
             clienteOmitido.current = false;
-            if (config.aforoActivo) setTimeout(() => void recargarAforo(), 800);
-            const cta = cuentaActiva;
-            if (cta) { // las líneas de la cuenta quedan ligadas a esta venta; si faltan partes, se vuelve a la cuenta
-              const avisarCobrada = (n: number) => api<{ estado: string }>(ajustes.servidor, `/cajas/${ajustes.cajaId}/cuentas/${cta.cuentaId}/cobrada`, { cuerpo: { ventaId: r.id, lineaIds: cta.lineaIds } })
-                .then((c) => { if (c.estado === "ABIERTA" || (tieneMesas(config.tipoNegocio, config.modulosExtra))) setModal("cuentas"); })
-                .catch(() => { if (n > 0) setTimeout(() => avisarCobrada(n - 1), 5000); });
-              avisarCobrada(5);
-            }
             const ped = pedidoActivo;
             if (ped) { // el pedido queda facturado; si falla el aviso se reintenta unas veces
               const avisarFacturado = (n: number) => api(ajustes.servidor, `/cajas/${ajustes.cajaId}/pedidos/${ped.id}/facturado`, { cuerpo: { ventaId: r.id } })
@@ -1001,12 +963,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
             else { setTicketAuto(r); setConfirmacion({ titulo: "Venta registrada", cambio: cambioAviso, nota: null }); }
             existenciasRef.current().catch(() => {}); }}
         />
-      )}
-      {modal === "aforo" && <Aforo ajustes={ajustes} aforo={aforo} onCambio={ponerAforo} onCerrar={() => setModal(null)} />}
-      {modal === "barra" && <Barra ajustes={ajustes} onCerrar={() => setModal(null)} />}
-      {modal === "cuentas" && idx && catalogo && (
-        <Cuentas ajustes={ajustes} config={config} catalogo={catalogo} nivel={nivelPrecio}
-          usuarioNombre={usuario.nombre} onCobrar={cobrarCuenta} onCerrar={() => setModal(null)} />
       )}
       {modal === "porCobrar" && (
         <PanelPorCobrar ajustes={ajustes} permitirSin={!!config.funciones?.sinComprobante} onCerrar={() => setModal(null)}
