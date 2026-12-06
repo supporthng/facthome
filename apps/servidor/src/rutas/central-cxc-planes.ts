@@ -216,7 +216,7 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA", "CHEQUE"]), referencia: z.string().trim().max(40).optional(), sucursalId: uuid.optional(),
   });
   /** Registra el pago a la factura del contrato y emite su recibo. `marcar`: el abono queda marcado con el contrato (no se aplica a cuotas por orden). */
-  const pagarFactura = async (c: Tx, p: ContratoBase & { numero: number }, empresaId: string, usuarioId: string, monto: Decimal, b: z.infer<typeof Pago>, notas: string, marcar: boolean) => {
+  const pagarFactura = async (c: PoolClient, p: ContratoBase & { numero: number }, empresaId: string, usuarioId: string, monto: Decimal, b: z.infer<typeof Pago>, notas: string, marcar: boolean) => {
     if (!p.venta_id) throw new ErrorNegocio("Este contrato es de la deuda general del cliente: registre el pago con «Abono»");
     const saldo = new Decimal((await c.query("SELECT COALESCE(SUM(monto), 0) AS s FROM cxc_movimientos WHERE cliente_id = $1", [p.cliente_id])).rows[0].s);
     const suc = b.sucursalId ?? await sucursalDe(c, empresaId);
