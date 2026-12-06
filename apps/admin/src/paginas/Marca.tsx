@@ -174,7 +174,7 @@ export function Marca() {
             <div className="prev-contenido">
               <b>Resumen</b>
               <span className="prev-kpi"><small>Venta de hoy</small><b>RD$48,250</b></span>
-              <span className="prev-boton" style={{ background: ta["--primario"], color: ta["--texto-sobre-primario"] }}>Nueva oferta</span>
+              <span className="prev-boton" style={{ background: ta["--primario"], color: ta["--texto-sobre-primario"] }}>Nueva venta</span>
             </div>
           </div>
           <p className="suave pequeno" style={{ marginTop: 16 }}>Ticket (impresora térmica)</p>

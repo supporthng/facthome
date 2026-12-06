@@ -4,7 +4,7 @@ import { Aviso, Encabezado } from "../ui";
 
 /**
  * Pantalla del cliente: segunda pantalla de la caja que muestra lo que se digita y el total a pagar.
- * Mientras no se cobra presenta las ofertas del negocio que se arman aquí.
+ * Mientras no se cobra presenta los anuncios del negocio que se arman aquí (en los datos se llaman «ofertas»).
  */
 interface Oferta { id: string; titulo: string; texto: string; precio: string; imagen: string | null; activa: boolean; desde: string | null; hasta: string | null }
 interface Datos { activa: boolean; bienvenida: string; segundos: number; ofertas: Oferta[] }
@@ -66,7 +66,7 @@ export function PantallaCliente() {
 
   return (
     <>
-      <Encabezado titulo="Pantalla del cliente" descripcion="Segunda pantalla de la caja: muestra al cliente los productos que se digitan y el monto a pagar. Mientras no se cobra, presenta las ofertas creadas en Ofertas y los anuncios propios de aquí.">
+      <Encabezado titulo="Pantalla del cliente" descripcion="Segunda pantalla de la caja: muestra al cliente los productos que se digitan y el monto a pagar. Mientras no se cobra, presenta los anuncios que se arman aquí.">
         <button className="boton primario" disabled={guardando} onClick={guardar}>Guardar</button>
       </Encabezado>
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
@@ -74,20 +74,20 @@ export function PantallaCliente() {
 
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Cómo se ve</h3>
-        <label className="check"><input type="checkbox" checked={f.activa} onChange={(e) => setF({ ...f, activa: e.target.checked })} /> Mostrar las ofertas mientras no se cobra</label>
+        <label className="check"><input type="checkbox" checked={f.activa} onChange={(e) => setF({ ...f, activa: e.target.checked })} /> Mostrar los anuncios mientras no se cobra</label>
         <div className="dos-col">
-          <label className="campo"><span>Mensaje de bienvenida (si no hay ofertas)</span><input maxLength={80} placeholder="Bienvenido a su tienda" value={f.bienvenida} onChange={(e) => setF({ ...f, bienvenida: e.target.value })} /></label>
-          <label className="campo"><span>Segundos por oferta</span><input type="number" min={4} max={60} value={f.segundos} onChange={(e) => setF({ ...f, segundos: Math.max(4, Math.min(60, Number(e.target.value) || 10)) })} /></label>
+          <label className="campo"><span>Mensaje de bienvenida (si no hay anuncios)</span><input maxLength={80} placeholder="Bienvenido a su tienda" value={f.bienvenida} onChange={(e) => setF({ ...f, bienvenida: e.target.value })} /></label>
+          <label className="campo"><span>Segundos por anuncio</span><input type="number" min={4} max={60} value={f.segundos} onChange={(e) => setF({ ...f, segundos: Math.max(4, Math.min(60, Number(e.target.value) || 10)) })} /></label>
         </div>
         <p className="suave pequeno" style={{ marginBottom: 0 }}>En cada caja se abre con el botón «Pantalla del cliente». En la aplicación de escritorio se abre sola si el equipo tiene un segundo monitor.</p>
       </div>
 
       <div className="panel">
         <div className="fila-acciones" style={{ marginTop: 0 }}>
-          <h3 style={{ margin: 0 }}>Anuncios propios ({f.ofertas.length} de 10)</h3><span className="flex" />
-          <button className="boton" disabled={f.ofertas.length >= 10} onClick={agregar}>Agregar oferta</button>
+          <h3 style={{ margin: 0 }}>Anuncios ({f.ofertas.length} de 10)</h3><span className="flex" />
+          <button className="boton" disabled={f.ofertas.length >= 10} onClick={agregar}>Agregar anuncio</button>
         </div>
-        {!f.ofertas.length && <p className="suave">Aún no hay ofertas propias de esta pantalla. Las ofertas que creas en Ofertas (vigentes hoy) se presentan solas; aquí solo agregas anuncios con imagen.</p>}
+        {!f.ofertas.length && <p className="suave">Aún no hay anuncios en esta pantalla.</p>}
         {f.ofertas.map((o, i) => (
           <div key={o.id} className="seg-fila" style={{ alignItems: "flex-start", gap: 16 }}>
             <div style={{ width: 150, flexShrink: 0 }}>
@@ -113,7 +113,7 @@ export function PantallaCliente() {
                 <label className="check"><input type="checkbox" checked={o.activa} onChange={(e) => cambiar(o.id, { activa: e.target.checked })} /> Activa</label>
                 <button className="boton" disabled={i === 0} onClick={() => mover(i, -1)}>↑</button>
                 <button className="boton" disabled={i === f.ofertas.length - 1} onClick={() => mover(i, 1)}>↓</button>
-                <button className="boton" onClick={() => quitar(o.id)}>Quitar oferta</button>
+                <button className="boton" onClick={() => quitar(o.id)}>Quitar anuncio</button>
               </div>
             </div>
           </div>

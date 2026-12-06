@@ -8,7 +8,7 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
                          ☁️  NUBE  (MODO=central)
    ┌──────────────────────────────────────────────────────────┐
    │  FactHome Administración  (/admin, web instalable)          │
-   │  Sucursales · Inventario · Precios · Ofertas · Traspasos  │
+   │  Sucursales · Inventario · Precios · Traspasos            │
    │  Facturación electrónica · Entregas · Reportes · Marca    │
    └──────────────────────────▲───────────────────────────────┘
                               │ sincronización
@@ -28,7 +28,7 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
 | `apps/servidor` | API (Fastify + PostgreSQL). Corre en cada sucursal y en la nube; `MODO` decide qué expone. Sirve también las apps web. |
 | `apps/terminal` | **Solo facturar**: escaneo, cobro, pausas, descuentos y anulaciones con aprobación, ticket con QR. |
 | `apps/admin` | **Gestión del negocio**, sin facturación. Web instalable en computadora o celular (PWA). |
-| `packages/compartido` | Motor único de precios, ofertas, cupones, impuestos y colores: la terminal y el servidor calculan exactamente igual. |
+| `packages/compartido` | Motor único de precios, descuentos, impuestos y colores: la terminal y el servidor calculan exactamente igual. |
 | `db/migrations` | Esquema de base de datos, versionado. Se aplica solo al arrancar el servidor. |
 
 ## Reglas del negocio implementadas
@@ -51,10 +51,7 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
   - *Cuadre de caja del día*: todos los turnos de la caja, vendido y diferencias.
 - **Clientes en caja** (F4): con la opción **Factura con comprobante fiscal** (encendida por defecto) el RNC o la cédula es obligatorio, se revisa el dígito verificador de la DGII y el cobro sale como crédito fiscal (E31); sin comprobante, el documento es opcional. Al escribir el RNC o la cédula, **el nombre se completa solo con el padrón de la DGII** y avisa si el contribuyente está suspendido o dado de baja. Siempre entran con **Precio 1**; pasar a Precio 2 o 3 requiere el PIN de un supervisor (permiso `cliente.precio`) y queda auditado.
 - **Tarjeta**: sin el número de aprobación del voucher no se factura; se imprime en la factura. Botón "Todo con tarjeta" y pago mixto.
-- **Oferta agotada**: aviso grande en el centro de **todas** las cajas (cada caja revisa cada 10 s), no solo en la que vendió la última unidad.
 - Pago mixto (efectivo, tarjeta, transferencia, crédito), cambio, factura de consumo o de crédito fiscal.
-- Ofertas automáticas (%, precio especial, 2x1/3x2, por volumen, por horario y días) y cupones.
-- **Ofertas con tope de unidades** ("20 whiskies a 800"): al venderse el tope la caja avisa "se acabó la oferta" y cobra el resto a precio normal. Se cuenta por sucursal y se bloquea al cobrar para que dos cajas no vendan la misma unidad.
 
 **Inventario**
 - Cada sucursal tiene su propio inventario, administrado desde la central.
@@ -65,7 +62,6 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
 **Compras (Administración › Compras)**
 - Factura del proveedor (NCF, número, contado o crédito): entra al inventario por el kardex y recalcula el costo promedio.
 - Cada línea puede marcarse **en oferta del proveedor** con su costo normal: el sistema guarda a cuánto se compró en oferta y lo muestra al comprar de nuevo (con la diferencia contra la última compra) y al crear ofertas de venta ("¿hasta dónde puede bajar?": precio normal, costo promedio, última compra normal y última en oferta, cada uno con botón "Usar").
-- Ofertas con botones de vigencia (Hoy, Esta semana, Fin de semana, 7 días, Este mes) y tope sugerido con las unidades compradas en oferta.
 
 **Productos (Administración › Productos)**
 - Ficha completa: tipo (inventariable, servicio, combo), marca, nombre corto para el ticket, ITBIS, presentaciones con varios códigos de barra.
@@ -107,10 +103,10 @@ El servidor lee el archivo `.env` de la carpeta del proyecto; ahí se cambia el 
 
 PIN de demostración: **4321** (supervisor Carlos) · **1234** (administrador).
 
-Códigos para probar: cerveza `7460002000016` (6 o más con precio por volumen), refresco `7460003000015` (2x1), ron `7460001000017`, arroz `7460004000014`, salami por peso `2001230012359`. Cupón: `BIENVENIDO`.
+Códigos para probar: cerveza `7460002000016`, refresco `7460003000015`, ron `7460001000017`, arroz `7460004000014`, salami por peso `2001230012359`.
 
 ```bash
-npm test         # pruebas del motor de precios, impuestos, ofertas y colores
+npm test         # pruebas del motor de precios, impuestos y colores
 ```
 
 ## Instalar en una sucursal (Windows)
@@ -143,7 +139,7 @@ Cada sucursal tiene **su propio servidor con su propia base de datos**: las caja
 ```
             Central (nube)                                     Servidor de la sucursal
   ┌──────────────────────────────┐   cada 15 s   ┌──────────────────────────────────────┐
-  │ productos · precios · ofertas │ ── BAJA ───►  │ catálogo de las cajas                 │
+  │ productos · precios           │ ── BAJA ───►  │ catálogo de las cajas                 │
   │ clientes · usuarios · e-NCF   │               │                                       │
   │ traspasos/compras/ajustes  ───┼─ kardex ───►  │ existencias de esta sucursal          │
   │                               │               │                                       │
@@ -152,7 +148,7 @@ Cada sucursal tiene **su propio servidor con su propia base de datos**: las caja
   └──────────────────────────────┘               └──────────────────────────────────────┘
 ```
 
-- **Quién manda en qué**: la central es dueña de los datos maestros (productos, precios, ofertas, usuarios, rangos de e-NCF) y de los movimientos de inventario que se hacen en la oficina (compras, traspasos, ajustes, conteos). Cada sucursal es dueña de lo que pasa en sus cajas (ventas, turnos, cierres, el contador de e-NCF).
+- **Quién manda en qué**: la central es dueña de los datos maestros (productos, precios, usuarios, rangos de e-NCF) y de los movimientos de inventario que se hacen en la oficina (compras, traspasos, ajustes, conteos). Cada sucursal es dueña de lo que pasa en sus cajas (ventas, turnos, cierres, el contador de e-NCF).
 - **Subida**: cada venta escribe, en la misma transacción, su paquete completo en `sync_outbox` (venta, líneas, pagos, kardex, e-CF). El servidor lo sube por lotes a `POST /central/sync/subir`; lo que la central confirma se marca como enviado y lo que falla se reintenta. **Sin internet se sigue vendiendo**: la cola crece y se vacía sola al volver la conexión.
 - **Bajada**: `GET /central/sync/cambios` entrega lo que cambió desde la última versión (cada tabla maestra lleva un número de versión global) y los movimientos de kardex de esa sucursal. Se aplica todo en una sola transacción; filas iguales no se reescriben (así las cajas no recargan el catálogo sin motivo).
 - **Inventario**: el kardex es la unidad que viaja. Cada movimiento tiene un id único y se aplica **una sola vez** en cada lado, así la existencia de cada sucursal es la misma en la central y en su servidor. Reenviar o volver a bajar todo no duplica nada.
@@ -191,7 +187,7 @@ Un servidor nuevo arranca con la base vacía y baja todo de la central (producto
 
 - La caja guarda en su propio disco (IndexedDB) el catálogo, la configuración, el turno y la pantalla misma (el instalador de la caja habilita esto en su perfil del navegador). Aunque el servidor esté apagado, **la caja abre y vende**.
 - Aviso rojo fijo y visible: *"SIN CONEXIÓN CON EL SERVIDOR desde las 4:15 p. m. · Siga vendiendo…"* con cuántas ventas lleva guardadas.
-- Sin servidor solo se emite **factura de consumo (E32) al contado** (efectivo, tarjeta, transferencia). No hay crédito fiscal (E31), ventas a crédito, cupones, descuentos ni cierre de turno.
+- Sin servidor solo se emite **factura de consumo (E32) al contado** (efectivo, tarjeta, transferencia). No hay crédito fiscal (E31), ventas a crédito, descuentos ni cierre de turno.
 - Cada caja tiene **apartados 30 e-NCF E32** que se reponen solos mientras hay servidor. La factura sale con su e-NCF y la leyenda *"Emitida en contingencia · firma electrónica pendiente"*. Al volver el servidor, la caja manda sus ventas en orden (sin duplicar), el servidor las registra con su hora real, las firma y las envía a la DGII.
 - Si el servidor se reinicia y nadie había entrado, entran sin servidor solo quienes ya usaron esa caja (el PIN se verifica en la caja).
 - ⚠️ **Confirmar con la DGII o el PSE** que este procedimiento de contingencia (ticket sin código de seguridad, firmado después) es aceptable, y reportar los e-NCF apartados que nunca se usen.
@@ -348,7 +344,7 @@ SERVIDORES DE SUS SUCURSALES (MODO=sucursal) + cajas
 
 Cada servidor de sucursal sirve también la administración en `http://<servidor>:3000/admin/`, con las
 mismas rutas `/central/*` sobre su base local y limitada a esa sucursal (`SUCURSAL_ID`).
-- Lo que se cambia ahí (catálogo, precios, ofertas, usuarios, roles, marca, almacenes, compras, ajustes,
+- Lo que se cambia ahí (catálogo, precios, usuarios, roles, marca, almacenes, compras, ajustes,
   conteos y sus movimientos de inventario) lo anota un disparador en `sync_outbox` como `local:<tabla>`
   (migración 0030; solo con `facthome.modo=sucursal` y nunca al aplicar cambios de la nube) y sube con la
   sincronización. La nube lo aplica con `sync/subida-local.ts`: gana el más reciente, los documentos se

@@ -97,10 +97,6 @@ const REPORTES: Record<string, { vista: string; fecha?: boolean; sucursal?: bool
   "reposicion": { vista: "rpt_reposicion", sucursal: true, orden: "dias_de_inventario NULLS LAST, sugerido_comprar DESC" },
   "perdidas": { vista: "rpt_perdidas", fecha: true, sucursal: true, orden: "fecha DESC" },
   "ajustes": { vista: "rpt_ajustes", fecha: true, sucursal: true, orden: "fecha DESC, numero DESC" },
-  "ofertas": { vista: "rpt_ofertas", fecha: true, sucursal: true, orden: "fecha DESC" },
-  // Una fila por oferta y producto del período (se agrupa en el manejador de abajo)
-  "ofertas-vendidas": { vista: "rpt_ofertas_vendidas", fecha: true, sucursal: true },
-  "cupones": { vista: "rpt_cupones", orden: "usos DESC" },
   "traspasos": { vista: "rpt_traspasos", orden: "enviado_en DESC" },
   "saldo-clientes": { vista: "rpt_saldo_clientes", orden: "saldo DESC" },
   "historial-ventas": { vista: "rpt_historial_ventas", fecha: true, sucursal: true, orden: "fecha DESC, hora DESC" },
@@ -646,17 +642,6 @@ export async function rutasCentralInventario(app: FastifyInstance) {
       );
       return f.formato === "csv" ? enviarCsv(rep, nombre, v.rows) : v.rows;
     }
-    if (nombre === "ofertas-vendidas") {
-      const v = await pool.query(
-        `SELECT oferta, sku, producto, COUNT(DISTINCT venta_id)::int AS facturas, SUM(unidades) AS unidades, SUM(venta_total) AS venta_total,
-                SUM(descuento_dado) AS descuento_dado, SUM(costo) AS costo, SUM(venta_neta) - SUM(costo) AS utilidad,
-                CASE WHEN SUM(venta_neta) = 0 THEN NULL ELSE ROUND(100 * (SUM(venta_neta) - SUM(costo)) / SUM(venta_neta), 2) END AS margen_pct
-           FROM ${def.vista} ${cond.length ? "WHERE " + cond.join(" AND ") : ""}
-          GROUP BY oferta_id, oferta, producto_id, sku, producto ORDER BY SUM(unidades) DESC, oferta, producto LIMIT 5000`,
-        params,
-      );
-      return f.formato === "csv" ? enviarCsv(rep, nombre, v.rows) : v.rows;
-    }
     if (nombre === "consumo-insumos") {
       const v = await pool.query(
         `SELECT sku, nombre, unidad, SUM(consumo_teorico) AS consumo_teorico, SUM(mermas) AS mermas,
@@ -741,7 +726,7 @@ export async function rutasCentralInventario(app: FastifyInstance) {
  * Borrados profundos de Seguridad. Nunca tocan facturas, ventas, e-CF ni secuencias NCF.
  *  HISTORIAL: existencias en cero y borra el kardex de la sucursal (el trigger de inmutabilidad se suspende solo dentro de esta transacción).
  *  PRODUCTOS: además borra los productos sin ventas, compras, pedidos ni cotizaciones; los que sí tienen se dan de baja (inactivos).
- *  CATALOGO: además borra categorías, ofertas y conteos/transferencias/ajustes de esos productos.
+ *  CATALOGO: además borra categorías y conteos/transferencias/ajustes de esos productos.
  */
 async function borrarProfundo(c: PoolClient, empresa: string, sucursalId: string, alcance: "HISTORIAL" | "PRODUCTOS" | "CATALOGO", usuarioId: string, motivo: string) {
   const s = await c.query("SELECT 1 FROM sucursales WHERE id = $1 AND empresa_id = $2", [sucursalId, empresa]);
@@ -767,7 +752,6 @@ async function borrarProfundo(c: PoolClient, empresa: string, sucursalId: string
       await q(`DELETE FROM ${t} WHERE producto_id IN (${ids})`);
     }
     await q(`DELETE FROM producto_componentes WHERE combo_id IN (${ids}) OR componente_id IN (${ids})`);
-    await q(`DELETE FROM oferta_alcance WHERE producto_id IN (${ids}) OR presentacion_id IN (${pres})`);
     for (const t of ["codigos_barra", "precios", "historial_precios"]) await q(`DELETE FROM ${t} WHERE presentacion_id IN (${pres})`);
     await q(`DELETE FROM presentaciones WHERE producto_id IN (${ids})`);
     const del = await q(`DELETE FROM productos WHERE id IN (${ids})`);
@@ -775,7 +759,6 @@ async function borrarProfundo(c: PoolClient, empresa: string, sucursalId: string
     const baja = await c.query("UPDATE productos SET activo = FALSE WHERE empresa_id = $1 AND activo", [empresa]);
     out.productosDadosDeBaja = baja.rowCount ?? 0;
     if (alcance === "CATALOGO") {
-      await c.query("DELETE FROM oferta_alcance WHERE categoria_id IN (SELECT id FROM categorias WHERE empresa_id = $1)", [empresa]);
       await c.query("UPDATE productos SET categoria_id = NULL WHERE empresa_id = $1", [empresa]);
       await c.query("UPDATE categorias SET padre_id = NULL WHERE empresa_id = $1", [empresa]);
       const cat = await c.query("DELETE FROM categorias WHERE empresa_id = $1", [empresa]);

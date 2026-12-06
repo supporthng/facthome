@@ -19,7 +19,7 @@ const AREAS: Area[] = [
       { i: "↩️", t: "Anular o corregir facturas", d: "Con motivo y PIN se emite la nota de crédito, vuelve el inventario y se registra la devolución. «Corregir» recarga los productos para facturar de nuevo." },
       { i: "🧮", t: "Cuadre y cierre de turno", d: "Reporte X en cualquier momento y cierre con conteo ciego de billetes y monedas; el sistema muestra faltante o sobrante al final.", l: ["Cuadre de caja del día", "Impresión para firmar"] },
       { i: "👤", t: "Clientes en caja", d: "Factura con comprobante fiscal: el RNC o la cédula es obligatorio y se verifica con el dígito de la DGII. El cliente trae su nivel de precio." },
-      { i: "🖥️", t: "Pantalla del cliente", d: "Segunda pantalla con los productos, el total y las ofertas del negocio." },
+      { i: "🖥️", t: "Pantalla del cliente", d: "Segunda pantalla con los productos, el total y los anuncios del negocio." },
     ],
   },
   {
@@ -52,14 +52,12 @@ const AREAS: Area[] = [
     ],
   },
   {
-    id: "precios", nombre: "Precios y ofertas", titulo: "Precios al instante y promociones que se controlan solas",
-    intro: "Un solo motor calcula precios, ofertas, cupones e impuestos: la caja y el servidor dan exactamente el mismo resultado.",
+    id: "precios", nombre: "Precios", titulo: "Precios al instante, por nivel y por cliente",
+    intro: "Un solo motor calcula precios, descuentos e impuestos: la caja y el servidor dan exactamente el mismo resultado.",
     tarjetas: [
       { i: "💲", t: "Tres niveles de precio", d: "Defínalos por monto o por porcentaje de ganancia sobre el costo, con redondeo. Si el costo cambia, el sistema avisa y recalcula." },
       { i: "📈", t: "Ganancia y margen", d: "ITBIS desglosado, ganancia, margen sobre la venta, alerta de precio bajo el costo e historial de cambios con usuario." },
       { i: "🏬", t: "Precios por sucursal (opcional)", d: "Apagado por defecto: todas venden al precio general. Si lo activa, cada tienda puede tener los suyos." },
-      { i: "🎁", t: "Ofertas", d: "Porcentaje, precio especial, 2x1 y 3x2, por volumen, por horario y días, y cupones.", l: ["Vigencia con un clic: hoy, fin de semana, este mes"] },
-      { i: "🔟", t: "Ofertas con tope de unidades", d: "«20 whiskies a 800»: al agotarse, la caja avisa en todas las cajas y cobra el resto a precio normal." },
       { i: "📱", t: "Verificador de precios", d: "Pantallas en la tienda (Android y Windows) y consulta desde el celular del cliente con un QR que solo responde dentro de la tienda." },
     ],
   },
@@ -151,6 +149,6 @@ export const PAGINA_FUNCIONES = documento({
   ruta: "/funciones",
   activa: "funciones",
   titulo: "Funciones · FactHome",
-  descripcion: "Todo lo que hace FactHome: caja rápida, inventario, precios y ofertas, facturación electrónica e-CF de la DGII, ventas a plazos, varias sucursales y seguridad.",
+  descripcion: "Todo lo que hace FactHome: caja rápida, inventario, precios, facturación electrónica e-CF de la DGII, ventas a plazos, varias sucursales y seguridad.",
   cuerpo,
 });

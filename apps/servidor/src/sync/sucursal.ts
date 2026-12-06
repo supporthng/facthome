@@ -15,7 +15,7 @@ import { correoListo } from "../correo/transporte.js";
  *   1. SUBE lo pendiente de sync_outbox (ventas, turnos, clientes nuevos,
  *      estado de los e-CF...) en lotes. Lo que la central confirma se marca
  *      como enviado; lo que falla se reintenta en la próxima vuelta.
- *   2. BAJA de la central todo lo que cambió (precios, productos, ofertas,
+ *   2. BAJA de la central todo lo que cambió (precios, productos,
  *      clientes, usuarios, secuencias e-CF) y los movimientos de inventario
  *      que la central registró para esta sucursal (traspasos, compras,
  *      ajustes). Se aplica todo en una sola transacción.

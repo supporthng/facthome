@@ -83,31 +83,7 @@ export async function rutasTurnos(app: FastifyInstance) {
     const c = r.rows[0];
     const propia = sucursalPropia();
     if (propia && c.sucursalId !== propia) throw new ErrorNegocio("Esa caja es de otra sucursal: esta PC está conectada al servidor equivocado.", 409);
-    // La pantalla del cliente también presenta las ofertas creadas en Ofertas (las vigentes de esta sucursal), tras las que armó a mano
-    const creadas = await pool.query(
-      `SELECT o.id, o.nombre, o.tipo, o.valor::text, o.lleva, o.paga, o.cantidad_minima::text AS "cantidadMinima",
-              to_char(o.inicia_en AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS desde,
-              to_char((o.termina_en - interval '1 second') AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS hasta
-         FROM ofertas o
-        WHERE o.empresa_id = $1 AND o.activo AND now() >= o.inicia_en AND now() < o.termina_en
-          AND (o.sucursales IS NULL OR $2::uuid = ANY(o.sucursales))
-          AND (o.dias_semana IS NULL OR extract(dow FROM now() AT TIME ZONE 'America/Santo_Domingo')::int = ANY(o.dias_semana))
-          AND (o.hora_desde IS NULL OR o.hora_hasta IS NULL OR (CASE WHEN o.hora_desde <= o.hora_hasta
-                 THEN (now() AT TIME ZONE 'America/Santo_Domingo')::time >= o.hora_desde AND (now() AT TIME ZONE 'America/Santo_Domingo')::time < o.hora_hasta
-                 ELSE (now() AT TIME ZONE 'America/Santo_Domingo')::time >= o.hora_desde OR (now() AT TIME ZONE 'America/Santo_Domingo')::time < o.hora_hasta END))
-        ORDER BY o.prioridad DESC, o.termina_en LIMIT 10`, [c.empresaId, c.sucursalId]);
-    const texto = (o: any) =>
-      o.tipo === "PORCENTAJE" ? `${Number(o.valor)}% de descuento`
-      : o.tipo === "PRECIO_ESPECIAL" ? `Precio especial ${formatoRD(o.valor)}`
-      : o.tipo === "LLEVA_PAGA" ? `Lleve ${o.lleva}, pague ${o.paga}`
-      : o.tipo === "PAQUETE" ? `${o.lleva} por ${formatoRD(o.valor)}`
-      : `Desde ${Number(o.cantidadMinima)} unidades a ${formatoRD(o.valor)} c/u`;
-    const pc = c.marca?.pantallaCliente ?? {};
-    const marca = { ...c.marca, pantallaCliente: { ...pc, ofertas: [
-      ...(pc.ofertas ?? []),
-      ...creadas.rows.map((o) => ({ id: o.id, titulo: o.nombre, texto: texto(o), precio: "", imagen: null, activa: true, desde: o.desde, hasta: o.hasta })),
-    ] } };
-    return { ...c, marca,
+    return { ...c,
       funciones: { sinComprobante: await funcionHabilitada(c.empresaId, "venta_sin_comprobante") } };
   });
 

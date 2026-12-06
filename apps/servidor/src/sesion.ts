@@ -93,7 +93,7 @@ export const PERMISOS: { id: string; grupo: "Caja" | "Administración"; nombre: 
   { id: "venta.credito", grupo: "Caja", nombre: "Vender a crédito (sin este permiso la caja pide el PIN de un supervisor)" },
   { id: "cxc.abono", grupo: "Caja", nombre: "Cobrar abonos de clientes a crédito" },
   { id: "admin.productos", grupo: "Administración", nombre: "Productos, categorías y proveedores" },
-  { id: "admin.precios", grupo: "Administración", nombre: "Precios y ofertas" },
+  { id: "admin.precios", grupo: "Administración", nombre: "Precios" },
   { id: "admin.compras", grupo: "Administración", nombre: "Registrar compras" },
   { id: "admin.inventario", grupo: "Administración", nombre: "Ajustes, conteos y mínimos" },
   { id: "admin.traspasos", grupo: "Administración", nombre: "Pedidos y despacho de traspasos" },
@@ -142,7 +142,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/traspasos\/[^/]+\/recibir$/.test(ruta)) return "admin.recibir";
   const mapa: [RegExp, string][] = [
     [/^\/central\/(productos|categorias|proveedores|colecciones)/, "admin.productos"],
-    [/^\/central\/(precios|niveles-precio|ofertas|cupones|empresa\/precios-por-sucursal)/, "admin.precios"],
+    [/^\/central\/(precios|niveles-precio|empresa\/precios-por-sucursal)/, "admin.precios"],
     [/^\/central\/(compras|ordenes-compra)/, "admin.compras"],
     [/^\/central\/(inventario|ajustes|conteos|productos-existencia|ubicaciones)/, "admin.inventario"],
     [/^\/central\/(traspasos|pedidos-sucursal)/, "admin.traspasos"],

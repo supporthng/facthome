@@ -45,11 +45,10 @@ export const PROPUESTAS: PropuestaTipo[] = [
     id: "ESTANDAR", slug: "tienda", nombre: "FactHome Comercio",
     para: "Para minimarkets, colmados, licorerías, supermercados y tiendas en general",
     titulo: "Venda más rápido y tenga su inventario bajo control",
-    resumen: "Punto de venta e inventario para comercios: caja ágil con lector de código de barras, precios por nivel, ofertas y facturación electrónica.",
+    resumen: "Punto de venta e inventario para comercios: caja ágil con lector de código de barras, precios por nivel y facturación electrónica.",
     retos: [
       { t: "Cajas lentas y errores al cobrar", d: "Con el escaneo instantáneo y el cálculo automático de ITBIS, la fila se mueve y el cajero no se equivoca." },
       { t: "No saber cuánto tiene ni cuánto gana", d: "Existencias por sucursal, kardex y margen de ganancia a la vista antes de fijar un precio." },
-      { t: "Promociones que se hacen a mano", d: "2x1, paga 5 lleva 6, precio especial o paquetes: se programan una vez y la caja las aplica sola." },
       { t: "Facturar a la DGII", d: "Comprobantes electrónicos desde la misma caja, con RNC verificado." },
     ],
     areas: [
@@ -57,13 +56,11 @@ export const PROPUESTAS: PropuestaTipo[] = [
         { i: "⚡", t: "Escaneo instantáneo", d: "Lector de código de barras, cantidades con 3*código, etiquetas de balanza y búsqueda por nombre." },
         { i: "💳", t: "Pago mixto", d: "Efectivo, tarjeta, transferencia y crédito en la misma factura, con cambio." },
         { i: "⏸️", t: "Ventas en pausa", d: "Pause una venta y retómela después; sobrevive aunque se reinicie la caja." },
-        { i: "🖥️", t: "Pantalla del cliente", d: "Segunda pantalla con los productos, el total y las ofertas del negocio." },
+        { i: "🖥️", t: "Pantalla del cliente", d: "Segunda pantalla con los productos, el total y los anuncios del negocio." },
       ] },
-      { nombre: "Precios y ofertas", titulo: "Precios al instante y promociones que se aplican solas", intro: "Un solo motor calcula precios, ofertas y cupones: la caja y el servidor dan exactamente el mismo resultado.", tarjetas: [
+      { nombre: "Precios", titulo: "Precios al instante, por nivel y por cliente", intro: "Un solo motor calcula precios y descuentos: la caja y el servidor dan exactamente el mismo resultado.", tarjetas: [
         { i: "💲", t: "Tres niveles de precio", d: "Detalle, mayor y especial; cada cliente trae su nivel y el cajero no tiene que elegirlo." },
         { i: "📈", t: "Ganancia y margen", d: "ITBIS desglosado, margen sobre la venta y alerta de precio bajo el costo." },
-        { i: "🏷️", t: "Ofertas", d: "Porcentaje, precio especial, lleva y paga, por volumen y paquetes («3 por 2,500»), con fechas, horarios y tope de unidades." },
-        { i: "🎟️", t: "Cupones", d: "Cupones con monto o porcentaje, límite de usos y vigencia." },
       ] },
       { nombre: "Inventario y compras", titulo: "Sepa cuánto tiene, dónde está y a cuánto le costó", intro: "Cada sucursal tiene su inventario y todo movimiento queda en el kardex.", tarjetas: [
         { i: "📚", t: "Productos y presentaciones", d: "Ficha completa con varias presentaciones y códigos de barra, marca, ITBIS y foto." },
@@ -78,7 +75,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
         { i: "🧑‍💼", t: "FactHome Vendedor", d: "El vendedor arma la venta desde su PC o su teléfono y la envía a la caja, donde el cajero cobra." },
       ] },
     ],
-    viñetas: ["Cobrar rápido: escáner, pago mixto y ventas en pausa", "Facturar con e-CF ante la DGII desde la misma caja", "Tener el inventario al día, con el costo y la ganancia de cada producto", "Aplicar ofertas, 2x1 y precios por cliente de forma automática", "Seguir vendiendo aunque se caiga el internet", "Controlar varias sucursales, cuadres de caja y permisos con PIN"],
+    viñetas: ["Cobrar rápido: escáner, pago mixto y ventas en pausa", "Facturar con e-CF ante la DGII desde la misma caja", "Tener el inventario al día, con el costo y la ganancia de cada producto", "Aplicar el precio de cada cliente de forma automática", "Seguir vendiendo aunque se caiga el internet", "Controlar varias sucursales, cuadres de caja y permisos con PIN"],
   },
   // ------------------------------------------------------------------------------------------ Mueblería
   {
@@ -112,7 +109,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
       { nombre: "Tienda", titulo: "Y todo el punto de venta", intro: "La mueblería también necesita una caja ágil y un inventario ordenado.", tarjetas: [
         { i: "⚡", t: "Caja rápida", d: "Escaneo, pago mixto, descuentos con PIN y ventas en pausa." },
         { i: "📚", t: "Inventario", d: "Existencias por sucursal, kardex, compras y traspasos entre tiendas y almacenes." },
-        { i: "🏷️", t: "Ofertas y precios", d: "Niveles de precio, ofertas y control de ganancia." },
+        { i: "🏷️", t: "Precios", d: "Niveles de precio y control de ganancia." },
       ] },
     ],
     viñetas: ["Venta a plazos con planes de cuotas, inicial y mora", "Cobranza en ruta y recibos de ingreso", "Entregas con chofer y garantías por número de serie", "Facturación electrónica e inventario por sucursal"],

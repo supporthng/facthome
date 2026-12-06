@@ -164,28 +164,6 @@ export async function semilla() {
     await q("INSERT INTO codigos_barra (codigo, empresa_id, presentacion_id) VALUES ('999',$1,$2)", [DEMO.empresa, variosPres]);
     await q("INSERT INTO precios (id, lista_precio_id, presentacion_id, precio) VALUES ($1,$2,$3,100)", [uuidv7(), DEMO.precio1, variosPres]);
 
-    // Ofertas de ejemplo
-    const oferta = async (nombre: string, campos: Record<string, unknown>, alcance: { producto?: string; presentacion?: string }) => {
-      const id = uuidv7();
-      const cols = Object.keys(campos);
-      await q(
-        `INSERT INTO ofertas (id, empresa_id, nombre, inicia_en, termina_en, ${cols.join(", ")})
-         VALUES ($1, $2, $3, now() - interval '1 day', now() + interval '1 year', ${cols.map((_, i) => `$${i + 4}`).join(", ")})`,
-        [id, DEMO.empresa, nombre, ...Object.values(campos)],
-      );
-      await q("INSERT INTO oferta_alcance (id, oferta_id, producto_id, presentacion_id) VALUES ($1,$2,$3,$4)",
-        [uuidv7(), id, alcance.producto ?? null, alcance.presentacion ?? null]);
-    };
-    await oferta("Cerveza: 6 o más a RD$135", { tipo: "POR_VOLUMEN", valor: 135, cantidad_minima: 6 }, { presentacion: ids["CER001:Unidad"] });
-    await oferta("Refresco 2x1", { tipo: "LLEVA_PAGA", lleva: 2, paga: 1 }, { producto: ids["REF001"] });
-    await oferta("Arroz a precio especial", { tipo: "PRECIO_ESPECIAL", valor: 38 }, { producto: ids["ARR001"] });
-    await oferta("Happy hour: ron 15% (vie y sáb 6-10 pm)",
-      { tipo: "PORCENTAJE", valor: 15, dias_semana: [5, 6], hora_desde: "18:00", hora_hasta: "22:00" }, { producto: ids["RON001"] });
-
-    await q(`INSERT INTO cupones (id, empresa_id, codigo, descripcion, tipo, valor, compra_minima, tope_descuento, usos_maximos, usos_por_cliente)
-             VALUES ($1,$2,'BIENVENIDO','10% en tu compra (mín. RD$500, tope RD$200)','PORCENTAJE',10,500,200,100,NULL)`,
-      [uuidv7(), DEMO.empresa]);
-
     await q("INSERT INTO configuracion_sucursal (sucursal_id) VALUES ($1), ($2)", [DEMO.sucursal, DEMO.sucursal2]);
     // Chofer de las entregas a domicilio
     await q("INSERT INTO repartidores (id, sucursal_id, nombre, telefono, vehiculo) VALUES ($1,$2,'Pedro (motor)','809-555-0303','Motor')",

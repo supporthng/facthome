@@ -17,12 +17,10 @@ export async function datosTicket(c: Pick<PoolClient, "query">, ventaId: string)
     `SELECT v.id, v.numero_interno AS numero, v.numero_documento AS "numeroDocumento", v.tipo_documento AS "tipoDocumento", v.creado_en AS fecha,
             v.subtotal, v.descuento, v.itbis, v.total, v.motivo, v.notas,
             COALESCE((SELECT SUM(cambio) FROM venta_pagos WHERE venta_id = v.id), 0)::text AS cambio,
-            (SELECT jsonb_build_object('codigo', cu.codigo, 'total', u.descuento) FROM cupon_usos u JOIN cupones cu ON cu.id = u.cupon_id WHERE u.venta_id = v.id) AS cupon,
             (SELECT jsonb_agg(jsonb_build_object(
                 'descripcion', i.descripcion, 'cantidad', i.cantidad, 'precio', i.precio_unitario, 'total', i.total,
-                'oferta', o.nombre, 'descuentoOferta', i.descuento_oferta, 'descuentoCupon', i.descuento_cupon,
                 'descuentoManual', i.descuento_manual, 'descuentoNivel', i.descuento_nivel, 'presentacionId', i.presentacion_id) ORDER BY i.linea)
-               FROM venta_items i LEFT JOIN ofertas o ON o.id = i.oferta_id WHERE i.venta_id = v.id) AS lineas,
+               FROM venta_items i WHERE i.venta_id = v.id) AS lineas,
             (SELECT jsonb_agg(jsonb_build_object('formaPago', p.forma_pago, 'monto', p.monto, 'recibido', p.recibido, 'cambio', p.cambio, 'referencia', p.referencia))
                FROM venta_pagos p WHERE p.venta_id = v.id) AS pagos,
             (SELECT jsonb_build_object('encf', d.encf, 'codigoSeguridad', d.codigo_seguridad, 'fechaFirma', d.fecha_firma,
@@ -79,11 +77,9 @@ export async function anularVenta(c: PoolClient, a: { cajaId: string; ventaId: s
 
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, oferta_id, descuento_oferta,
-                              descuento_cupon, lista_precio_id, descuento_manual, unidades_oferta, descuento_nivel)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel)
      SELECT gen_random_uuid(), $1, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-            descuento, tasa_itbis, itbis, total, costo_unitario, oferta_id, descuento_oferta,
-            descuento_cupon, lista_precio_id, descuento_manual, unidades_oferta, descuento_nivel
+            descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel
        FROM venta_items WHERE venta_id = $2`,
     [ncId, ventaId],
   );
@@ -299,12 +295,10 @@ export async function devolverParcial(c: PoolClient, a: { cajaId: string; ventaI
   // Líneas devueltas (misma numeración de línea que la factura, para llevar la cuenta de lo ya devuelto)
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, oferta_id, descuento_oferta,
-                              descuento_cupon, lista_precio_id, descuento_manual, unidades_oferta, descuento_nivel)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel)
      SELECT gen_random_uuid(), $1, i.linea, i.presentacion_id, i.descripcion, d.cant, i.factor, i.precio_unitario,
-            d.descuento, i.tasa_itbis, d.itbis, d.total, i.costo_unitario, i.oferta_id,
-            ROUND(i.descuento_oferta * d.cant / i.cantidad, 2), ROUND(i.descuento_cupon * d.cant / i.cantidad, 2), i.lista_precio_id,
-            ROUND(i.descuento_manual * d.cant / i.cantidad, 2), i.unidades_oferta * d.cant / i.cantidad, ROUND(i.descuento_nivel * d.cant / i.cantidad, 2)
+            d.descuento, i.tasa_itbis, d.itbis, d.total, i.costo_unitario, i.lista_precio_id,
+            ROUND(i.descuento_manual * d.cant / i.cantidad, 2), ROUND(i.descuento_nivel * d.cant / i.cantidad, 2)
        FROM venta_items i
        JOIN unnest($3::int[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[]) AS d(linea, cant, total, itbis, descuento) ON d.linea = i.linea
       WHERE i.venta_id = $2`,

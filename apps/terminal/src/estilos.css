@@ -273,7 +273,6 @@ kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 
 .arte img { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; object-fit: contain; object-position: center; padding: 8px; mix-blend-mode: multiply; }
 .arte-svg { width: 62%; height: 72%; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
 .chip-cat { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(15,25,35,.72); color: var(--texto); backdrop-filter: blur(4px); }
-.chip-oferta { position: absolute; top: 8px; right: 8px; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: var(--oferta); color: #3a2600; }
 .cuenta { position: absolute; bottom: 8px; right: 8px; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; display: grid; place-items: center; background: var(--primario); color: #062a26; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
 .info { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; flex: 1; }
 .info .nombre { font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; }
@@ -335,7 +334,6 @@ kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 
 .cl-precio { text-align: right; color: var(--suave); font-size: 15px; white-space: nowrap; }
 .cl-precio small { margin-left: 1px; }
 .cl-sub em { font-style: normal; font-weight: 700; margin-left: 8px; }
-.cl-sub .t-oferta { color: var(--oferta); }
 .cl-sub .t-desc { color: var(--cupon); }
 .cl-total { text-align: right; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; }
 .cl-total b { font-size: 17px; font-weight: 800; }
@@ -357,20 +355,6 @@ kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 
 
 /* Reglas del producto: precio variable */
 .entrada-grande { font-size: 30px; font-weight: 800; text-align: right; padding: 12px 14px; font-variant-numeric: tabular-nums; }
-
-/* Oferta agotada: aviso grande y centrado (no bloquea el escáner) */
-.aviso-oferta-agotada { position: fixed; inset: 0; display: grid; place-items: center; z-index: 60; pointer-events: none; padding: 24px; }
-.aoa-tarjeta { pointer-events: auto; display: flex; align-items: center; gap: 22px; max-width: 760px; width: 100%;
-  background: #2a1408; border: 2px solid #fb923c; border-radius: 18px; padding: 26px 28px; color: #fff7ed;
-  box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 9999px rgba(5,10,16,.35); animation: aoa-entrar .22s ease-out; }
-.aoa-icono { flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: #fb923c; color: #1c0a02; font-size: 44px; font-weight: 900; }
-.aoa-texto { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.aoa-texto b { font-size: 30px; line-height: 1.1; color: #fdba74; }
-.aoa-nombre { font-size: 24px; font-weight: 700; }
-.aoa-nota { font-size: 18px; color: #fed7aa; }
-.aoa-tarjeta .boton { flex: none; font-size: 18px; padding: 14px 20px; }
-@keyframes aoa-entrar { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .aoa-tarjeta { animation: none; } }
 
 /* Clientes en caja */
 .buscar-cliente { display: flex; gap: 10px; align-items: stretch; }
@@ -588,9 +572,7 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .pv-desc > .suave { font-size: 14px; }
 .pv-etiquetas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 2px; font-size: 12px; }
 .pv-etiquetas em { font-style: normal; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
-.pv-etiquetas .t-oferta { background: color-mix(in srgb, var(--oferta) 14%, transparent); color: var(--oferta); }
 .pv-etiquetas .t-desc { background: color-mix(in srgb, var(--info) 12%, transparent); color: var(--info); }
-.pv-etiquetas .t-cupon { background: color-mix(in srgb, var(--cupon) 14%, transparent); color: var(--cupon); }
 .pv-precio-mini { display: none; color: var(--suave); }
 .pv-ahorro { color: var(--oferta); font-weight: 600; }
 .pv-fila small { color: var(--suave); font-size: 12px; }
@@ -1146,14 +1128,13 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
   order: 2; flex: 1 1 0; min-width: 0; width: auto; height: 52px; padding: 0 4px; font-size: 13px; line-height: 1.15;
   white-space: normal; text-align: center; overflow: hidden; text-overflow: clip; grid-row: auto; grid-column: auto;
 }
-.pos-hibrido.con-catalogo .pv-atajos-min button.activo, .pos-hibrido.con-catalogo .pv-atajos-min button.con-cupon { border-color: var(--ok); color: var(--ok); }
+.pos-hibrido.con-catalogo .pv-atajos-min button.activo { border-color: var(--ok); color: var(--ok); }
 .pos-hibrido.con-catalogo .pv-cancelar-barra { order: 3; }
 .pos-hibrido.con-catalogo .pv-total { order: 4; flex: 0 0 auto; grid-row: auto; grid-column: auto; margin: 0 0 0 auto; align-items: flex-end; text-align: right; }
 .pos-hibrido.con-catalogo .pv-total > span { font-size: 11px; }
 .pos-hibrido.con-catalogo .pv-total > b, .pos-hibrido.con-catalogo .pv-cobro .pv-total > b { font-size: 26px; white-space: nowrap; }
 .pos-hibrido.con-catalogo .pv-cobro .boton.cobrar { order: 5; flex: 0 0 auto; grid-row: auto; grid-column: auto; width: 120px; height: 56px; padding: 0 8px; font-size: 18px; margin: 0; }
 .pos-hibrido.con-catalogo .pv-mas { left: 10px; }
-.pos-hibrido.con-catalogo .pv-mas.pv-cd { grid-template-columns: 1fr; width: 220px; left: 200px; }
 
 /* Fotos de producto sin fondo propio en la Caja táctil: se ven directo sobre la tarjeta */
 .pos-hibrido.con-catalogo .pv-catalogo .arte { background: none; }

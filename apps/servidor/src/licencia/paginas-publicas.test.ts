@@ -44,7 +44,7 @@ describe("landing", () => {
 
 describe("demo", () => {
   it("incluye las pantallas principales del sistema", () => {
-    for (const p of ["resumen", "caja", "facturas", "clientes", "productos", "existencias", "ofertas", "verificador", "fiscal", "sucursales", "reportes"]) expect(PAGINA_DEMO).toContain(p);
+    for (const p of ["resumen", "caja", "facturas", "clientes", "productos", "existencias", "verificador", "fiscal", "sucursales", "reportes"]) expect(PAGINA_DEMO).toContain(p);
   });
 });
 

@@ -7,7 +7,7 @@ import type { TipoNegocio } from "./tipo-negocio.js";
  * de la empresa; el cliente lo puede cambiar después en Datos de la empresa.
  */
 export const EDICIONES = [
-  { id: "COMERCIO", nombre: "FactHome Comercio", slug: "comercio", tipoNegocio: "TIENDA", lema: "Punto de venta e inventario para minimarkets, colmados, licorerías y supermercados, con ofertas, precios por nivel y facturación electrónica" },
+  { id: "COMERCIO", nombre: "FactHome Comercio", slug: "comercio", tipoNegocio: "TIENDA", lema: "Punto de venta e inventario para tiendas de cualquier ramo, con precios por nivel, venta a crédito y facturación electrónica" },
   { id: "MUEBLERIA", nombre: "FactHome Mueblería", slug: "muebleria", tipoNegocio: "MUEBLERIA", lema: "Venta a plazos, cobranza y entregas para mueblerías y tiendas de electrodomésticos" },
 ] as const satisfies readonly { id: string; nombre: string; slug: string; tipoNegocio: TipoNegocio; lema: string }[];
 

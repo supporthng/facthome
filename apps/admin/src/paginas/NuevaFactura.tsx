@@ -7,13 +7,13 @@ import { MiTurno, type MiTurnoCaja } from "./MiTurno";
 
 /**
  * Nueva factura desde la administración: se factura contra una caja con el turno abierto (ahí entra el dinero),
- * con los precios, ofertas e ITBIS del servidor, igual que en la caja.
+ * con los precios e ITBIS del servidor, igual que en la caja.
  */
 interface CajaAbierta { cajaId: string; caja: string; tipo?: string; sucursalId: string; sucursal: string; cajero: string | null; abiertoEn: string }
 export interface ClienteB { id: string; nombre: string; documento: string | null; tipoDocumento?: string | null; telefono?: string | null; correo?: string | null; direccion?: string | null; nivel?: number | null; limiteCredito?: string; diasCredito?: number; saldo?: string }
 interface Cotizacion {
-  subtotal: string; descuento: string; itbis: string; total: string; ofertasAgotadas?: unknown; cupon?: { codigo: string; total: string } | null;
-  lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; oferta: string | null; descuento?: string; itbis?: string; total: string }[];
+  subtotal: string; descuento: string; itbis: string; total: string;
+  lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; descuento?: string; itbis?: string; total: string }[];
 }
 interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string }
 interface PrevPlazos { plan: { nombre: string; cuotas: number; frecuencia: string; interesPct: string }; total: string; inicial: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string; excepciones: string[]; puedeAprobar: boolean }
@@ -64,8 +64,6 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [cot, setCot] = useState<Cotizacion | null>(null);
   const [errCot, setErrCot] = useState("");
   const [pagos, setPagos] = useState<PagoF[]>([{ id: crypto.randomUUID(), forma: "EFECTIVO", monto: "", recibido: "", referencia: "" }]);
-  const [cuponTxt, setCuponTxt] = useState("");
-  const [cupon, setCupon] = useState("");
   const [motivo, setMotivo] = useState("");
   const puedeDescuento = puede("venta.descuento");
   const puedeLibre = puede("venta.precio_libre");
@@ -101,12 +99,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     let vivo = true;
     const t = setTimeout(async () => {
       try {
-        const r = await api<Cotizacion>(`${base}/cotizar`, { cuerpo: { cajaId, clienteId: cliente?.id, items: items() , ...(cupon ? { cuponCodigo: cupon } : {}) } });
+        const r = await api<Cotizacion>(`${base}/cotizar`, { cuerpo: { cajaId, clienteId: cliente?.id, items: items() } });
         if (vivo) { setCot(r); setErrCot(""); }
       } catch (e) { if (vivo) { setCot(null); setErrCot((e as Error).message); } }
     }, 350);
     return () => { vivo = false; clearTimeout(t); };
-  }, [cajaId, cliente?.id, cupon, JSON.stringify(validas.map((l) => [l.presentacionId, l.cantidad, l.descuento, l.precio, l.series]))]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cajaId, cliente?.id, JSON.stringify(validas.map((l) => [l.presentacionId, l.cantidad, l.descuento, l.precio, l.series]))]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!foco) return;
@@ -228,7 +226,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       } });
       setEnviada(`Venta #${r.numero} enviada a ${cajaSel?.caja ?? "la caja"}: el cajero la verá en «Por cobrar»${aPlazos ? ` y cobrará la inicial de ${rd(n(inicial))}` : ""}.`);
       setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
-      setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCupon(""); setCuponTxt(""); setCot(null);
+      setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCot(null);
       ventaId.current = crypto.randomUUID();
     } catch (e) {
       const m = (e as Error).message;
@@ -244,7 +242,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     try {
       const r = await api<{ id: string }>("/central/facturas", { cuerpo: {
         cajaId, clienteId: cliente?.id, tipoDocumento: tipo, notas: notas.trim() || undefined, ventaId: ventaId.current,
-        items: items(), ...(cupon ? { cuponCodigo: cupon } : {}), ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
+        items: items(), ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(plazosUnico ? { financiamiento: financiamiento() } : {}),
         pagos: pagos.map((p) => ({
           formaPago: p.forma, monto: montoDe(p).toFixed(2),
@@ -295,7 +293,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
               return (
                 <tr key={l.clave}>
                   <td className="suave">{i + 1}</td>
-                  <td><b>{l.nombre}</b>{c?.oferta && <span className="pastilla en-oferta">{c.oferta}</span>}
+                  <td><b>{l.nombre}</b>
                     {l.usaSeries && <textarea rows={Math.min(4, Math.max(1, n(l.cantidad)))} value={l.series} placeholder={`Serie / IMEI (${n(l.cantidad)}): una por renglón o separadas por coma`}
                       style={{ display: "block", width: "100%", marginTop: 4 }} aria-label="Series"
                       onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, series: e.target.value.toUpperCase() } : x)))} />}
@@ -322,15 +320,11 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const bloqueNotas = (
         <label className="campo"><span>Notas (salen en la factura)</span><input value={notas} maxLength={300} onChange={(e) => setNotas(e.target.value)} /></label>
   );
-  const bloqueCupon = (
+  const bloqueDescuentos = (
     <>
-        <label className="campo"><span>Cupón de descuento</span>
-          {cupon ? <span className="en-linea"><b>{cupon}</b>{cot?.cupon ? <span className="texto-ok">−{rd(cot.cupon.total)}</span> : null}<button className="boton fantasma" onClick={() => { setCupon(""); setCuponTxt(""); }}>✕ Quitar</button></span>
-            : <span className="en-linea"><input value={cuponTxt} placeholder="Código del cupón" onChange={(e) => setCuponTxt(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === "Enter" && cuponTxt.trim() && setCupon(cuponTxt.trim())} />
-              <button className="boton" disabled={!cuponTxt.trim()} onClick={() => setCupon(cuponTxt.trim())}>Aplicar</button></span>}
-        </label>
         {puedeDescuento && hayDescuento && <label className="campo campo-prov"><span>Motivo del descuento (queda en auditoría)</span><input value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} /></label>}
         {hayPrecioLibre && <label className="campo campo-prov"><span>Motivo del cambio de precio (queda en auditoría)</span><input value={motivoPrecio} maxLength={200} onChange={(e) => setMotivoPrecio(e.target.value)} /></label>}
+        {puedeDescuento && !hayDescuento && !hayPrecioLibre && <p className="suave pequeno">El descuento se escribe en la columna «Descuento RD$» de cada línea.</p>}
         {!puedeDescuento && <p className="suave pequeno">Para dar descuentos por línea se necesita el permiso «Aprobar descuentos».</p>}
     </>
   );
@@ -396,7 +390,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const cancelar = () => {
     if (lineas.length && !confirm("Se borrará la venta en curso. ¿Continuar?")) return;
     if (!soloEnviar) { onCerrar(); return; }
-    setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCupon(""); setCuponTxt(""); setCot(null);
+    setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setCot(null);
     setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setPrev(null);
   };
   const hayPlanes = (planesVenta.datos?.length ?? 0) > 0;
@@ -456,7 +450,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
               return (
                 <tr key={l.clave}>
                   <td className="suave">{i + 1}</td>
-                  <td><b>{l.nombre}</b>{c?.oferta && <span className="pastilla en-oferta">{c.oferta}</span>}
+                  <td><b>{l.nombre}</b>
                     {l.usaSeries && <textarea rows={Math.min(4, Math.max(1, n(l.cantidad)))} value={l.series} placeholder={`Serie (${n(l.cantidad)}): una por renglón o separadas por coma`}
                       style={{ display: "block", width: "100%", marginTop: 4 }} aria-label="Series"
                       onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, series: e.target.value.toUpperCase() } : x)))} />}
@@ -501,12 +495,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       <section className="nv-pie" aria-label="Descuentos, financiamiento, notas y totales">
         <div className="nv-pestanas">
           <div className="nv-tabs" role="tablist">
-            <button role="tab" aria-selected={pestana === "descuentos"} className={pestana === "descuentos" ? "on" : ""} onClick={() => setPestana("descuentos")}>Descuentos y cupón</button>
+            <button role="tab" aria-selected={pestana === "descuentos"} className={pestana === "descuentos" ? "on" : ""} onClick={() => setPestana("descuentos")}>Descuentos</button>
             {hayPlanes && <button role="tab" aria-selected={pestana === "financiamiento"} className={pestana === "financiamiento" ? "on" : ""} onClick={() => setPestana("financiamiento")}>Financiamiento</button>}
             <button role="tab" aria-selected={pestana === "notas"} className={pestana === "notas" ? "on" : ""} onClick={() => setPestana("notas")}>Notas</button>
           </div>
           <div className="nv-tab">
-            {pestana === "descuentos" && bloqueCupon}
+            {pestana === "descuentos" && bloqueDescuentos}
             {pestana === "financiamiento" && (aPlazos ? bloquePlazos : <p className="suave">Elija «Financiamiento» en la condición de la venta para armar el plan de cuotas.</p>)}
             {pestana === "notas" && bloqueNotas}
           </div>

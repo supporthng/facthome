@@ -221,7 +221,7 @@ main{max-width:1040px;margin:0 auto;padding:10px 20px 40px}
 const P=[
  ["Venda en segundos","Escanee, cobre y entregue. La caja está pensada para el mostrador de un negocio real.",["Códigos de barra y búsqueda rápida","Efectivo, tarjeta y crédito","ITBIS calculado solo"]],
  ["Inventario siempre al día","Cada venta, compra y traspaso mueve la existencia, y todo queda en el kardex.",["Alertas de existencia mínima","Conteos físicos y ajustes","Importe su inventario desde Excel"]],
- ["Precios y ganancia claros","Hasta 3 niveles de precio por producto, con el margen a la vista antes de guardar.",["Detalle, mayor y especial","Ofertas y cupones","Avisa si vende bajo el costo"]],
+ ["Precios y ganancia claros","Hasta 3 niveles de precio por producto, con el margen a la vista antes de guardar.",["Detalle, mayor y especial","Precio por cliente","Avisa si vende bajo el costo"]],
  ["Varias sucursales, un solo control","Administre todas sus tiendas desde un lugar y consulte desde cualquier dispositivo.",["Traspasos entre sucursales","Funciona sin internet","Usuarios y permisos por rol"]],
  ["Facturación electrónica","Emita comprobantes fiscales con su código QR y mantenga su RNC y clientes al día.",["Padrón de RNC integrado","Comprobantes por correo","Cuentas por cobrar"]],
  ["Sepa cómo va su negocio","Ventas, ganancias y existencias en reportes que se entienden de un vistazo.",["Ventas por día y sucursal","Productos más vendidos","Retiros y gastos de caja"]]];

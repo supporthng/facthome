@@ -185,7 +185,7 @@ export function Facturas({ ajustes, usuario, onReimprimir, onAnulada, onCorregir
   );
 }
 
-export interface VentaPausada<L> { id: string; hora: string; lineas: L[]; cliente: any; cupon: any; total: string; descuentos: any; notas?: string }
+export interface VentaPausada<L> { id: string; hora: string; lineas: L[]; cliente: any; total: string; descuentos: any; notas?: string }
 
 /** Ventas en pausa: se retoman con un clic. */
 export function Pausadas<L>({ ajustes, pausadas, onRetomar, onDescartar, onCerrar }: {

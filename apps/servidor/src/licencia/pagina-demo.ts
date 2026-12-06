@@ -80,8 +80,6 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
 .pagos button:disabled{opacity:.4;cursor:not-allowed}
 .vacio{color:var(--suave);padding:14px 0;text-align:center}
 .grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.oferta{border:1px dashed var(--pri2);border-radius:14px;padding:16px;background:var(--suavepri)}
-.oferta b{display:block;font-size:17px;margin-bottom:4px}
 .verif{max-width:520px;margin:0 auto;text-align:center}
 .verif .res{margin-top:18px;padding:22px;border-radius:16px;background:var(--panel);border:1px solid var(--borde);min-height:130px}
 .verif .precio{font-size:44px;font-weight:800;color:var(--pri);letter-spacing:-1px}
@@ -147,14 +145,13 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
   ];
   var DIAS = [["Lun", 41200], ["Mar", 38900], ["Mié", 45600], ["Jue", 52100], ["Vie", 68400], ["Sáb", 79300], ["Dom", 57800]];
   var SUCURSALES = [{ n: "Sucursal Principal", cajas: ["Caja 1", "Caja 2"], est: "En línea" }, { n: "Sucursal Santiago", cajas: ["Caja 1"], est: "En línea" }, { n: "Almacén Norte", cajas: [], est: "Sin internet · trabajando solo" }];
-  var OFERTAS = [["2x1 en cerveza 650 ml", "Lleva 2, paga 1 · hasta agotar 120 unidades"], ["Aceite vegetal -15 %", "Todos los viernes · de 8:00 a 20:00"], ["Caja de refrescos a precio especial", "Desde 3 cajas: RD$ 95 c/u"], ["Cupón BIENVENIDO10", "10 % de descuento en la primera compra"]];
   var carro = [];
   var enCaja = { n: 16 };
 
   // ---------------- Pantallas
   var PAGS = [
     ["Operación", [["resumen", "Resumen"], ["caja", "Caja de venta"], ["facturas", "Facturas"], ["clientes", "Clientes"]]],
-    ["Inventario", [["productos", "Productos"], ["existencias", "Existencias"], ["ofertas", "Ofertas"], ["verificador", "Verificador de precios"]]],
+    ["Inventario", [["productos", "Productos"], ["existencias", "Existencias"], ["verificador", "Verificador de precios"]]],
     ["Negocio", [["fiscal", "Facturación electrónica"], ["sucursales", "Sucursales y cajas"], ["reportes", "Reportes"]]]
   ];
   var titulos = {};
@@ -284,10 +281,6 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
     });
     return encabezado("Existencias", "Lo que hay en cada sucursal, con aviso cuando baja del mínimo. Cobre en la caja y vuelva: verá cómo baja.").concat([h("div", { c: "tarj" }, [tabla([{ t: "Producto" }, { t: "Nivel" }, { t: "Hay", n: 1 }, { t: "Mínimo", n: 1 }, { t: "Estado" }], f)]),
       h("div", { c: "tarj" }, [h("h3", { t: "También incluye" }), h("p", { c: "sub", t: "Compras a proveedores, traspasos entre sucursales al costo, conteos físicos a ciegas, ajustes por merma, lotes con vencimiento y kardex con costo promedio." })])]);
-  };
-
-  V.ofertas = function(){
-    return encabezado("Ofertas y cupones", "Porcentaje, precio especial, 2x1, por volumen y por horario, con tope de unidades.").concat([h("div", { c: "grid3" }, OFERTAS.map(function(o){ return h("div", { c: "oferta" }, [h("b", { t: o[0] }), h("span", { t: o[1] })]); }))]);
   };
 
   V.verificador = function(){
