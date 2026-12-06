@@ -113,7 +113,7 @@ export async function rutasCentralEmpresas(app: FastifyInstance) {
     const fila = async <T extends Record<string, any>>(sql: string): Promise<T | undefined> => {
       try { return (await pool.query<T>(sql, [e])).rows[0]; } catch { return undefined; } // una tabla que falte no debe tumbar la lista
     };
-    const [emp, fis, cert, aut, ncf, cajas, prod, usu, cli, correo, resp, marca, lic, mesas] = await Promise.all([
+    const [emp, fis, cert, aut, ncf, cajas, prod, usu, cli, correo, resp, marca, lic] = await Promise.all([
       fila<{ rnc: string; razon_social: string }>("SELECT rnc, razon_social FROM empresas WHERE id = $1"),
       fila<{ direccion_emisor: string; municipio: string | null; provincia: string | null; ambiente: string; transmisor: string }>(
         "SELECT direccion_emisor, municipio, provincia, ambiente, transmisor FROM configuracion_fiscal WHERE empresa_id = $1"),
@@ -130,7 +130,6 @@ export async function rutasCentralEmpresas(app: FastifyInstance) {
       fila<{ activo: boolean; nube_activa: boolean; carpeta_extra: string | null }>("SELECT activo, nube_activa, carpeta_extra FROM respaldo_config WHERE id = 1"),
       fila<{ logo: string | null }>("SELECT logo FROM configuracion_marca WHERE empresa_id = $1"),
       fila<{ token: string | null; prueba_desde: Date }>("SELECT token, prueba_desde FROM licencia WHERE id = 1"),
-      fila<{ n: string }>("SELECT count(*) AS n FROM mesas m JOIN sucursales s ON s.id = m.sucursal_id WHERE s.empresa_id = $1 AND m.activa"),
     ]);
     type Paso = { id: string; titulo: string; detalle: string; ir: string; listo: boolean; opcional?: boolean; estado?: string };
     const n = (x?: { n: string }) => Number(x?.n ?? 0);
@@ -168,9 +167,6 @@ export async function rutasCentralEmpresas(app: FastifyInstance) {
       { id: "ecf", titulo: "Facturación electrónica (e-CF)", ir: "fiscal", listo: ecfListo, opcional: true,
         detalle: "Certificado digital, dirección del emisor y el proveedor o la DGII por donde se envían los e-CF.",
         estado: ecfListo ? `Certificado vigente · ${fis?.transmisor === "PSE" ? "proveedor e-CF" : "DGII"} · ${fis?.ambiente}` : !cert ? "Sin certificado digital" : "En modo simulado: no se envía nada a la DGII" },
-      { id: "salon", titulo: "Salón y mesas", ir: "sucursales", listo: n(mesas) > 0, opcional: true,
-        detalle: "Para restaurantes y bares: las mesas de cada zona, para que el mesero tome pedidos y pida el cobro.",
-        estado: n(mesas) ? plural(n(mesas), "mesa", "mesas") : "Sin mesas (venta de mostrador)" },
       { id: "marca", titulo: "Logo y apariencia", ir: "marca", listo: !!marca?.logo, opcional: true,
         detalle: "Su logo y color en la caja, el ticket y la administración.",
         estado: marca?.logo ? "Logo cargado" : "Sin logo" },
