@@ -54,6 +54,6 @@ async function trabajo() {
       await c.query("INSERT INTO usuarios_clave_temporal (usuario_id) VALUES ($1) ON CONFLICT DO NOTHING", [id]);
     }
     await c.query("UPDATE usuarios SET activo = FALSE WHERE id = ANY($1::uuid[]) AND activo", [USUARIOS_DEMO]);
-    await c.query("UPDATE empresas SET nombre_comercial = 'FactHome' WHERE id = $1 AND nombre_comercial = 'Supermercado Demo'", [EMPRESA_DEMO]);
+    await c.query("UPDATE empresas SET nombre_comercial = 'FactHome' WHERE id = $1 AND nombre_comercial IN ('Mueblería Demo', 'Supermercado Demo')", [EMPRESA_DEMO]);
   });
 }

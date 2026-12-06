@@ -1,6 +1,6 @@
 # FactHome
 
-Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiendas de abarrotes** en República Dominicana, con **terminales punto de venta** para facturar y **facturación electrónica (e-CF)** de la DGII.
+Sistema de gestión para **mueblerías y tiendas de electrodomésticos** en República Dominicana: venta de contado y **a plazos con financiamiento**, cobranza y entregas, con **terminales punto de venta** y **facturación electrónica (e-CF)** de la DGII.
 
 ## Cómo está organizado
 
@@ -103,7 +103,7 @@ El servidor lee el archivo `.env` de la carpeta del proyecto; ahí se cambia el 
 
 PIN de demostración: **4321** (supervisor Carlos) · **1234** (administrador).
 
-Códigos para probar: cerveza `7460002000016`, refresco `7460003000015`, ron `7460001000017` y arroz `7460004000014`.
+Códigos para probar (mueblería de demostración): sofá `1001`, mesa Roma `2001`, silla Roma `2002`, nevera `5001` (lleva número de serie), juego de comedor `7001`, flete `9001` y armado `9002`. Planes de financiamiento: 3, 6 y 12 meses, 12 quincenas y 24 semanas.
 
 ```bash
 npm test         # pruebas del motor de precios, impuestos y colores

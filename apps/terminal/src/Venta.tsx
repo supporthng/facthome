@@ -293,7 +293,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     });
   };
 
-  /** Códigos: "7460001000017" o "3*7460001000017" (cantidad). Devuelve true si lo procesó. */
+  /** Códigos: "1001" o "3*1001" (cantidad). Devuelve true si lo procesó. */
   const procesarCodigo = (texto: string): boolean => {
     const t = texto.trim();
     if (!t || !idx) return false;
