@@ -75,7 +75,7 @@ const AREAS: Area[] = [
       { i: "📥", t: "Comprobantes recibidos", d: "Reciba los e-CF de sus proveedores y responda la aprobación comercial desde una bandeja." },
       { i: "🔑", t: "Certificado digital", d: "Súbalo, vea su vigencia, reemplácelo o quítelo. Se guarda cifrado y se activa por sucursal.", nuevo: true },
       { i: "🗂️", t: "Comprobantes NCF (serie B)", d: "Rangos de NCF tradicionales y secuencias por sucursal, mientras convive con el comprobante electrónico." },
-      { i: "🧮", t: "Impuestos", d: "Tasas de ITBIS, ISC, otros impuestos y propina legal, y la planilla de impuestos." },
+      { i: "🧮", t: "Impuestos", d: "Tasas de ITBIS, ISC y otros impuestos, y la planilla de impuestos." },
       { i: "🔎", t: "Padrón de RNC", d: "Consulta de RNC y cédulas de la DGII, con verificación del dígito." },
     ],
   },

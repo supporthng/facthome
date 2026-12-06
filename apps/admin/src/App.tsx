@@ -234,7 +234,7 @@ const DESCRIPCION: Record<string, string> = {
   caja: "Retiros, gastos y movimientos de caja",
   fiscal: "e-CF, envíos a la DGII y certificado digital",
   ncf: "Rangos NCF (serie B) y secuencias e-NCF por sucursal",
-  impuestos: "Tasas de ITBIS, ISC, otros impuestos y propina legal",
+  impuestos: "Tasas de ITBIS, ISC y otros impuestos",
   padron: "Consulta de RNC y cédulas de la DGII",
   estadisticas: "Cómo va el negocio: ventas, productos y lo que merece atención",
   reportes: "Ventas, cierres, inventario, impuestos y más",
