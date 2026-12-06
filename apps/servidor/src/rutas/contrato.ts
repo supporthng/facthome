@@ -1,0 +1,46 @@
+import { Decimal } from "decimal.js";
+import { estadoCuotas, type CuotaEstado } from "./credito-plan.js";
+
+/**
+ * Estado de un contrato de financiamiento (cxc_planes): lo pagado y su calendario.
+ * Un cliente puede tener varios contratos, así que lo pagado se cuenta por la factura financiada: todo lo que entró a esa factura
+ * desde que se hizo el contrato (abonos, abonos anulados, mercancía recuperada…), sin contar el interés y la mora del propio contrato.
+ * La mora cargada se paga primero; lo demás va a las cuotas por orden. Un contrato sin factura (deuda general) cuenta lo que abona el cliente.
+ */
+type Db = { query: <R = Record<string, unknown>>(sql: string, p?: unknown[]) => Promise<{ rows: R[] }> };
+export interface ContratoBase { id: string; cliente_id: string; venta_id: string | null; creado_en: Date | string; mora_pct: string; dias_gracia: number; estado?: string; total?: string }
+
+export const codigoContrato = (n: number) => `CON-${String(n).padStart(4, "0")}`;
+/** Número siguiente por empresa (llamar dentro de la transacción) */
+export async function siguienteNumeroContrato(c: Db, empresaId: string): Promise<number> {
+  await c.query("SELECT pg_advisory_xact_lock(hashtext('contrato:' || $1))", [empresaId]);
+  const r = await c.query<{ n: number }>("SELECT COALESCE(MAX(numero), 0)::int + 1 AS n FROM cxc_planes WHERE empresa_id = $1", [empresaId]);
+  return r.rows[0].n;
+}
+
+export async function pagadoContrato(c: Db, p: ContratoBase): Promise<Decimal> {
+  const r = p.venta_id
+    ? await c.query<{ p: string }>(
+      `SELECT COALESCE(-SUM(monto), 0)::text AS p FROM cxc_movimientos
+        WHERE venta_id = $1 AND tipo <> 'CARGO' AND creado_en >= $2 AND (plan_id IS NULL OR plan_id <> $3)`, [p.venta_id, p.creado_en, p.id])
+    : await c.query<{ p: string }>(
+      `SELECT (COALESCE(-SUM(monto) FILTER (WHERE tipo = 'ABONO'), 0) + COALESCE(SUM(monto) FILTER (WHERE tipo = 'AJUSTE' AND notas LIKE 'Anulación del abono%'), 0))::text AS p
+         FROM cxc_movimientos WHERE cliente_id = $1 AND creado_en >= $2`, [p.cliente_id, p.creado_en]);
+  return new Decimal(r.rows[0].p);
+}
+
+export interface EstadoContrato { calendario: CuotaEstado[]; pagado: string; pendiente: string; moraPorCobrar: string; vencidas: number; vencido: string; pagadoCompleto: boolean }
+export async function estadoContrato(c: Db, p: ContratoBase, hoy: string, conMora = true): Promise<EstadoContrato> {
+  const cuotas = (await c.query<{ numero: number; vence: string; monto: string; moraCobrada: string }>(
+    `SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [p.id])).rows;
+  const activo = !p.estado || p.estado === "ACTIVO";
+  const moraCargada = cuotas.reduce((a, x) => a.plus(x.moraCobrada), new Decimal(0));
+  const pagado = activo ? Decimal.max(0, (await pagadoContrato(c, p)).minus(moraCargada)) : new Decimal(p.estado === "PAGADO" ? (p.total ?? 0) : 0);
+  const cal = estadoCuotas(cuotas, pagado, hoy, activo && conMora ? p.mora_pct : 0, p.dias_gracia);
+  const sum = (xs: CuotaEstado[], k: "pendiente" | "moraPorCobrar") => xs.reduce((a, x) => a.plus(x[k]), new Decimal(0)).toFixed(2);
+  const vencidas = cal.filter((x) => x.estado === "VENCIDA");
+  return {
+    calendario: cal, pagado: pagado.toFixed(2), pendiente: sum(cal, "pendiente"), moraPorCobrar: sum(cal, "moraPorCobrar"),
+    vencidas: vencidas.length, vencido: sum(vencidas, "pendiente"), pagadoCompleto: cal.every((x) => x.estado === "PAGADA"),
+  };
+}

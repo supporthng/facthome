@@ -5,7 +5,7 @@ import { Decimal } from "decimal.js";
 import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { tienePermiso, sucursalesDe, type SesionAdmin } from "../sesion.js";
-import { estadoCuotas } from "./credito-plan.js";
+import { estadoContrato, codigoContrato } from "./contrato.js";
 import { encolarFilas } from "../sync/outbox.js";
 
 /**
@@ -43,9 +43,9 @@ export async function rutasCentralRecuperaciones(app: FastifyInstance) {
   app.get("/central/cxc/mora", async (req) => {
     const empresaId = empresaDe(req);
     const permitidas = sucursalesDe(req);
-    const ps = await pool.query<{ id: string; cliente_id: string; creado_en: Date; mora_pct: string; dias_gracia: number; total: string; nombre: string; cliente: string; telefono: string | null;
+    const ps = await pool.query<{ id: string; numero: number; cliente_id: string; creado_en: Date; mora_pct: string; dias_gracia: number; total: string; nombre: string; cliente: string; telefono: string | null;
       documento: string | null; garante_nombre: string | null; garante_telefono: string | null; venta_id: string | null; factura: number | null; saldo: string }>(
-      `SELECT p.id, p.cliente_id, p.creado_en, p.mora_pct::text, p.dias_gracia, p.total::text, p.nombre, cl.nombre AS cliente, cl.telefono, cl.documento,
+      `SELECT p.id, p.numero, p.cliente_id, p.creado_en, p.mora_pct::text, p.dias_gracia, p.total::text, p.nombre, cl.nombre AS cliente, cl.telefono, cl.documento,
               p.garante_nombre, p.garante_telefono, p.venta_id, v.numero_interno AS factura,
               COALESCE((SELECT SUM(m.monto) FROM cxc_movimientos m WHERE m.cliente_id = p.cliente_id), 0)::text AS saldo
          FROM cxc_planes p JOIN clientes cl ON cl.id = p.cliente_id LEFT JOIN ventas v ON v.id = p.venta_id
@@ -54,17 +54,14 @@ export async function rutasCentralRecuperaciones(app: FastifyInstance) {
     const hoy = hoyRD();
     const filas = [];
     for (const p of ps.rows) {
-      const q = await pool.query(`SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [p.id]);
-      const pagado = new Decimal((await pool.query(
-        `SELECT COALESCE(-SUM(monto) FILTER (WHERE tipo = 'ABONO'), 0) + COALESCE(SUM(monto) FILTER (WHERE tipo = 'AJUSTE' AND notas LIKE 'Anulación del abono%'), 0) AS p
-           FROM cxc_movimientos WHERE cliente_id = $1 AND creado_en >= $2`, [p.cliente_id, p.creado_en])).rows[0].p);
-      const e = estadoCuotas(q.rows, pagado, hoy, p.mora_pct, p.dias_gracia);
+      const est = await estadoContrato(pool, p, hoy);
+      const e = est.calendario;
       const vencidas = e.filter((x) => x.estado === "VENCIDA");
       if (!vencidas.length) continue;
       const suma = (arr: typeof e, k: "pendiente" | "moraPorCobrar") => arr.reduce((a, x) => a.plus(x[k]), new Decimal(0)).toFixed(2);
       filas.push({
-        planId: p.id, clienteId: p.cliente_id, cliente: p.cliente, telefono: p.telefono, documento: p.documento, plan: p.nombre,
-        garante: p.garante_nombre, garanteTelefono: p.garante_telefono, ventaId: p.venta_id, factura: p.factura, saldo: p.saldo,
+        planId: p.id, clienteId: p.cliente_id, cliente: p.cliente, telefono: p.telefono, documento: p.documento, plan: `${codigoContrato(p.numero)} · ${p.nombre}`,
+        garante: p.garante_nombre, garanteTelefono: p.garante_telefono, ventaId: p.venta_id, factura: p.factura, saldo: est.pendiente,
         cuotasVencidas: vencidas.length, cuotas: e.length, diasAtraso: Math.max(...vencidas.map((x) => x.diasAtraso)),
         vencido: suma(vencidas, "pendiente"), moraPorCobrar: suma(e, "moraPorCobrar"),
       });
@@ -77,8 +74,12 @@ export async function rutasCentralRecuperaciones(app: FastifyInstance) {
   /** Qué se le puede recoger al cliente: lo de la factura financiada (con sus series vigentes) */
   app.get("/central/cxc/:clienteId/recuperables", async (req) => {
     const { clienteId } = z.object({ clienteId: uuid }).parse(req.params);
+    const { planId } = z.object({ planId: uuid.optional() }).parse(req.query);
     await clienteDe(empresaDe(req), clienteId);
-    const plan = (await pool.query<{ id: string; venta_id: string | null }>("SELECT id, venta_id FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO'", [clienteId])).rows[0];
+    // Con varios contratos abiertos, se elige cuál (si no, el más reciente que tenga factura)
+    const plan = (await pool.query<{ id: string; venta_id: string | null }>(
+      `SELECT id, venta_id FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO' AND ($2::uuid IS NULL OR id = $2)
+        ORDER BY venta_id IS NULL, creado_en DESC LIMIT 1`, [clienteId, planId ?? null])).rows[0];
     if (!plan?.venta_id) return { planId: plan?.id ?? null, ventaId: null, lineas: [] };
     const l = await pool.query(
       `SELECT i.id AS "itemId", i.presentacion_id AS "presentacionId", pr.producto_id AS "productoId", i.descripcion, i.cantidad::text, i.factor::text, i.total::text, p.usa_series AS "usaSeries",

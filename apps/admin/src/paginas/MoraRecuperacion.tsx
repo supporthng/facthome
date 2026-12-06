@@ -148,7 +148,7 @@ function FilaRecuperada({ r, onGuardar }: { r: Recuperada; onGuardar: (id: strin
 }
 
 function NuevaActa({ fila, onCerrar, onListo, onError }: { fila: FilaMora; onCerrar: () => void; onListo: (t: string) => void; onError: (t: string) => void }) {
-  const rec = useDatos<Recuperables>(`/central/cxc/${fila.clienteId}/recuperables`);
+  const rec = useDatos<Recuperables>(`/central/cxc/${fila.clienteId}/recuperables?planId=${fila.planId}`);
   const [piezas, setPiezas] = useState<Pieza[]>([]);
   const [motivo, setMotivo] = useState(`Atraso de ${fila.diasAtraso} días con ${fila.cuotasVencidas} cuota(s) vencida(s)`);
   const [guardando, setGuardando] = useState(false);

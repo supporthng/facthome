@@ -120,8 +120,8 @@ async function procesar(empresaId: string, usuarioId: string, op: Operacion, per
     if (op.tipo === "COTIZACION") return guardarOperacion(c, empresaId, usuarioId, op, await crearCotizacion(c, empresaId, usuarioId, op));
     if (op.tipo === "PEDIDO") return guardarOperacion(c, empresaId, usuarioId, op, await solicitarPedido(c, empresaId, usuarioId, op));
 
-    const plan = (await c.query<{ cliente_id: string; sucursal_id: string | null }>(
-      `SELECT p.cliente_id, v.sucursal_id FROM cxc_planes p LEFT JOIN ventas v ON v.id = p.venta_id
+    const plan = (await c.query<{ cliente_id: string; sucursal_id: string | null; venta_id: string | null }>(
+      `SELECT p.cliente_id, v.sucursal_id, p.venta_id FROM cxc_planes p LEFT JOIN ventas v ON v.id = p.venta_id
         WHERE p.id = $1 AND p.empresa_id = $2 AND p.estado = 'ACTIVO'`, [op.planId, empresaId])).rows[0];
     if (!plan) throw new ErrorNegocio("El plan ya no está activo (pudo haberse saldado o cancelado)", 404);
     if (permitidas && plan.sucursal_id && !permitidas.includes(plan.sucursal_id)) throw new ErrorNegocio("Ese cliente es de una sucursal a la que no tiene acceso", 403);
@@ -135,9 +135,12 @@ async function procesar(empresaId: string, usuarioId: string, op: Operacion, per
       if (valor.gt(saldo)) throw new ErrorNegocio(`El cliente debe RD$ ${saldo.toFixed(2)}: el cobro de RD$ ${valor.toFixed(2)} es mayor (¿ya pagó en la oficina?)`);
       const suc = plan.sucursal_id ?? (await c.query<{ id: string }>("SELECT id FROM sucursales WHERE empresa_id = $1 AND activo ORDER BY tipo = 'ALMACEN', codigo LIMIT 1", [empresaId])).rows[0]?.id;
       if (!suc) throw new ErrorNegocio("No hay una sucursal activa donde registrar el cobro");
+      // El cobro va a la factura del contrato visitado (el cliente puede tener varios); si pasa de lo que debe esa factura, se reparte en la cuenta
+      const pendFactura = plan.venta_id ? (await c.query<{ pendiente: string }>("SELECT pendiente FROM rpt_cxc_facturas WHERE cliente_id = $1 AND venta_id = $2", [plan.cliente_id, plan.venta_id])).rows[0]?.pendiente : undefined;
+      const aFactura = !!pendFactura && valor.lte(pendFactura);
       const partes = await aplicarAbono(c, {
         clienteId: plan.cliente_id, sucursalId: suc, usuarioId, monto: valor, formaPago: op.formaPago, referencia: op.referencia ?? null,
-        notas: op.nota ?? `Cobro en ruta (${op.hechaEn})`, modo: "CUENTA",
+        notas: op.nota ?? `Cobro en ruta (${op.hechaEn})`, modo: aFactura ? "FACTURA" : "CUENTA", ventaId: aFactura ? plan.venta_id : null,
       });
       const rec = await emitirRecibo(c, {
         sucursalId: suc, tipo: "ABONO", clienteId: plan.cliente_id, ventaId: partes.find((x) => x.ventaId)?.ventaId ?? null, monto: valor, formaPago: op.formaPago,

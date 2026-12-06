@@ -4,7 +4,8 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
-import { armarCuotas, estadoCuotas, type Frecuencia } from "./credito-plan.js";
+import { armarCuotas, type Frecuencia } from "./credito-plan.js";
+import { codigoContrato, estadoContrato, siguienteNumeroContrato, type ContratoBase } from "./contrato.js";
 
 /**
  * Crédito a plazos: planes predefinidos, plan de cuotas de un cliente (de una factura o de su deuda actual), interés fijo y mora.
@@ -118,40 +119,38 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     const id = uuidv7();
     await enTransaccion(async (c) => {
       await c.query("SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 FOR UPDATE", [clienteId, empresaId]);
-      await refrescarEstado(c, clienteId); // si el plan anterior ya está pagado se cierra antes de crear otro
-      if ((await c.query("SELECT 1 FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO'", [clienteId])).rowCount) throw new ErrorNegocio("Este cliente ya tiene un plan de cuotas activo: termínelo o cancélelo primero");
+      await refrescarEstado(c, clienteId); // los contratos ya pagados se cierran antes de crear otro
+      // Puede tener varios contratos, pero no dos sobre la misma deuda: uno por factura, y uno solo «de la deuda general»
+      const choque = (await c.query<{ numero: number }>(
+        "SELECT numero FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO' AND venta_id IS NOT DISTINCT FROM $2::uuid LIMIT 1", [clienteId, b.ventaId ?? null])).rows[0];
+      if (choque) throw new ErrorNegocio(`${b.ventaId ? "Esa factura" : "La deuda general del cliente"} ya está financiada en el contrato ${codigoContrato(choque.numero)}: termínelo o cancélelo primero`);
       const r = await resolver(c, empresaId, clienteId, b);
       const cfg = await config(c, empresaId);
+      const numero = await siguienteNumeroContrato(c, empresaId);
       await c.query(
-        `INSERT INTO cxc_planes (id, empresa_id, cliente_id, venta_id, nombre, capital, interes_pct, interes, total, cuotas, frecuencia, mora_pct, dias_gracia, notas, usuario_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [id, empresaId, clienteId, r.sinSincronizar ? null : (b.ventaId ?? null), r.nombre, r.capital, r.interesPct, r.interes, r.total, r.nCuotas, r.frecuencia, cfg.moraPct, cfg.diasGracia, [b.notas, r.sinSincronizar ? `Factura ${b.ventaId} (aún sincronizando)` : null].filter(Boolean).join(" · ") || null, usuarioDe(req)]);
+        `INSERT INTO cxc_planes (id, empresa_id, cliente_id, venta_id, nombre, capital, interes_pct, interes, total, cuotas, frecuencia, mora_pct, dias_gracia, notas, usuario_id, numero)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [id, empresaId, clienteId, r.sinSincronizar ? null : (b.ventaId ?? null), r.nombre, r.capital, r.interesPct, r.interes, r.total, r.nCuotas, r.frecuencia, cfg.moraPct, cfg.diasGracia, [b.notas, r.sinSincronizar ? `Factura ${b.ventaId} (aún sincronizando)` : null].filter(Boolean).join(" · ") || null, usuarioDe(req), numero]);
       for (const q of r.cuotas) await c.query("INSERT INTO cxc_cuotas (id, plan_id, numero, vence, monto) VALUES ($1,$2,$3,$4,$5)", [uuidv7(), id, q.numero, q.vence, q.monto]);
       if (new Decimal(r.interes).gt(0)) {
         await c.query(
-          `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por)
-           VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5)`,
-          [uuidv7(), await sucursalDe(c, empresaId), clienteId, r.interes, usuarioDe(req), `Interés del plan «${r.nombre}» (${r.interesPct}% sobre ${r.capital})`]);
+          `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por, venta_id, plan_id)
+           VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5,$7,$8)`,
+          [uuidv7(), await sucursalDe(c, empresaId), clienteId, r.interes, usuarioDe(req), `Interés del plan «${r.nombre}» (${r.interesPct}% sobre ${r.capital}) · ${codigoContrato(numero)}`,
+           r.sinSincronizar ? null : (b.ventaId ?? null), id]);
       }
     });
     rep.code(201);
     return { id };
   });
 
-  /** Pagado desde que se creó el plan: abonos menos los abonos anulados */
-  const pagadoDe = async (c: Pick<PoolClient, "query">, clienteId: string, desde: Date) =>
-    new Decimal((await c.query(
-      `SELECT COALESCE(-SUM(monto) FILTER (WHERE tipo = 'ABONO'), 0) + COALESCE(SUM(monto) FILTER (WHERE tipo = 'AJUSTE' AND notas LIKE 'Anulación del abono%'), 0) AS p
-         FROM cxc_movimientos WHERE cliente_id = $1 AND creado_en >= $2`, [clienteId, desde])).rows[0].p);
-
-  /** Cierra como PAGADO el plan activo cuando ya no queda nada pendiente en sus cuotas */
+  const COLS = `id, numero, cliente_id, venta_id, creado_en, mora_pct::text, dias_gracia, estado, total::text`;
+  /** Cierra como PAGADO cada contrato activo del cliente que ya no tenga nada pendiente en sus cuotas */
   const refrescarEstado = async (c: Pick<PoolClient, "query">, clienteId: string) => {
-    const p = (await c.query<{ id: string; creado_en: Date }>("SELECT id, creado_en FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO'", [clienteId])).rows[0];
-    if (!p) return;
-    const q = (await c.query<{ numero: number; vence: string; monto: string; moraCobrada: string }>(
-      `SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [p.id])).rows;
-    const e = estadoCuotas(q, await pagadoDe(c, clienteId, p.creado_en), hoyRD(), 0, 0);
-    if (e.every((x) => x.estado === "PAGADA")) await c.query("UPDATE cxc_planes SET estado = 'PAGADO', cerrado_en = now() WHERE id = $1", [p.id]);
+    const ps = (await c.query<ContratoBase>(`SELECT ${COLS} FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO'`, [clienteId])).rows;
+    for (const p of ps) {
+      if ((await estadoContrato(c, p, hoyRD(), false)).pagadoCompleto) await c.query("UPDATE cxc_planes SET estado = 'PAGADO', cerrado_en = now() WHERE id = $1", [p.id]);
+    }
   };
 
   /** Planes del cliente (el activo primero) con el estado de cada cuota y la mora acumulada */
@@ -161,18 +160,18 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     await clienteDe(empresaId, clienteId);
     await refrescarEstado(pool, clienteId);
     const ps = await pool.query(
-      `SELECT id, nombre, capital::text, interes_pct::text AS "interesPct", interes::text, total::text, cuotas, frecuencia, mora_pct::text AS "moraPct", dias_gracia AS "diasGracia",
-              estado, notas, creado_en AS "creadoEn", venta_id AS "ventaId"
-         FROM cxc_planes WHERE cliente_id = $1 ORDER BY (estado = 'ACTIVO') DESC, creado_en DESC LIMIT 10`, [clienteId]);
+      `SELECT p.id, p.numero, p.cliente_id, p.venta_id, p.nombre, p.capital::text, p.interes_pct::text AS "interesPct", p.interes::text, p.total::text, p.cuotas, p.frecuencia,
+              p.mora_pct::text, p.mora_pct::text AS "moraPct", p.dias_gracia, p.dias_gracia AS "diasGracia", p.inicial::text,
+              p.estado, p.notas, p.creado_en, p.creado_en AS "creadoEn", p.venta_id AS "ventaId", p.garante_nombre AS "garanteNombre", p.garante_documento AS "garanteDocumento",
+              p.garante_telefono AS "garanteTelefono", COALESCE(d.encf, v.numero_documento) AS factura, to_char(v.creado_en AT TIME ZONE 'America/Santo_Domingo','YYYY-MM-DD') AS "facturaFecha"
+         FROM cxc_planes p LEFT JOIN ventas v ON v.id = p.venta_id LEFT JOIN ecf_documentos d ON d.venta_id = v.id
+        WHERE p.cliente_id = $1 ORDER BY (p.estado = 'ACTIVO') DESC, p.creado_en DESC LIMIT 40`, [clienteId]);
     const hoy = hoyRD();
     const out = [];
     for (const p of ps.rows) {
-      const q = await pool.query(`SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [p.id]);
-      const activo = p.estado === "ACTIVO";
-      const pagado = activo ? await pagadoDe(pool, clienteId, p.creadoEn) : new Decimal(p.estado === "PAGADO" ? p.total : 0);
-      const cuotas = estadoCuotas(q.rows, pagado, hoy, activo ? p.moraPct : 0, p.diasGracia);
-      const sum = (k: "pendiente" | "moraPorCobrar") => cuotas.reduce((a, x) => a.plus(x[k]), new Decimal(0)).toFixed(2);
-      out.push({ ...p, cuotas: q.rows.length, calendario: cuotas, pendiente: sum("pendiente"), moraPorCobrar: sum("moraPorCobrar"), vencidas: cuotas.filter((x) => x.estado === "VENCIDA").length });
+      const e = await estadoContrato(pool, p, hoy);
+      const { cliente_id: _c, venta_id: _v, mora_pct: _m, dias_gracia: _d, creado_en: _e, ...resto } = p;
+      out.push({ ...resto, contrato: codigoContrato(p.numero), calendario: e.calendario, pagado: e.pagado, pendiente: e.pendiente, moraPorCobrar: e.moraPorCobrar, vencidas: e.vencidas });
     }
     return out;
   });
@@ -184,20 +183,18 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     await clienteDe(empresaId, clienteId);
     const r = await enTransaccion(async (c) => {
       await c.query("SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 FOR UPDATE", [clienteId, empresaId]);
-      const p = (await c.query<{ creado_en: Date; mora_pct: string; dias_gracia: number }>("SELECT creado_en, mora_pct::text, dias_gracia FROM cxc_planes WHERE id = $1 AND cliente_id = $2 AND estado = 'ACTIVO'", [id, clienteId])).rows[0];
-      if (!p) throw new ErrorNegocio("El plan no existe o ya no está activo", 404);
-      const q = (await c.query<{ numero: number; vence: string; monto: string; moraCobrada: string }>(
-        `SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [id])).rows;
-      const e = estadoCuotas(q, await pagadoDe(c, clienteId, p.creado_en), hoyRD(), p.mora_pct, p.dias_gracia);
+      const p = (await c.query<ContratoBase & { numero: number }>(`SELECT ${COLS} FROM cxc_planes WHERE id = $1 AND cliente_id = $2 AND estado = 'ACTIVO'`, [id, clienteId])).rows[0];
+      if (!p) throw new ErrorNegocio("El contrato no existe o ya no está activo", 404);
+      const e = (await estadoContrato(c, p, hoyRD())).calendario;
       const total = e.reduce((a, x) => a.plus(x.moraPorCobrar), new Decimal(0));
       if (total.lte(0)) throw new ErrorNegocio("No hay mora por cobrar");
       for (const x of e.filter((y) => new Decimal(y.moraPorCobrar).gt(0))) {
         await c.query("UPDATE cxc_cuotas SET mora_cobrada = mora_cobrada + $3 WHERE plan_id = $1 AND numero = $2", [id, x.numero, x.moraPorCobrar]);
       }
       await c.query(
-        `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por)
-         VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5)`,
-        [uuidv7(), await sucursalDe(c, empresaId), clienteId, total.toFixed(2), usuarioDe(req), `Mora del plan (${e.filter((y) => new Decimal(y.moraPorCobrar).gt(0)).map((y) => `cuota ${y.numero}`).join(", ")})`]);
+        `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por, venta_id, plan_id)
+         VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5,$7,$8)`,
+        [uuidv7(), await sucursalDe(c, empresaId), clienteId, total.toFixed(2), usuarioDe(req), `Mora del contrato ${codigoContrato(p.numero)} (${e.filter((y) => new Decimal(y.moraPorCobrar).gt(0)).map((y) => `cuota ${y.numero}`).join(", ")})`, p.venta_id, id]);
       return { mora: total.toFixed(2) };
     });
     rep.code(201);
