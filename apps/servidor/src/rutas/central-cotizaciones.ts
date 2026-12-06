@@ -58,7 +58,9 @@ export async function rutasCentralCotizaciones(app: FastifyInstance) {
               c.estado, c.notas, c.condiciones, c.subtotal::float, c.descuento::float, c.itbis::float, c.total::float,
               c.creado_en AS "creadoEn", c.enviada_en AS "enviadaEn", c.enviada_a AS "enviadaA", u.nombre AS "creadoPor",
               c.pedido_id AS "pedidoId", 'PM-' || lpad(pc.numero::text, 5, '0') AS "pedidoNumero",
-              c.origen, c.pedido_solicitado_en AS "pedidoSolicitadoEn", us.nombre AS "pedidoSolicitadoPor", c.pedido_solicitud_nota AS "pedidoSolicitudNota"
+              c.origen, c.pedido_solicitado_en AS "pedidoSolicitadoEn", c.facturada_en AS "facturadaEn",
+              (c.venta_id IS NOT NULL OR EXISTS (SELECT 1 FROM ventas_por_cobrar f WHERE f.id = c.por_cobrar_id AND f.estado <> 'ANULADA')) AS facturada,
+              (SELECT f.estado FROM ventas_por_cobrar f WHERE f.id = c.por_cobrar_id) AS "porCobrarEstado", us.nombre AS "pedidoSolicitadoPor", c.pedido_solicitud_nota AS "pedidoSolicitudNota"
          FROM cotizaciones c LEFT JOIN usuarios u ON u.id = c.creado_por LEFT JOIN usuarios us ON us.id = c.pedido_solicitado_por LEFT JOIN pedidos_clientes pc ON pc.id = c.pedido_id WHERE c.empresa_id = $1 AND c.id = $2`, [empresaId, id])).rows[0];
     if (!c) throw new ErrorNegocio("No existe esa cotización", 404);
     c.lineas = (await pool.query(
@@ -73,7 +75,8 @@ export async function rutasCentralCotizaciones(app: FastifyInstance) {
       `SELECT c.id, c.numero, c.cliente_nombre AS "clienteNombre", c.cliente_correo AS "clienteCorreo", to_char(c.fecha,'YYYY-MM-DD') AS fecha,
               to_char(c.vence,'YYYY-MM-DD') AS vence, c.estado, c.total::float, c.enviada_en AS "enviadaEn",
               (c.estado IN ('BORRADOR','ENVIADA') AND c.vence < CURRENT_DATE) AS vencida,
-              (c.pedido_solicitado_en IS NOT NULL AND c.pedido_id IS NULL) AS "pedidoPendiente", c.origen
+              (c.pedido_solicitado_en IS NOT NULL AND c.pedido_id IS NULL) AS "pedidoPendiente", c.origen,
+              (c.venta_id IS NOT NULL OR EXISTS (SELECT 1 FROM ventas_por_cobrar f WHERE f.id = c.por_cobrar_id AND f.estado <> 'ANULADA')) AS facturada
          FROM cotizaciones c
         WHERE c.empresa_id = $1 AND ($2::text IS NULL OR c.estado = $2)
           AND ($3::text IS NULL OR c.cliente_nombre ILIKE '%' || $3 || '%' OR c.numero::text = $3)
@@ -137,7 +140,7 @@ export async function rutasCentralCotizaciones(app: FastifyInstance) {
     await enTransaccion(async (c) => {
       const act = (await c.query<{ estado: string }>("SELECT estado FROM cotizaciones WHERE id = $1 AND empresa_id = $2 FOR UPDATE", [id, empresaId])).rows[0];
       if (!act) throw new ErrorNegocio("No existe esa cotización", 404);
-      if (act.estado === "ACEPTADA") throw new ErrorNegocio("Una cotización aceptada ya no se modifica. Haga una nueva a partir de ella.");
+      if (act.estado === "ACEPTADA") throw new ErrorNegocio("Una cotización aceptada ya no se modifica. Duplíquela para hacer una nueva.");
       await c.query(
         `UPDATE cotizaciones SET cliente_id=$3, cliente_nombre=$4, cliente_documento=$5, cliente_correo=$6, cliente_telefono=$7, fecha=$8, vence=$9, notas=$10, condiciones=$11,
                 subtotal=$12, descuento=$13, itbis=$14, total=$15, actualizado_en=now() WHERE id = $1 AND empresa_id = $2`,
@@ -151,6 +154,10 @@ export async function rutasCentralCotizaciones(app: FastifyInstance) {
   app.put("/central/cotizaciones/:id/estado", async (req) => {
     const id = uuid.parse((req.params as { id: string }).id);
     const b = z.object({ estado: z.enum(["BORRADOR", "ACEPTADA", "RECHAZADA"]) }).parse(req.body);
+    const usada = (await pool.query(
+      `SELECT 1 FROM cotizaciones c WHERE c.id = $1 AND c.empresa_id = $2
+          AND (c.venta_id IS NOT NULL OR EXISTS (SELECT 1 FROM ventas_por_cobrar f WHERE f.id = c.por_cobrar_id AND f.estado <> 'ANULADA'))`, [id, empresaDe(req)])).rowCount;
+    if (usada && b.estado !== "ACEPTADA") throw new ErrorNegocio("Esta cotización ya se facturó y queda en el historial del cliente. Duplíquela para una nueva.");
     const r = await pool.query("UPDATE cotizaciones SET estado = $3, actualizado_en = now() WHERE id = $1 AND empresa_id = $2", [id, empresaDe(req), b.estado]);
     if (!r.rowCount) throw new ErrorNegocio("No existe esa cotización", 404);
     return { ok: true };

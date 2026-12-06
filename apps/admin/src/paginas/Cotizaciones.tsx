@@ -9,13 +9,15 @@ import { Aviso, Encabezado, SelectorProducto, SelectorSucursal, useCatalogo, use
  * Cotizaciones: se preparan con los precios del nivel del cliente, se envían por correo
  * (o se imprimen / guardan como PDF) y luego se marcan aceptadas o rechazadas.
  */
-interface Fila { id: string; numero: number; clienteNombre: string; clienteCorreo: string | null; fecha: string; vence: string; estado: Estado; total: number; enviadaEn: string | null; vencida: boolean; pedidoPendiente?: boolean; origen?: string }
+interface Fila { id: string; numero: number; clienteNombre: string; clienteCorreo: string | null; fecha: string; vence: string; estado: Estado; total: number; enviadaEn: string | null; vencida: boolean; pedidoPendiente?: boolean; origen?: string; facturada?: boolean }
 type Estado = "BORRADOR" | "ENVIADA" | "ACEPTADA" | "RECHAZADA";
 interface LineaC { presentacionId: string | null; descripcion: string; cantidad: number; precio: number; incluyeItbis: boolean; tasaItbis: number; descuento: number; total?: number; base?: number; itbis?: number }
 interface Detalle {
   id: string; numero: number; clienteId: string | null; clienteNombre: string; clienteDocumento: string | null; clienteCorreo: string | null; clienteTelefono: string | null;
   fecha: string; vence: string; estado: Estado; notas: string | null; condiciones: string | null; subtotal: number; descuento: number; itbis: number; total: number;
   enviadaEn: string | null; enviadaA: string[] | null; pedidoId: string | null; pedidoNumero: string | null; lineas: LineaC[];
+  /** ya se facturó (o se envió a caja): queda en el historial y no se vuelve a facturar; se duplica */
+  facturada?: boolean; facturadaEn?: string | null;
   origen?: string; pedidoSolicitadoEn?: string | null; pedidoSolicitadoPor?: string | null; pedidoSolicitudNota?: string | null;
 }
 interface ClienteB { id: string; nombre: string; documento: string | null; correo: string | null; telefono: string | null; nivel: number | null }
@@ -32,10 +34,13 @@ export function Cotizaciones() {
   const [q, setQ] = useState("");
   const [recarga, setRecarga] = useState(0);
   const [abierta, setAbierta] = useState<string | "nueva" | null>(null);
+  const [copia, setCopia] = useState<Copia | null>(null); // «Duplicar como cotización»: la nueva nace con el cliente y las líneas de otra
   const lista = useDatos<Fila[]>(`/central/cotizaciones?${new URLSearchParams({ ...(estado ? { estado } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`, [recarga]);
   const edita = puede("admin.cotizaciones");
 
-  if (abierta) return <Editor id={abierta === "nueva" ? null : abierta} onCerrar={() => { setAbierta(null); setRecarga((x) => x + 1); }} />;
+  if (abierta) return <Editor key={abierta + (copia ? "-copia" : "")} id={abierta === "nueva" ? null : abierta} copia={abierta === "nueva" ? copia ?? undefined : undefined}
+    onCerrar={() => { setAbierta(null); setCopia(null); setRecarga((x) => x + 1); }}
+    onDuplicar={(c) => { setCopia(c); setAbierta("nueva"); }} />;
   return (
     <>
       <Encabezado titulo="Cotizaciones" descripcion="Prepare la cotización con los precios del cliente y envíela por correo o WhatsApp.">
@@ -57,7 +62,7 @@ export function Cotizaciones() {
               <td>{c.clienteNombre}{c.origen === "COBRADOR" && <span className="suave pequeno"> · del cobrador</span>}{c.pedidoPendiente && <span className="pastilla aviso" style={{ marginLeft: 6 }}>Pide pedido</span>}</td>
               <td>{fechaCorta(c.fecha)}</td>
               <td>{fechaCorta(c.vence)}{c.vencida && <span className="texto-alerta pequeno"> · vencida</span>}</td>
-              <td><span className={`pastilla ${COLOR[c.estado]}`}>{ETIQUETA[c.estado]}</span></td>
+              <td><span className={`pastilla ${COLOR[c.estado]}`}>{ETIQUETA[c.estado]}</span>{c.facturada && <span className="pastilla ok" style={{ marginLeft: 6 }}>Facturada</span>}</td>
               <td className="der">{rd(c.total)}</td>
               <td className="der"><button className="enlace" onClick={() => setAbierta(c.id)}>Abrir</button></td>
             </tr>
@@ -69,7 +74,10 @@ export function Cotizaciones() {
   );
 }
 
-function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
+/** Datos con los que nace una cotización duplicada (los precios se vuelven a leer: valen los de hoy) */
+interface Copia { cab: { clienteId: string | null; clienteNombre: string; clienteDocumento: string; clienteCorreo: string; clienteTelefono: string; notas: string; condiciones: string }; lineas: LineaC[]; dias: number; de: string }
+
+function Editor({ id, onCerrar, copia, onDuplicar }: { id: string | null; onCerrar: () => void; copia?: Copia; onDuplicar: (c: Copia) => void }) {
   const { productos } = useCatalogo();
   const edita = puede("admin.cotizaciones");
   const det = useDatos<Detalle>(id ? `/central/cotizaciones/${id}` : null);
@@ -90,6 +98,12 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
   // Facturar: abre la pantalla de factura con el cliente y las líneas de la cotización (con los precios de hoy) y, al emitirla, la marca aceptada
   const [facturando, setFacturando] = useState<BaseDuplicada | null>(null);
   const puedeFacturar = esLocal() && puede("admin.facturas");
+  const facturada = !!det.datos?.facturada;
+  const duplicarCotizacion = () => {
+    const dias = Math.max(1, Math.round((new Date(cab.vence + "T12:00:00").getTime() - new Date(cab.fecha + "T12:00:00").getTime()) / 86_400_000));
+    onDuplicar({ cab: { clienteId: cab.clienteId, clienteNombre: cab.clienteNombre, clienteDocumento: cab.clienteDocumento, clienteCorreo: cab.clienteCorreo, clienteTelefono: cab.clienteTelefono, notas: cab.notas, condiciones: cab.condiciones },
+      lineas: lineas.map(({ total: _t, base: _b, itbis: _i, ...l }) => l), dias, de: numero ? codigo(numero) : "la cotización" });
+  };
 
   useEffect(() => {
     const d = det.datos;
@@ -97,6 +111,21 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
     setCab({ clienteId: d.clienteId, clienteNombre: d.clienteNombre, clienteDocumento: d.clienteDocumento ?? "", clienteCorreo: d.clienteCorreo ?? "", clienteTelefono: d.clienteTelefono ?? "", fecha: d.fecha, vence: d.vence, notas: d.notas ?? "", condiciones: d.condiciones ?? "" });
     setLineas(d.lineas); setEstado(d.estado); setNumero(d.numero);
   }, [det.datos]);
+
+  // Cotización duplicada: mismo cliente, productos y cantidades; fecha de hoy, la misma validez y los precios de hoy
+  useEffect(() => {
+    if (!copia) return;
+    setCab((x) => ({ ...x, ...copia.cab, fecha: hoy(), vence: sumarDias(hoy(), copia.dias) }));
+    setLineas(copia.lineas.map((l) => ({ ...l, descuento: 0 })));
+    void Promise.all(copia.lineas.map(async (l) => {
+      if (!l.presentacionId) return { ...l, descuento: 0 };
+      try {
+        const r = await api<{ precio: number; incluyeItbis: boolean; tasaItbis: number }>(`/central/cotizaciones/precio?presentacionId=${l.presentacionId}${copia.cab.clienteId ? `&clienteId=${copia.cab.clienteId}` : ""}`);
+        return { ...l, precio: r.precio, incluyeItbis: r.incluyeItbis, tasaItbis: r.tasaItbis, descuento: 0 };
+      } catch { return { ...l, descuento: 0 }; }
+    })).then(setLineas);
+    setOk(`Copia de ${copia.de} con los precios de hoy. Revise y guarde para crear la cotización nueva.`);
+  }, [copia]);
 
   useEffect(() => {
     if (busca.trim().length < 2) return setEncontrados([]);
@@ -222,17 +251,19 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
 
   if (facturando) return (
     <NuevaFactura duplicarDe={facturando} onCerrar={() => setFacturando(null)}
-      onCreada={async () => {
+      onCreada={() => {
+        const cotizada = !!facturando.cotizacionId;
         setFacturando(null);
-        if (estado !== "ACEPTADA") await cambiarEstado("ACEPTADA");
-        setOk("Factura emitida. La cotización quedó aceptada; la factura está en Facturas.");
+        det.recargar();
+        setOk(cotizada ? "Factura emitida. La cotización quedó facturada y en el historial del cliente." : "Factura emitida a los precios de hoy. La encuentra en Facturas.");
       }} />
   );
-  const abrirFactura = () => {
+  /** `aPrecioCotizado`: facturar esta cotización (una sola vez); si no, es «Duplicar como factura»: una factura nueva a los precios de hoy */
+  const abrirFactura = (aPrecioCotizado: boolean) => {
     const conProducto = lineas.filter((l) => l.presentacionId);
     if (!conProducto.length) { setMsg("Ninguna línea tiene producto del inventario: agréguelas desde Facturas."); return; }
     setFacturando({
-      tipo: "", notas: cab.notas || null, cotizacionId: id ?? undefined,
+      tipo: "", notas: cab.notas || null, ...(aPrecioCotizado && id ? { cotizacionId: id } : {}),
       cliente: cab.clienteId ? { id: cab.clienteId, nombre: cab.clienteNombre, documento: cab.clienteDocumento || null, telefono: cab.clienteTelefono || null, correo: cab.clienteCorreo || null } : null,
       lineas: conProducto.map((l) => ({ presentacionId: l.presentacionId!, nombre: l.descripcion, cantidad: String(l.cantidad), descuento: "0" })), // el descuento cotizado ya va en el precio
     });
@@ -329,11 +360,14 @@ function Editor({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
 
       {id && edita && (
         <div className="fila-acciones" style={{ flexWrap: "wrap" }}>
-          {estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("ACEPTADA")}>Marcar aceptada</button>}
-          {estado !== "RECHAZADA" && estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("RECHAZADA")}>Marcar rechazada</button>}
-          {(estado === "RECHAZADA" || estado === "ACEPTADA") && <button className="boton" onClick={() => cambiarEstado("BORRADOR")}>Reabrir como borrador</button>}
-          {id && puedeFacturar && estado !== "RECHAZADA" && <button className="boton primario" disabled={guardando} onClick={abrirFactura} title="Abre la factura con estas líneas; mientras la cotización esté vigente se cobran sus precios">Facturar</button>}
-          {!det.datos?.pedidoId && estado !== "RECHAZADA" && <button className="boton primario" onClick={() => setAPedido({ sucursalId: sucursales[0]?.id ?? "" })}>Convertir en pedido</button>}
+          {facturada && <span className="texto-ok">Facturada{det.datos?.facturadaEn ? ` el ${new Date(det.datos.facturadaEn).toLocaleDateString("es-DO", { timeZone: "America/Santo_Domingo" })}` : ""}: queda en el historial del cliente.</span>}
+          {!facturada && estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("ACEPTADA")}>Marcar aceptada</button>}
+          {!facturada && estado !== "RECHAZADA" && estado !== "ACEPTADA" && <button className="boton" onClick={() => cambiarEstado("RECHAZADA")}>Marcar rechazada</button>}
+          {!facturada && (estado === "RECHAZADA" || estado === "ACEPTADA") && <button className="boton" onClick={() => cambiarEstado("BORRADOR")}>Reabrir como borrador</button>}
+          {!facturada && puedeFacturar && estado !== "RECHAZADA" && <button className="boton primario" disabled={guardando} onClick={() => abrirFactura(true)} title="Abre la factura con estas líneas; mientras la cotización esté vigente se cobran sus precios">Facturar</button>}
+          <button className="boton" onClick={duplicarCotizacion} title="Cotización nueva con el mismo cliente y productos, a los precios de hoy">Duplicar como cotización</button>
+          {puedeFacturar && <button className="boton" onClick={() => abrirFactura(false)} title="Factura nueva con el mismo cliente y productos, a los precios de hoy">Duplicar como factura</button>}
+          {!facturada && !det.datos?.pedidoId && estado !== "RECHAZADA" && <button className="boton primario" onClick={() => setAPedido({ sucursalId: sucursales[0]?.id ?? "" })}>Convertir en pedido</button>}
           {det.datos?.pedidoId && <span className="suave">Convertida en el pedido <b>{det.datos.pedidoNumero}</b> · <a href="#pedidos">ver pedidos</a></span>}
           {estado === "BORRADOR" && <button className="enlace texto-alerta" onClick={async () => { if (confirm("¿Borrar este borrador?")) { await api(`/central/cotizaciones/${id}`, { metodo: "DELETE" }); onCerrar(); } }}>Borrar borrador</button>}
         </div>

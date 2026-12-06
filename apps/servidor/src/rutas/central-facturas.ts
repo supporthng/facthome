@@ -299,10 +299,13 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
   const aplicarCotizacion = async (empresaId: string, cotizacionId: string | undefined, items: z.infer<typeof ItemsSchema>) => {
     const cotizadas = new Set<string>();
     if (!cotizacionId) return { items, cotizadas, numero: null as string | null };
-    const c = (await pool.query<{ numero: string; vigente: boolean }>(
-      `SELECT 'COT-' || lpad(numero::text, 4, '0') AS numero, estado <> 'RECHAZADA' AND vence >= (now() AT TIME ZONE 'America/Santo_Domingo')::date AS vigente
-         FROM cotizaciones WHERE id = $1 AND empresa_id = $2`, [cotizacionId, empresaId])).rows[0];
+    const c = (await pool.query<{ numero: string; vigente: boolean; usada: boolean }>(
+      `SELECT 'COT-' || lpad(c.numero::text, 4, '0') AS numero, c.estado <> 'RECHAZADA' AND c.vence >= (now() AT TIME ZONE 'America/Santo_Domingo')::date AS vigente,
+              (c.venta_id IS NOT NULL OR EXISTS (SELECT 1 FROM ventas_por_cobrar f WHERE f.id = c.por_cobrar_id AND f.estado <> 'ANULADA')) AS usada
+         FROM cotizaciones c WHERE c.id = $1 AND c.empresa_id = $2`, [cotizacionId, empresaId])).rows[0];
     if (!c) throw new ErrorNegocio("No existe esa cotización", 404);
+    // Se factura una sola vez: lo vendido queda en el historial del cliente. Para venderlo otra vez, se duplica.
+    if (c.usada) throw new ErrorNegocio(`La cotización ${c.numero} ya se facturó. Duplíquela como cotización nueva o como factura nueva.`, 409);
     if (!c.vigente) return { items, cotizadas, numero: c.numero };
     const lineas = (await pool.query<{ presentacionId: string; cantidad: string; precio: string; incluye: boolean; tasa: string; descuento: string; prodIncluye: boolean }>(
       `SELECT cl.presentacion_id AS "presentacionId", cl.cantidad::text, cl.precio::text, cl.incluye_itbis AS incluye, cl.tasa_itbis::text AS tasa, cl.descuento::text,
@@ -323,6 +326,13 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       return { ...resto, precioLibre: unidad.toDecimalPlaces(2).toFixed(2) };
     });
     return { items: nuevos, cotizadas, numero: c.numero };
+  };
+
+  /** La cotización quedó facturada (o enviada a caja): queda aceptada y enlazada a su venta, en el historial del cliente */
+  const marcarCotizacion = async (cotizacionId: string, empresaId: string, v: { ventaId?: string; porCobrarId?: string }) => {
+    await pool.query(
+      `UPDATE cotizaciones SET estado = 'ACEPTADA', venta_id = COALESCE($3, venta_id), por_cobrar_id = COALESCE($4, por_cobrar_id), facturada_en = now(), actualizado_en = now()
+        WHERE id = $1 AND empresa_id = $2`, [cotizacionId, empresaId, v.ventaId ?? null, v.porCobrarId ?? null]).catch(() => undefined); // la venta ya está hecha
   };
 
   /** Verifica descuentos y precios libres de una venta (permiso + motivo) y devuelve la autorización de descuento si hace falta */
@@ -406,6 +416,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       if (b.apartadoId) await c.query("UPDATE apartados SET venta_por_cobrar_id = $2 WHERE id = $1 AND venta_por_cobrar_id IS NULL", [b.apartadoId, id]);
       return r.rows[0].numero;
     });
+    if (b.cotizacionId) await marcarCotizacion(b.cotizacionId, empresaDe(req), { porCobrarId: id });
     rep.code(201);
     return { id, numero, total: (q as { total: string }).total };
   });
@@ -628,6 +639,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
        VALUES ($1,(SELECT sucursal_id FROM cajas WHERE id = $2),$3,$3,'venta.admin','venta',$4,$5)`,
       [uuidv7(), b.cajaId, usuarioId, (r as { id: string }).id, JSON.stringify({ origen: "administración", tipo: b.tipoDocumento, ...(libres.length ? { precioLibre: libres.map((i) => ({ presentacionId: i.presentacionId, precio: i.precioLibre })), motivoPrecio: b.motivoPrecio } : {}),
         ...(cz.cotizadas.size ? { cotizacion: cz.numero, precioCotizado: b.items.filter((i) => cz.cotizadas.has(i.presentacionId)).map((i) => ({ presentacionId: i.presentacionId, precio: i.precioLibre })) } : {}) })]).catch(() => undefined);
+    if (b.cotizacionId) await marcarCotizacion(b.cotizacionId, empresaDe(req), { ventaId: (r as { id: string }).id });
     rep.code(201);
     return r;
   });
