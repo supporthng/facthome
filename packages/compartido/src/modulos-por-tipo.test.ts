@@ -13,7 +13,7 @@ describe("pantallas por tipo de negocio", () => {
     }
   });
   it("lo común (ventas, inventario, cuentas por cobrar…) lo ve todo tipo; sin tipo conocido no se esconde nada", () => {
-    for (const t of TIPOS_NEGOCIO) for (const id of ["vender", "facturas", "productos", "cxc", "atrasados", "recibos", "comisiones", "delivery"]) expect(seccionDisponible(id, t)).toBe(true);
+    for (const t of TIPOS_NEGOCIO) for (const id of ["vender", "facturas", "productos", "cxc", "atrasados", "recibos", "comisiones"]) expect(seccionDisponible(id, t)).toBe(true);
     expect(seccionDisponible("ubicaciones", "")).toBe(true);
     expect(seccionDisponible("planes", null)).toBe(true);
   });

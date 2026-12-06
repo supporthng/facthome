@@ -88,7 +88,7 @@ export function totalizar(lineas: LineaCalculada[]): TotalesVenta {
 }
 
 export interface PagoEntrada {
-  formaPago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | "DELIVERY" | "OTRO";
+  formaPago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | "OTRO";
   monto: Decimal.Value;
   recibido?: Decimal.Value; // solo efectivo
   referencia?: string;      // tarjeta: número de aprobación del voucher

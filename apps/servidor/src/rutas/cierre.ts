@@ -61,7 +61,7 @@ export async function reporteTurno(c: Q, turnoId: string) {
       `SELECT COUNT(*)::int AS cantidad, COALESCE(SUM(total), 0)::text AS monto FROM ventas WHERE turno_id = $1 AND tipo_documento IN ('E34','ANU')`,
       [turnoId],
     ),
-    // Retiros, gastos, sencillo, abonos y liquidaciones de delivery del turno
+    // Retiros, gastos, sencillo y abonos del turno
     c.query(
       `SELECT m.tipo, m.monto::text AS monto, m.forma_pago AS "formaPago", m.concepto, m.categoria, m.creado_en AS "creadoEn",
               a.nombre AS "autorizadoPor"
@@ -100,7 +100,7 @@ export async function reporteTurno(c: Q, turnoId: string) {
     movimientos: movs.rows,
     resumenMovimientos: {
       retiros: resumenMov("RETIRO"), gastos: resumenMov("GASTO"), sencillo: resumenMov("DEPOSITO"),
-      abonos: resumenMov("ABONO_CLIENTE"), delivery: resumenMov("LIQUIDACION_DELIVERY"),
+      abonos: resumenMov("ABONO_CLIENTE"),
     },
     // Cerrado: lo que se guardó al cerrar; abierto: lo que se espera a esta hora
     esperado: t.estado === "CERRADO" ? t.esperado ?? esperado : esperado,

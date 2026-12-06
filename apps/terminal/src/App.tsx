@@ -19,7 +19,6 @@ export interface ConfigCaja {
   sucursal: string;
   empresa: string;
   rnc: string;
-  modulos: { delivery: { activo: boolean } };
   /** TIENDA (por defecto) o MUEBLERIA */
   tipoNegocio?: string;
   /** Funciones de Seguridad que cambian la pantalla de venta */

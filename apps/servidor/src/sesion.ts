@@ -159,7 +159,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
     [/^\/central\/cierres/, "admin.cierres"],
     [/^\/central\/pedidos(\/|$)/, "admin.pedidos"],
     [/^\/central\/(fiscal|padron)/, "admin.fiscal"],
-    [/^\/central\/(sucursales|terminales|marca|repartidores|incidentes|correo|alta|respaldos)/, "admin.config"],
+    [/^\/central\/(sucursales|terminales|marca|incidentes|correo|alta|respaldos)/, "admin.config"],
   ];
   return mapa.find(([re]) => re.test(ruta))?.[1] ?? "*";
 }

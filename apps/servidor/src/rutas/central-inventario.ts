@@ -11,7 +11,7 @@ import { verificarClave } from "../sesion.js";
 
 /**
  * Administración central: ajustes de inventario, conteos físicos, reportes,
- * kardex, módulos por sucursal y repartidores. Solo con MODO=central.
+ * kardex. Solo con MODO=central.
  */
 const uuid = z.string().uuid();
 const cant = z.string().regex(/^\d+(\.\d{1,3})?$/, "Cantidad inválida");
@@ -102,7 +102,6 @@ const REPORTES: Record<string, { vista: string; fecha?: boolean; sucursal?: bool
   "ofertas-vendidas": { vista: "rpt_ofertas_vendidas", fecha: true, sucursal: true },
   "cupones": { vista: "rpt_cupones", orden: "usos DESC" },
   "traspasos": { vista: "rpt_traspasos", orden: "enviado_en DESC" },
-  "delivery": { vista: "rpt_delivery", fecha: true, sucursal: true, orden: "fecha DESC" },
   "saldo-clientes": { vista: "rpt_saldo_clientes", orden: "saldo DESC" },
   "historial-ventas": { vista: "rpt_historial_ventas", fecha: true, sucursal: true, orden: "fecha DESC, hora DESC" },
   "historial-ventas-producto": { vista: "rpt_historial_ventas_producto", fecha: true, sucursal: true, orden: "fecha DESC, importe DESC" },
@@ -708,71 +707,6 @@ export async function rutasCentralInventario(app: FastifyInstance) {
       [f.productoId, f.sucursalId, f.desde ?? null, f.hasta ?? null],
     );
     return f.formato === "csv" ? enviarCsv(rep, "kardex", r.rows) : r.rows;
-  });
-
-  // -------------------------------------------------------------------
-  // Módulos por sucursal y repartidores
-  // -------------------------------------------------------------------
-  app.get("/central/sucursales/:id/modulos", async (req) => {
-    const { id } = z.object({ id: uuid }).parse(req.params);
-    const r = await pool.query("SELECT modulos FROM configuracion_sucursal WHERE sucursal_id = $1", [id]);
-    return { delivery: { activo: false }, ...(r.rows[0]?.modulos ?? {}) };
-  });
-
-  app.put("/central/sucursales/:id/modulos", async (req) => {
-    const { id } = z.object({ id: uuid }).parse(req.params);
-    const b = z
-      .object({
-        delivery: z
-          .object({
-            activo: z.boolean(),
-            cargoEnvio: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
-            productoEnvioId: uuid.optional(),
-            tiempoEstimadoMin: z.number().int().min(5).max(240).optional(),
-          })
-          .optional(),
-      })
-      .parse(req.body);
-    const r = await pool.query(
-      `INSERT INTO configuracion_sucursal (sucursal_id, modulos) VALUES ($1, $2)
-       ON CONFLICT (sucursal_id) DO UPDATE SET modulos = configuracion_sucursal.modulos || (
-         -- Mezcla por módulo: cambiar solo "activo" no borra el cargo de envío ni lo demás
-         SELECT COALESCE(jsonb_object_agg(k, COALESCE(configuracion_sucursal.modulos -> k, '{}'::jsonb) || v), '{}'::jsonb)
-           FROM jsonb_each(EXCLUDED.modulos) AS m(k, v))
-       RETURNING modulos`,
-      [id, JSON.stringify(b)],
-    );
-    return r.rows[0].modulos;
-  });
-
-  app.get("/central/sucursales/:id/repartidores", async (req) => {
-    const { id } = z.object({ id: uuid }).parse(req.params);
-    const r = await pool.query(
-      `SELECT r.*, COALESCE(p.monto_pendiente, 0) AS monto_pendiente
-         FROM repartidores r LEFT JOIN rpt_delivery_pendiente p ON p.repartidor_id = r.id
-        WHERE r.sucursal_id = $1 ORDER BY r.activo DESC, r.nombre`,
-      [id],
-    );
-    return r.rows;
-  });
-
-  app.post("/central/sucursales/:id/repartidores", async (req, rep) => {
-    const { id } = z.object({ id: uuid }).parse(req.params);
-    const b = z.object({ nombre: z.string().trim().min(2).max(80), telefono: z.string().max(20).optional(), vehiculo: z.string().max(30).optional() }).parse(req.body);
-    const nuevo = uuidv7();
-    await pool.query("INSERT INTO repartidores (id, sucursal_id, nombre, telefono, vehiculo) VALUES ($1,$2,$3,$4,$5)", [
-      nuevo, id, b.nombre, b.telefono ?? null, b.vehiculo ?? null,
-    ]);
-    rep.code(201);
-    return { id: nuevo };
-  });
-
-  app.patch("/central/repartidores/:id", async (req) => {
-    const { id } = z.object({ id: uuid }).parse(req.params);
-    const b = z.object({ activo: z.boolean() }).parse(req.body);
-    const r = await pool.query("UPDATE repartidores SET activo = $2 WHERE id = $1 RETURNING id, nombre, activo", [id, b.activo]);
-    if (!r.rowCount) throw new ErrorNegocio("Repartidor no encontrado", 404);
-    return r.rows[0];
   });
 
   // Catálogo básico para los formularios de la administración

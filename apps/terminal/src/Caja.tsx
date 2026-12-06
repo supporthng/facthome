@@ -13,7 +13,7 @@ import { imprimir } from "./imprimir";
  * Cada uno sale impreso con firmas.
  */
 const fechaHora = (iso: string) => new Date(iso).toLocaleString("es-DO", { timeZone: "America/Santo_Domingo", hour12: false, dateStyle: "short", timeStyle: "short" });
-const NOMBRE: Record<string, string> = { RETIRO: "Retiro", GASTO: "Gasto", DEPOSITO: "Entrada de sencillo", ABONO_CLIENTE: "Abono de cliente", LIQUIDACION_DELIVERY: "Liquidación delivery" };
+const NOMBRE: Record<string, string> = { RETIRO: "Retiro", GASTO: "Gasto", DEPOSITO: "Entrada de sencillo", ABONO_CLIENTE: "Abono de cliente" };
 const soloMonto = (v: string) => v.replace(/[^\d.]/g, "");
 
 interface Movimiento {

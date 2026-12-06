@@ -36,7 +36,6 @@ import { rutasReportes } from "./rutas/reportes.js";
 import { rutasTraspasos } from "./rutas/traspasos.js";
 import { rutasVerificador } from "./rutas/verificador.js";
 import { rutasEquiposRed } from "./rutas/equipos-red.js";
-import { rutasDelivery } from "./rutas/delivery.js";
 import { rutasFacturas } from "./rutas/facturas.js";
 import { rutasCierre } from "./rutas/cierre.js";
 import { rutasMiTurno } from "./rutas/central-turno.js";
@@ -216,7 +215,7 @@ export async function crearApp() {
     }
 
     // Caja: toda operación que cambia algo necesita la sesión del cajero en ESA caja
-    const esCaja = ruta.startsWith("/cajas/") || ruta.startsWith("/delivery/");
+    const esCaja = ruta.startsWith("/cajas/");
     // Cerrar FactHome desde la pantalla del PIN (nadie ha entrado todavía): el PIN del supervisor o administrador es la prueba
     const permisoPedido = (req.body as { permiso?: unknown } | null | undefined)?.permiso;
     const salirSinSesion = metodo === "POST" && /^\/cajas\/[^/]+\/autorizar$/.test(ruta)
@@ -298,7 +297,6 @@ export async function crearApp() {
   await app.register(rutasTraspasos);
   await app.register(rutasVerificador);
   await app.register(rutasEquiposRed);
-  await app.register(rutasDelivery);
   await app.register(rutasPedidos);
   await app.register(rutasPorCobrar);
   await app.register(rutasCentralFacturas);

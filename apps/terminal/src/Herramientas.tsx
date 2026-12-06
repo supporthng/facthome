@@ -332,7 +332,7 @@ export function AjustesTerminal({ config, onCerrar }: { config: ConfigCaja; onCe
           </small>
         </label>
       )}
-      <p className="nota">Atajos: F1 catálogo · F2 buscar · F3 suspender · F4 cliente · F5 en pausa · F6 cupón · F7 descuento · F8 delivery ·
+      <p className="nota">Atajos: F1 catálogo · F2 buscar · F3 suspender · F4 cliente · F5 en pausa · F6 cupón · F7 descuento ·
         F9 facturas y devoluciones · F10 turno y cierre · F12 cobrar · Alt+P precio · Alt+N nota · Alt+Q cotización · Alt+E existencias · Alt+G gaveta · Esc cancelar.</p>
     </Modal>
   );

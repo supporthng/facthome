@@ -11,7 +11,6 @@ import { Decimal } from "decimal.js";
 import { api, rd, leerAjustes, type Ajustes } from "./api";
 import type { ConfigCaja, Turno, Usuario } from "./App";
 import { Cobro, type ResultadoVenta } from "./Cobro";
-import { PanelDelivery } from "./Delivery";
 import { Ticket, type VentaRegistrada } from "./Ticket";
 import { SimboloFactHome } from "./Logo";
 import { VistaCatalogo } from "./Catalogo";
@@ -65,7 +64,7 @@ interface Linea {
   precioCambiado?: string;
 }
 
-type Modal = null | "precio" | "buscar" | "cliente" | "cupon" | "cobro" | "delivery" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
+type Modal = null | "precio" | "buscar" | "cliente" | "cupon" | "cobro" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
   | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura";
 
 /**
@@ -553,7 +552,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         F5: () => setModal("pausadas"),
         F6: () => setModal("cupon"),
         F7: () => abrirDescuento("linea"),
-        F8: () => config.modulos.delivery.activo && setModal("delivery"),
         F9: () => setModal("facturasPin"),
         F10: () => setModal("turno"),
         F12: () => cobrarCon("EFECTIVO"),
@@ -815,7 +813,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
                 ["Facturas y devolución", () => setModal("facturasPin"), false],
                 ["Pago de factura", () => setModal("pagoFactura"), false],
                 ["Salida de efectivo", () => setModal("salida"), false],
-                ...(config.modulos.delivery.activo ? [["Delivery", () => setModal("delivery"), false] as const] : []),
                 ["Cerrar turno", () => setModal("turno"), false],
               ] as const).map(([t, f, d]) => (
                 <button key={t} disabled={d} onClick={f}>{t}</button>
@@ -849,7 +846,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
                 ...(!verCatalogo ? [[cupon ? `Quitar cupón ${cupon.codigo}` : "Cupón", () => (cupon ? setCupon(null) : setModal("cupon")), false] as const] : []),
                 [notas ? "Nota ✓" : "Nota", () => setModal("nota"), false],
                 ["Facturas y devolución", () => setModal("facturasPin"), false],
-                ...(config.modulos.delivery.activo ? [["Delivery", () => setModal("delivery"), false] as const] : []),
                 ...(verCatalogo ? [
                   ["Pedidos", () => setModal("pedidos"), false] as const,
                   [porCobrarN ? `Por cobrar (${porCobrarN})` : "Por cobrar", () => setModal("porCobrar"), false] as const,
@@ -968,15 +964,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           onCobrada={(r) => { setUltima(r); setTicketAuto(r); setModal(null); setConfirmacion({ titulo: "Venta registrada", cambio: r.pagos.some((x) => x.formaPago === "EFECTIVO") ? rd(r.cambio) : null, nota: null }); existenciasRef.current().catch(() => {}); }} />
       )}
       {modal === "pedidos" && <PanelPedidos ajustes={ajustes} onFacturar={facturarPedido} onCerrar={() => setModal(null)} />}
-      {modal === "delivery" && (
-        <PanelDelivery
-          ajustes={ajustes} usuario={usuario} cliente={cliente} cupon={cupon}
-          items={lineas.map((l) => ({ presentacionId: l.prod.presentacionId, cantidad: l.cantidad, precioVariable: l.precioVariable }))}
-          total={total}
-          onPedidoCreado={() => { nuevaVenta(); avisar("Pedido de delivery registrado", "ok"); }}
-          onCerrar={() => setModal(null)}
-        />
-      )}
       {ticketAuto && <Ticket venta={ticketAuto} auto config={config} usuario={usuario} onCerrar={() => setTicketAuto(null)} />}
       {modal === "ticket" && ticketVista && <Ticket venta={ticketVista.venta} copia={ticketVista.copia} config={config} usuario={usuario} onCerrar={() => setModal(null)} />}
       {modal === "precio" && pendiente && (

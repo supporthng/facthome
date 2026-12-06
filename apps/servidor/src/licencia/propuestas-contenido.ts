@@ -58,7 +58,6 @@ export const PROPUESTAS: PropuestaTipo[] = [
         { i: "💳", t: "Pago mixto", d: "Efectivo, tarjeta, transferencia y crédito en la misma factura, con cambio." },
         { i: "⏸️", t: "Ventas en pausa", d: "Pause una venta y retómela después; sobrevive aunque se reinicie la caja." },
         { i: "🖥️", t: "Pantalla del cliente", d: "Segunda pantalla con los productos, el total y las ofertas del negocio." },
-        { i: "🛵", t: "Delivery", d: "Pedido, despacho, entrega y liquidación del repartidor, activable por sucursal." },
       ] },
       { nombre: "Precios y ofertas", titulo: "Precios al instante y promociones que se aplican solas", intro: "Un solo motor calcula precios, ofertas y cupones: la caja y el servidor dan exactamente el mismo resultado.", tarjetas: [
         { i: "💲", t: "Tres niveles de precio", d: "Detalle, mayor y especial; cada cliente trae su nivel y el cajero no tiene que elegirlo." },

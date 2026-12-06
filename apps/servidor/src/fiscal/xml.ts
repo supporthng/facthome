@@ -47,7 +47,7 @@ export interface DatosEcf {
 }
 
 const FORMA_PAGO_DGII: Record<string, string> = {
-  EFECTIVO: "1", TRANSFERENCIA: "2", TARJETA: "3", CREDITO: "4", DELIVERY: "1", OTRO: "8",
+  EFECTIVO: "1", TRANSFERENCIA: "2", TARJETA: "3", CREDITO: "4", OTRO: "8",
 };
 
 const esc = (s: string) =>
