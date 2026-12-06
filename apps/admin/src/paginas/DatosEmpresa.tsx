@@ -55,14 +55,14 @@ export function DatosEmpresa() {
 }
 
 const TIPOS: [string, string][] = [
-  ["TIENDA", "Tienda general (supermercado, ferretería, ropa…; venta directa en caja)"],
+  ["TIENDA", "Tienda general (venta de contado y a crédito en caja)"],
   ["MUEBLERIA", "Mueblería y electrodomésticos (venta a plazos, apartados y entregas)"],
 ];
 
 /** El tipo de negocio lo fijan la instalación y la licencia: aquí solo se muestra. */
 function TipoNegocio() {
   const [tipo, setTipo] = useState<string | null>(null);
-  useEffect(() => { api<{ tipoNegocio: string }>("/central/empresa/tipo-negocio").then((r) => setTipo(r.tipoNegocio)).catch(() => setTipo("TIENDA")); }, []);
+  useEffect(() => { api<{ tipoNegocio: string }>("/central/empresa/tipo-negocio").then((r) => setTipo(r.tipoNegocio)).catch(() => setTipo("MUEBLERIA")); }, []);
   if (tipo === null) return null;
   return (
     <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>

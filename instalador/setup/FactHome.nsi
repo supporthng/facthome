@@ -27,8 +27,11 @@ RequestExecutionLevel admin
 !ifndef SALIDA
   !define SALIDA "FactHome-Setup.exe"
 !endif
-; Instalador de UNA edición (p. ej. -DNEGOCIO_FIJO=FARMACIA -DNOMBRE="FactHome Farmacia"): no pregunta el tipo de negocio
-; y lleva el nombre de la edición. Es el mismo programa; la licencia sigue decidiendo la edición al activar.
+; Tipo de negocio: Mueblería salvo que la edición diga otro (p. ej. -DNEGOCIO_FIJO=TIENDA -DNOMBRE="FactHome Comercio").
+; No se pregunta al instalar. Es el mismo programa; la licencia sigue decidiendo la edición al activar.
+!ifndef NEGOCIO_FIJO
+  !define NEGOCIO_FIJO "MUEBLERIA"
+!endif
 !ifndef NOMBRE
   !define NOMBRE "FactHome"
 !endif
@@ -117,8 +120,6 @@ Var hBorrar
 Var PowerShell  ; powershell.exe de 64 bits si Windows es x64 (el stub NSIS es x86)
 
 ; controles
-Var hN1
-Var hN2
 Var hR1
 Var hR5
 Var hR2
@@ -139,7 +140,7 @@ Var hClavePg
 Page custom PaginaExistente PaginaExistenteSalir
 Page custom PaginaModo PaginaModoSalir
 Page custom PaginaTipo PaginaTipoSalir
-Page custom PaginaNegocio PaginaNegocioSalir
+Page custom PaginaNegocio
 Page custom PaginaDatos PaginaDatosSalir
 ; La impresora se elige después: la caja imprime por la predeterminada de Windows
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SaltarCarpeta
@@ -536,49 +537,10 @@ Function PaginaTipoSalir
 FunctionEnd
 
 ; ------------------------------------------------------------------ 1b. tipo de negocio
-; Solo donde se instala el servidor principal: define qué funciones quedan activas (las de los demás tipos quedan apagadas).
-; Las cajas y las sucursales toman el tipo del servidor. El cliente no lo cambia después: lo fija la instalación y la licencia.
+; Fijo (Mueblería, o el de la edición): no se muestra ninguna página. Las cajas y las sucursales toman el tipo del servidor.
 Function PaginaNegocio
-!ifdef NEGOCIO_FIJO
   StrCpy $Negocio "${NEGOCIO_FIJO}"
   Abort
-!endif
-  ${If} $Tipo != "master"
-  ${AndIf} $Tipo != "servidor"
-    Abort
-  ${EndIf}
-  ${If} $Accion == "actualizar"
-  ${AndIf} $ServLoc != ""
-    Abort
-  ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "¿Qué tipo de negocio es?" "Solo se activan las funciones de su tipo de negocio. Después no se cambia desde el programa."
-  nsDialogs::Create 1018
-  Pop $0
-  ${If} $0 == error
-    Abort
-  ${EndIf}
-
-  ${NSD_CreateRadioButton} 0 0 100% 12u "Tienda (venta de contado y a crédito)"
-  Pop $hN1
-  ${NSD_AddStyle} $hN1 ${WS_GROUP}
-  ${NSD_CreateRadioButton} 0 18u 100% 12u "Mueblería y electrodomésticos (venta a plazos, apartados y entregas)"
-  Pop $hN2
-
-  ${If} $Negocio == "MUEBLERIA"
-    ${NSD_Check} $hN2
-  ${Else}
-    ${NSD_Check} $hN1
-  ${EndIf}
-  nsDialogs::Show
-FunctionEnd
-
-Function PaginaNegocioSalir
-  ${NSD_GetState} $hN2 $0
-  ${If} $0 == ${BST_CHECKED}
-    StrCpy $Negocio "MUEBLERIA"
-  ${Else}
-    StrCpy $Negocio "TIENDA"
-  ${EndIf}
 FunctionEnd
 
 ; ------------------------------------------------------------------ 2. datos

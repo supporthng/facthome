@@ -52,7 +52,7 @@ param(
   [switch]$Master,
   [string]$Empresa = "",
   [string]$Licencia = "",
-  [string]$TipoNegocio = "",          # TIENDA | MUEBLERIA (lo elige el instalador)
+  [string]$TipoNegocio = "",          # TIENDA | MUEBLERIA (sin valor: MUEBLERIA)
   [string]$Portal = "https://facthome.app",
   [string]$Instancia = "",            # vacío = instalación normal; otro nombre = instancia propia que convive con otro FactHome
   [switch]$NoInteractivo

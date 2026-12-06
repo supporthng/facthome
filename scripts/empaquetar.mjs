@@ -176,7 +176,7 @@ if (makensis) {
   // Si falla un opcional solo se avisa y no impide publicar lo demás; si falla el general, se detiene.
   const trabajos = [
     { obligatorio: true, nombre: "FactHome-Setup.exe", correr: async () => { await armar([`-DSALIDA=${setup}`]); console.log(`Listo: ${relative(raiz, setup)} (${mb(setup)} MB)`); } },
-    // Mono Caja = una sola PC (negocios pequeños): servidor + caja + administración sin preguntar qué es el equipo. Solo se pregunta el tipo de negocio.
+    // Mono Caja = una sola PC (negocios pequeños): servidor + caja + administración sin preguntar qué es el equipo. El tipo de negocio es Mueblería, salvo en el instalador de cada edición.
     // FactHome Mueblería como producto aparte: su propia carpeta (C:\FactHome-Muebleria) y su propio nombre en Programas y características
     { nombre: "el instalador individual de FactHome Mueblería", correr: async () => {
       const f = join(salida, `FactHome-Individual-Muebleria-Setup.exe`);
