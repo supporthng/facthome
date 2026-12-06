@@ -206,15 +206,19 @@ export async function semilla() {
       ids[sku] = juego;
     }
 
-    // Servicios que se agregan a la factura: flete y armado
+    // Cargos de la factura: flete y armado, de precio libre (el monto depende de la distancia y de lo que se arma)
+    const cargo: Record<string, string> = {};
     for (const [sku, nombre, codigo, precio] of [["SER001", "Flete a domicilio", "9001", "1500.00"], ["SER002", "Armado e instalación", "9002", "800.00"]] as const) {
       const srv = uuidv7(), pres = uuidv7();
-      await q(`INSERT INTO productos (id, empresa_id, sku, nombre, tipo, controla_stock, impuesto_id, categoria_id)
-               VALUES ($1,$2,$3,$4,'SERVICIO',false,$5,$6)`, [srv, DEMO.empresa, sku, nombre, DEMO.itbis18, cats["Servicios"]]);
+      cargo[sku] = srv;
+      await q(`INSERT INTO productos (id, empresa_id, sku, nombre, tipo, controla_stock, impuesto_id, categoria_id, precio_variable, precio_variable_min, precio_variable_max)
+               VALUES ($1,$2,$3,$4,'SERVICIO',false,$5,$6,true,100,25000)`, [srv, DEMO.empresa, sku, nombre, DEMO.itbis18, cats["Servicios"]]);
       await q("INSERT INTO presentaciones (id, producto_id, nombre, factor, es_principal) VALUES ($1,$2,'Servicio',1,true)", [pres, srv]);
       await q("INSERT INTO codigos_barra (codigo, empresa_id, presentacion_id) VALUES ($1,$2,$3)", [codigo, DEMO.empresa, pres]);
       await q("INSERT INTO precios (id, lista_precio_id, presentacion_id, precio) VALUES ($1,$2,$3,$4)", [uuidv7(), DEMO.precio1, pres, precio]);
     }
+
+    await q("UPDATE empresas SET cargo_flete_id = $2, cargo_armado_id = $3 WHERE id = $1", [DEMO.empresa, cargo["SER001"], cargo["SER002"]]);
 
     // Precio variable: artículos varios (la cajera escribe el precio dentro del rango)
     const varios = uuidv7(), variosPres = uuidv7();

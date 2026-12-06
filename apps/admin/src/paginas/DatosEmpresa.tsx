@@ -50,6 +50,7 @@ export function DatosEmpresa() {
       </div>
       <TipoNegocio />
       <UnaSolaPersona />
+      <CargosFactura />
     </>
   );
 }
@@ -69,6 +70,42 @@ function TipoNegocio() {
       <h3 style={{ marginTop: 0 }}>Tipo de negocio</h3>
       <p style={{ margin: "0 0 6px" }}><b>{TIPOS.find(([v]) => v === tipo)?.[1] ?? tipo}</b></p>
       <p className="suave" style={{ margin: 0 }}>Se definió al instalar y lo confirma su licencia: solo están activas las funciones de este tipo de negocio. No se cambia desde el programa; si necesita otro, comuníquese con FactHome.</p>
+    </div>
+  );
+}
+
+/** Cargos de la factura: el servicio que es el flete y el que es el armado. En «Nueva venta» se agregan con un botón. */
+function CargosFactura() {
+  const [cfg, setCfg] = useState<{ fleteId: string | null; armadoId: string | null } | null>(null);
+  const [servicios, setServicios] = useState<{ id: string; nombre: string }[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ fleteId: string | null; armadoId: string | null }>("/central/empresa/cargos").then(setCfg).catch(() => setCfg(null));
+    api<{ id: string; nombre: string; tipo: string }[]>("/central/productos?estado=activos").then((r) => setServicios(r.filter((p) => p.tipo === "SERVICIO"))).catch(() => {});
+  }, []);
+  if (!cfg) return null;
+  const cambiar = async (c: { fleteId: string | null; armadoId: string | null }) => {
+    setMsg(null);
+    try { await api("/central/empresa/cargos", { metodo: "PUT", cuerpo: c }); setCfg(c); setMsg("Guardado."); }
+    catch (e) { setMsg((e as Error).message); }
+  };
+  const selector = (titulo: string, valor: string | null, poner: (v: string | null) => void) => (
+    <label className="campo"><span>{titulo}</span>
+      <select value={valor ?? ""} onChange={(e) => poner(e.target.value || null)}>
+        <option value="">Sin este cargo</option>
+        {servicios.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
+      <h3 style={{ marginTop: 0 }}>Cargos de la factura</h3>
+      <div className="dos-col">
+        {selector("Flete", cfg.fleteId, (v) => void cambiar({ ...cfg, fleteId: v }))}
+        {selector("Armado", cfg.armadoId, (v) => void cambiar({ ...cfg, armadoId: v }))}
+      </div>
+      <p className="suave" style={{ margin: "6px 0 0" }}>Son servicios del catálogo. En «Nueva venta» aparecen los botones «＋ Flete» y «＋ Armado». Si el servicio es de precio libre, el monto se escribe en la factura; si no, se cobra su precio de lista.</p>
+      {msg && <p className="suave" style={{ margin: "6px 0 0" }}>{msg}</p>}
     </div>
   );
 }
