@@ -6,8 +6,8 @@ import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 
 /**
- * Comisiones de vendedores. Se devengan sobre lo COBRADO (neto de ITBIS) de las facturas que el vendedor armó en
- * Administración: al cobrar de contado, la inicial de una venta a plazos y cada abono que se aplica a esa factura.
+ * Comisiones de vendedores. Se devengan sobre lo COBRADO (neto de ITBIS) de las facturas de la Administración, repartido
+ * entre los vendedores de sus líneas: al cobrar de contado, la inicial de una venta a plazos y cada abono que se aplica a esa factura.
  * El % es el de la empresa, o el propio del vendedor si tiene uno. Si la factura se anula, su comisión pendiente deja de contar.
  * (Verla y liquidarla pide el permiso «admin.comisiones».)
  */
@@ -17,30 +17,51 @@ const fechaZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida");
 const RD = "America/Santo_Domingo";
 const ANULADA = `EXISTS (SELECT 1 FROM ventas n WHERE n.venta_origen_id = c.venta_id AND NOT n.parcial AND n.tipo_documento IN ('E34','ANU'))`;
 
-/** Devenga la comisión de una cobranza aplicada a una factura. No hace nada si la factura no la armó un vendedor o el % es 0. */
+/**
+ * Devenga la comisión de una cobranza aplicada a una factura. Cada línea cuenta para su vendedor (o, sin él, para quien armó
+ * la factura): lo cobrado se reparte entre los vendedores según la parte de la factura (sin ITBIS) que vendió cada uno.
+ * No hace nada si la factura no tiene vendedor o el % es 0.
+ */
 export async function devengarComision(c: Db, d: { ventaId: string; cobrado: Decimal.Value; concepto: "CONTADO" | "INICIAL" | "ABONO" }) {
   const cobrado = new Decimal(d.cobrado);
   if (cobrado.lte(0)) return;
-  const r = await c.query<{ vendedor: string; total: string; neto: string; sucursal: string; empresa: string; ya: string; pct: string | null }>(
-    `SELECT f.creada_por AS vendedor, v.total::text, (v.total - v.itbis - v.isc)::text AS neto, v.sucursal_id AS sucursal, s.empresa_id AS empresa,
-            COALESCE((SELECT SUM(cobrado) FROM comisiones WHERE venta_id = v.id), 0)::text AS ya,
-            COALESCE((SELECT porcentaje FROM comision_vendedores WHERE empresa_id = s.empresa_id AND usuario_id = f.creada_por),
-                     (SELECT porcentaje_defecto FROM comision_config WHERE empresa_id = s.empresa_id))::text AS pct
-       FROM ventas_por_cobrar f JOIN ventas v ON v.id = f.venta_id JOIN sucursales s ON s.id = v.sucursal_id
-      WHERE f.venta_id = $1 AND f.creada_por IS NOT NULL`, [d.ventaId]);
-  const f = r.rows[0];
-  if (!f || !f.pct || new Decimal(f.pct).lte(0)) return;
-  const total = new Decimal(f.total);
+  const v = (await c.query<{ total: string; sucursal: string; empresa: string; ya: string }>(
+    `SELECT v.total::text, v.sucursal_id AS sucursal, s.empresa_id AS empresa,
+            COALESCE((SELECT SUM(cobrado) FROM comisiones WHERE venta_id = v.id), 0)::text AS ya
+       FROM ventas v JOIN sucursales s ON s.id = v.sucursal_id WHERE v.id = $1`, [d.ventaId])).rows[0];
+  if (!v) return;
+  const total = new Decimal(v.total);
   if (total.lte(0)) return;
+  // Parte de cada vendedor: suma de sus líneas sin ITBIS
+  const partes = (await c.query<{ vendedor: string; neto: string; pct: string | null }>(
+    `SELECT x.vendedor, SUM(x.neto)::text AS neto,
+            COALESCE((SELECT porcentaje FROM comision_vendedores WHERE empresa_id = $2 AND usuario_id = x.vendedor),
+                     (SELECT porcentaje_defecto FROM comision_config WHERE empresa_id = $2))::text AS pct
+       FROM (SELECT COALESCE(i.vendedor_id, f.creada_por) AS vendedor, i.total - i.itbis AS neto
+               FROM venta_items i LEFT JOIN ventas_por_cobrar f ON f.venta_id = i.venta_id
+              WHERE i.venta_id = $1) x
+      WHERE x.vendedor IS NOT NULL GROUP BY x.vendedor ORDER BY x.vendedor`, [d.ventaId, v.empresa])).rows;
+  if (!partes.length) return;
   // Nunca más que el total de la factura (los intereses de un plan no pagan comisión)
-  const aplicable = Decimal.min(cobrado, total.minus(f.ya));
+  const aplicable = Decimal.min(cobrado, total.minus(v.ya));
   if (aplicable.lte(0)) return;
-  const base = aplicable.times(f.neto).div(total).toDecimalPlaces(2);
-  const monto = base.times(f.pct).div(100).toDecimalPlaces(2);
-  if (monto.lte(0)) return;
-  await c.query(
-    `INSERT INTO comisiones (id, empresa_id, sucursal_id, vendedor_id, venta_id, concepto, cobrado, base, porcentaje, monto) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-    [uuidv7(), f.empresa, f.sucursal, f.vendedor, d.ventaId, d.concepto, aplicable.toFixed(2), base.toFixed(2), f.pct, monto.toFixed(2)]);
+  const netoFactura = partes.reduce((a, p) => a.plus(p.neto), new Decimal(0));
+  if (netoFactura.lte(0)) return;
+  // Lo cobrado de cada vendedor en proporción a lo suyo; el último se lleva el redondeo para que la suma sea exacta
+  let repartido = new Decimal(0);
+  for (const [k, p] of partes.entries()) {
+    const suyo = k === partes.length - 1
+      ? aplicable.minus(repartido)
+      : aplicable.times(p.neto).div(netoFactura).toDecimalPlaces(2);
+    repartido = repartido.plus(suyo);
+    if (suyo.lte(0) || !p.pct || new Decimal(p.pct).lte(0)) continue;
+    const base = suyo.times(netoFactura).div(total).toDecimalPlaces(2);
+    const monto = base.times(p.pct).div(100).toDecimalPlaces(2);
+    if (monto.lte(0)) continue;
+    await c.query(
+      `INSERT INTO comisiones (id, empresa_id, sucursal_id, vendedor_id, venta_id, concepto, cobrado, base, porcentaje, monto) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [uuidv7(), v.empresa, v.sucursal, p.vendedor, d.ventaId, d.concepto, suyo.toFixed(2), base.toFixed(2), p.pct, monto.toFixed(2)]);
+  }
 }
 
 export async function rutasComisiones(app: FastifyInstance) {

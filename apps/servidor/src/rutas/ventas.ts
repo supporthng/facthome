@@ -27,7 +27,9 @@ const monto = z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido");
 const CarritoSchema = z.object({
   clienteId: z.string().uuid().optional(),
   items: z
-    .array(z.object({ presentacionId: z.string().uuid(), cantidad, descuentoManual: monto.optional(), precioVariable: monto.optional(), precioNuevo: monto.optional() }))
+    .array(z.object({ presentacionId: z.string().uuid(), cantidad, descuentoManual: monto.optional(), precioVariable: monto.optional(), precioNuevo: monto.optional(),
+      /** Vendedor de la línea (facturas de la administración); sin él, cuenta quien armó la factura */
+      vendedorId: z.string().uuid().optional() }))
     .min(1, "La venta no tiene productos")
     .max(500),
 });
@@ -412,19 +414,27 @@ export async function registrarVenta(
     l.prod = { ...l.prod, costoPromedio: comps.reduce((a, x) => a.plus(new Decimal(x.cantidad).mul(x.costo)), new Decimal(0)).toFixed(4) };
   }
 
+  // Vendedor de cada línea: debe ser un usuario de la misma empresa
+  const vendedores = L.map((l) => (body.items[l.linea - 1] as { vendedorId?: string } | undefined)?.vendedorId ?? null);
+  const distintos = [...new Set(vendedores.filter((v): v is string => !!v))];
+  if (distintos.length) {
+    const ok = await c.query("SELECT id FROM usuarios WHERE id = ANY($1::uuid[]) AND empresa_id = $2", [distintos, ctx.empresaId]);
+    if (ok.rowCount !== distintos.length) throw new ErrorNegocio("Uno de los vendedores de la factura no es de esta empresa");
+  }
+
   // Líneas en bloque
   const itemIds = L.map(() => uuidv7());
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id)
      SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::smallint[], $4::uuid[], $5::text[], $6::numeric[], $7::numeric[],
                           $8::numeric[], $9::numeric[], $10::numeric[], $11::numeric[], $12::numeric[], $13::numeric[],
-                          $14::uuid[], $15::numeric[], $16::numeric[])`,
+                          $14::uuid[], $15::numeric[], $16::numeric[], $17::uuid[])`,
     [itemIds, L.map(() => ventaId), L.map((l) => l.linea), L.map((l) => l.prod.presentacionId),
      L.map((l) => `${l.prod.nombre} ${l.prod.presentacion}`.trim()), L.map((l) => l.cantidad), L.map((l) => l.prod.factor),
      L.map((l) => l.prod.precio), L.map((l) => l.calc.descuento), L.map((l) => l.prod.tasaItbis), L.map((l) => l.calc.itbis),
      L.map((l) => l.calc.total), L.map((l) => l.prod.costoPromedio), L.map((l) => l.prod.listaPrecioId),
-     L.map((l) => l.descuentoManual), L.map((l) => l.descuentoNivel)],
+     L.map((l) => l.descuentoManual), L.map((l) => l.descuentoNivel), vendedores],
   );
 
   await guardarSeries(c, { ventaId, sucursalId: ctx.sucursalId, clienteId: body.clienteId ?? null, L, itemIds, items: body.items, exigir: !!opciones.exigirSeries });

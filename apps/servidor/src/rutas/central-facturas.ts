@@ -11,6 +11,7 @@ import { exigirLicenciaParaVender } from "../licencia/cliente.js";
 import { autorizacionDirecta } from "../autorizacion.js";
 import { FinanciamientoSchema, evaluarFinanciamiento, crearPlanDeVenta, emitirRecibo } from "./venta-plazos.js";
 import { Decimal } from "decimal.js";
+import { devengarComision } from "./comision.js";
 import { enviarCorreo, correoListo } from "../correo/transporte.js";
 import { marcaDe } from "../correo/envios.js";
 import { correoFactura } from "../correo/plantillas.js";
@@ -288,7 +289,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     if (permitidas && !permitidas.includes(ctx.sucursalId)) throw new ErrorNegocio("No tiene acceso a esa sucursal", 403);
     return ctx;
   };
-  const ItemsSchema = z.array(z.object({ presentacionId: uuid, cantidad: z.string().regex(/^\d+(\.\d{1,3})?$/, "Cantidad inválida"), descuentoManual: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(), precioVariable: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), precioLibre: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), series: z.array(z.string().trim().min(1).max(60)).max(500).optional() })).min(1, "La factura necesita al menos un producto").max(200);
+  const ItemsSchema = z.array(z.object({ presentacionId: uuid, cantidad: z.string().regex(/^\d+(\.\d{1,3})?$/, "Cantidad inválida"), descuentoManual: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(), precioVariable: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), precioLibre: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), series: z.array(z.string().trim().min(1).max(60)).max(500).optional(), vendedorId: uuid.optional() })).min(1, "La factura necesita al menos un producto").max(200);
 
   /** Verifica descuentos y precios libres de una venta (permiso + motivo) y devuelve la autorización de descuento si hace falta */
   const exigirPermisosItems = async (req: { headers: Record<string, unknown> }, cajaId: string, items: z.infer<typeof ItemsSchema>, motivoDescuento?: string, motivoPrecio?: string) => {
@@ -429,6 +430,12 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
   };
   for (const u of ["/central/facturas/cajas-abiertas", "/central/ventas/cajas-abiertas"]) app.get(u, cajasAbiertas);
 
+  /** Vendedores que se pueden poner en una línea: usuarios activos que venden o facturan */
+  const vendedores = async (req: any) => (await pool.query(
+    `SELECT u.id, u.nombre FROM usuarios u JOIN roles r ON r.id = u.rol_id
+      WHERE u.empresa_id = $1 AND u.activo AND r.permisos && ARRAY['*','admin.vender','admin.facturas']::text[] ORDER BY u.nombre`, [empresaDe(req)])).rows;
+  for (const u of ["/central/facturas/vendedores", "/central/ventas/vendedores"]) app.get(u, vendedores);
+
   /** Precios e ITBIS de lo que se va a facturar (con los precios del nivel del cliente) */
   const cotizarFactura = async (req: any) => {
     const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema }).parse(req.body);
@@ -504,7 +511,13 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       ...(plazos ? { autorizacionCredito: autorizacionDirecta(plazos.por ?? usuarioId, "Administración", "venta.credito", b.cajaId) } : {}),
       ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: b.motivoDescuento } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!plazos?.por });
-      if (!plazos) return venta;
+      if (!plazos) {
+        // Comisión de los vendedores de las líneas sobre lo que entró (lo que queda a crédito se comisiona al cobrarlo)
+        if (!(venta as { duplicada?: boolean }).duplicada) {
+          await devengarComision(c, { ventaId: (venta as { id: string }).id, cobrado: b.pagos.filter((p) => p.formaPago !== "CREDITO").reduce((a, p) => a.plus(p.monto), new Decimal(0)), concepto: "CONTADO" });
+        }
+        return venta;
+      }
       const ventaId = (venta as { id: string }).id;
       const plan = await crearPlanDeVenta(c, {
         empresaId: ctxCaja.empresaId, sucursalId: ctxCaja.sucursalId, clienteId: b.clienteId!, ventaId, usuarioId, planId: plazos.ev.plan.id, financiado: plazos.ev.financiado, inicial: plazos.ev.inicial,

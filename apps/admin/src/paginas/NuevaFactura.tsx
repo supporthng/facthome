@@ -1,6 +1,6 @@
 import { useFuncionSeguridad } from "../seguridad";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, puede, rd } from "../api";
+import { api, puede, rd, sesionActual } from "../api";
 import { Aviso, Encabezado, useCatalogo, useDatos } from "../ui";
 import { BuscadorLinea } from "./Compras";
 import { MiTurno, type MiTurnoCaja } from "./MiTurno";
@@ -15,7 +15,7 @@ interface Cotizacion {
   subtotal: string; descuento: string; itbis: string; total: string;
   lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; descuento?: string; itbis?: string; total: string }[];
 }
-interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string }
+interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string }
 interface PrevPlazos { plan: { nombre: string; cuotas: number; frecuencia: string; interesPct: string }; total: string; inicial: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string; excepciones: string[]; puedeAprobar: boolean }
 interface PagoF { id: string; forma: (typeof FORMAS)[number][0]; monto: string; recibido: string; referencia: string }
 
@@ -60,7 +60,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [busca, setBusca] = useState("");
   const [encontrados, setEncontrados] = useState<ClienteB[]>([]);
   const [tipo, setTipo] = useState(duplicarDe && TIPOS.some((x) => x.id === duplicarDe.tipo) ? duplicarDe.tipo : "E32");
-  const [lineas, setLineas] = useState<LineaF[]>(() => (duplicarDe?.lineas ?? []).map((l) => ({ clave: crypto.randomUUID(), presentacionId: l.presentacionId, nombre: l.nombre, cantidad: String(Number(l.cantidad)), descuento: Number(l.descuento) > 0 ? String(Number(l.descuento)) : "", precio: "", usaSeries: false, series: "" })));
+  const [lineas, setLineas] = useState<LineaF[]>(() => (duplicarDe?.lineas ?? []).map((l) => ({ clave: crypto.randomUUID(), presentacionId: l.presentacionId, nombre: l.nombre, cantidad: String(Number(l.cantidad)), descuento: Number(l.descuento) > 0 ? String(Number(l.descuento)) : "", precio: "", usaSeries: false, series: "", vendedorId: "" })));
   const [cot, setCot] = useState<Cotizacion | null>(null);
   const [errCot, setErrCot] = useState("");
   const [pagos, setPagos] = useState<PagoF[]>([{ id: crypto.randomUUID(), forma: "EFECTIVO", monto: "", recibido: "", referencia: "" }]);
@@ -78,6 +78,23 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const buscarRef = useRef<HTMLInputElement>(null);
   const cantRefs = useRef(new Map<string, HTMLInputElement>());
   const [foco, setFoco] = useState<string | null>(null);
+  // Vendedor: el de la factura se pone en cada línea nueva; una línea puede llevar otro (dos vendedores en la misma venta)
+  const vendedores = useDatos<{ id: string; nombre: string }[]>(`${base}/vendedores`);
+  const [vendedor, setVendedor] = useState("");
+  useEffect(() => {
+    if (vendedor || !vendedores.datos?.length) return;
+    const yo = sesionActual().usuarioId;
+    const v = vendedores.datos.some((x) => x.id === yo) ? yo : "";
+    if (!v) return;
+    setVendedor(v);
+    setLineas((ls) => ls.map((l) => (l.vendedorId ? l : { ...l, vendedorId: v })));
+  }, [vendedores.datos]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Cambia el vendedor de la factura y el de las líneas que tenían el anterior (las que se cambiaron a mano se respetan) */
+  const cambiarVendedor = (v: string) => {
+    setLineas((ls) => ls.map((l) => (l.vendedorId === vendedor || !l.vendedorId ? { ...l, vendedorId: v } : l)));
+    setVendedor(v);
+  };
+  const variosVendedores = (vendedores.datos?.length ?? 0) > 1;
 
   useEffect(() => { // las líneas copiadas no saben si su producto pide series: se completa cuando carga el catálogo
     if (!duplicarDe || productos.length === 0) return;
@@ -92,7 +109,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   }, [busca]);
 
   const validas = lineas.filter((l) => n(l.cantidad) > 0);
-  const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}), ...(puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}) }));
+  const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}), ...(puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
   // Precios del servidor: se recalculan al cambiar productos, cantidades o cliente
   useEffect(() => {
     if (!cajaId || !validas.length) { setCot(null); setErrCot(""); return; }
@@ -119,7 +136,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     const ya = lineas.find((l) => l.presentacionId === presentacionId);
     if (ya) { setLineas((ls) => ls.map((l) => (l.clave === ya.clave ? { ...l, cantidad: String(n(l.cantidad) + 1) } : l))); return; }
     const clave = crypto.randomUUID();
-    setLineas((ls) => [...ls, { clave, presentacionId, nombre: `${p.nombre}${pr.nombre !== "Unidad" ? ` · ${pr.nombre}` : ""}`, cantidad: "1", descuento: "", precio: "", usaSeries: !!p.usaSeries, series: "" }]);
+    setLineas((ls) => [...ls, { clave, presentacionId, nombre: `${p.nombre}${pr.nombre !== "Unidad" ? ` · ${pr.nombre}` : ""}`, cantidad: "1", descuento: "", precio: "", usaSeries: !!p.usaSeries, series: "", vendedorId: vendedor }]);
     setFoco(clave);
   };
 
@@ -283,40 +300,6 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           )}
         </div>
   );
-  const bloqueLineas = (
-    <>
-        {!lineas.length ? <p className="suave vacio-compra">Busque los productos que lleva el cliente.</p> : (
-          <div className="tabla-contenedor"><table className="tabla tabla-edicion">
-            <thead><tr><th>#</th><th>Producto</th><th className="der">Cantidad</th><th className="der">Precio{puedeLibre ? " (editable)" : ""}</th>{puedeDescuento && <th className="der">Descuento RD$</th>}<th className="der">Total</th><th /></tr></thead>
-            <tbody>{lineas.map((l, i) => {
-              const c = cot?.lineas.find((x) => x.presentacionId === l.presentacionId);
-              return (
-                <tr key={l.clave}>
-                  <td className="suave">{i + 1}</td>
-                  <td><b>{l.nombre}</b>
-                    {l.usaSeries && <textarea rows={Math.min(4, Math.max(1, n(l.cantidad)))} value={l.series} placeholder={`Serie / IMEI (${n(l.cantidad)}): una por renglón o separadas por coma`}
-                      style={{ display: "block", width: "100%", marginTop: 4 }} aria-label="Series"
-                      onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, series: e.target.value.toUpperCase() } : x)))} />}
-                    {l.usaSeries && <span className={seriesDe(l).length === n(l.cantidad) ? "suave pequeno texto-ok" : "suave pequeno"}>{seriesDe(l).length} de {n(l.cantidad)} series</span>}</td>
-                  <td className="der" style={{ width: 110 }}><input className="numero" inputMode="decimal" value={l.cantidad} aria-label="Cantidad"
-                    ref={(el) => { if (el) cantRefs.current.set(l.clave, el); else cantRefs.current.delete(l.clave); }}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); buscarRef.current?.focus(); } }}
-                    onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, cantidad: limpiar(e.target.value) } : x)))} /></td>
-                  {puedeLibre
-                    ? <td className="der" style={{ width: 130 }}><input className="numero" inputMode="decimal" value={l.precio} placeholder={c?.precio ? n(c.precio).toFixed(2) : "…"} aria-label="Precio"
-                        onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, precio: limpiar(e.target.value) } : x)))} /></td>
-                    : <td className="der">{c?.precio ? rd(c.precio) : "…"}</td>}
-                  {puedeDescuento && <td className="der" style={{ width: 120 }}><input className="numero" inputMode="decimal" value={l.descuento} placeholder="0" aria-label="Descuento"
-                    onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, descuento: limpiar(e.target.value) } : x)))} /></td>}
-                  <td className="der">{c ? rd(c.total) : "…"}</td>
-                  <td><button className="boton fantasma" aria-label="Quitar" onClick={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}>✕</button></td>
-                </tr>
-              );
-            })}</tbody>
-          </table></div>
-        )}
-    </>
-  );
   const bloqueNotas = (
         <label className="campo"><span>Notas (salen en la factura)</span><input value={notas} maxLength={300} onChange={(e) => setNotas(e.target.value)} /></label>
   );
@@ -422,6 +405,14 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
             {hayPlanes && <button className={condicion === "FINANCIAMIENTO" ? "on" : ""} onClick={() => elegirCondicion("FINANCIAMIENTO")}>Financiamiento</button>}
           </div>
         </div>
+        {(vendedores.datos?.length ?? 0) > 0 && (
+          <label className="campo"><span>Vendedor</span>
+            <select value={vendedor} onChange={(e) => cambiarVendedor(e.target.value)}>
+              <option value="">Quien arma la factura</option>
+              {(vendedores.datos ?? []).map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+            </select>
+          </label>
+        )}
         <div className="nv-caja">{bloqueCaja}</div>
         {sinTurnoAqui ? (
           <div className="nv-nota alerta">
@@ -444,7 +435,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         <div className="nv-buscar"><BuscadorLinea inputRef={buscarRef} onElegir={agregar} /><span className="suave">{validas.length} {validas.length === 1 ? "línea" : "líneas"}</span></div>
         {!lineas.length ? <div className="nv-vacio"><b>Todavía no hay productos</b><span className="suave">Escriba el nombre, el código o la serie arriba y presione Enter para agregarlo.</span></div> : (
           <div className="tabla-contenedor"><table className="tabla nv-tabla">
-            <thead><tr><th>#</th><th>Producto</th><th>Código</th><th className="der">Cant.</th><th className="der">Precio{puedeLibre ? " (editable)" : ""}</th>{puedeDescuento && <th className="der">Desc. RD$</th>}<th className="der">ITBIS</th><th className="der">Total</th><th /></tr></thead>
+            <thead><tr><th>#</th><th>Producto</th><th>Código</th><th className="der">Cant.</th><th className="der">Precio{puedeLibre ? " (editable)" : ""}</th>{puedeDescuento && <th className="der">Desc. RD$</th>}{variosVendedores && <th>Vendedor</th>}<th className="der">ITBIS</th><th className="der">Total</th><th /></tr></thead>
             <tbody>{lineas.map((l, i) => {
               const c = cot?.lineas.find((x) => x.presentacionId === l.presentacionId);
               return (
@@ -466,6 +457,11 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                     : <td className="der">{c?.precio ? rd(c.precio) : "…"}</td>}
                   {puedeDescuento && <td className="der" style={{ width: 110 }}><input className="numero" inputMode="decimal" value={l.descuento} placeholder="0" aria-label="Descuento"
                     onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, descuento: limpiar(e.target.value) } : x)))} /></td>}
+                  {variosVendedores && <td style={{ width: 170 }}><select value={l.vendedorId} aria-label="Vendedor de la línea"
+                    onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, vendedorId: e.target.value } : x)))}>
+                    <option value="">Quien arma la factura</option>
+                    {(vendedores.datos ?? []).map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+                  </select></td>}
                   <td className="der">{c?.itbis ? rd(c.itbis) : "—"}</td>
                   <td className="der"><b>{c ? rd(c.total) : "…"}</b></td>
                   <td><button className="boton fantasma" aria-label="Quitar" onClick={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}>✕</button></td>

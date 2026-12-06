@@ -16,7 +16,7 @@ import { devengarComision } from "./comision.js";
  */
 const uuid = z.string().uuid();
 const monto = z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido");
-interface Fila { id: string; numero: string; items: { presentacionId: string; cantidad: string; descuentoManual?: string; precioVariable?: string; precioLibre?: string; series?: string[] }[];
+interface Fila { id: string; numero: string; items: { presentacionId: string; cantidad: string; descuentoManual?: string; precioVariable?: string; precioLibre?: string; series?: string[]; vendedorId?: string }[];
   clienteId: string | null; notas: string | null; motivoDescuento: string | null; creadaPor: string | null; total: string;
   planId: string | null; inicial: string; primeraCuota: string | null; garante: { nombre: string | null; documento: string | null; telefono: string | null };
   excepciones: string[]; excepcionMotivo: string | null; excepcionPor: string | null;
