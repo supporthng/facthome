@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { pool } from "../db.js";
-import { estadoCuotas } from "./credito-plan.js";
+import { estadoContrato } from "./contrato.js";
 
 /**
  * Clientes atrasados por antigüedad: 1 a 30, 31 a 60, 61 a 90 y más de 90 días de atraso.
@@ -63,20 +63,17 @@ export async function rutasCentralAtrasados(app: FastifyInstance) {
 
     // 2) Clientes con plan de cuotas: por cuota vencida
     const ps = await pool.query(
-      `SELECT p.id, p.cliente_id, p.creado_en, p.mora_pct::text, p.dias_gracia, cl.nombre, cl.documento, cl.telefono,
+      `SELECT p.id, p.cliente_id, p.venta_id, p.numero, p.creado_en, p.mora_pct::text, p.dias_gracia, cl.nombre, cl.documento, cl.telefono,
               COALESCE((SELECT SUM(m.monto) FROM cxc_movimientos m WHERE m.cliente_id = p.cliente_id), 0)::text AS saldo,
               (SELECT MAX(x.creado_en) FROM cxc_movimientos x WHERE x.cliente_id = p.cliente_id AND x.tipo = 'ABONO') AS ultimo_abono
          FROM cxc_planes p JOIN clientes cl ON cl.id = p.cliente_id WHERE p.empresa_id = $1 AND p.estado = 'ACTIVO'`, [empresaId]);
     for (const p of ps.rows) {
-      const cu = await pool.query(`SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [p.id]);
-      const pagado = new Decimal((await pool.query(
-        `SELECT COALESCE(-SUM(monto) FILTER (WHERE tipo = 'ABONO'), 0) + COALESCE(SUM(monto) FILTER (WHERE tipo = 'AJUSTE' AND notas LIKE 'Anulación del abono%'), 0) AS p
-           FROM cxc_movimientos WHERE cliente_id = $1 AND creado_en >= $2`, [p.cliente_id, p.creado_en])).rows[0].p);
-      const e = estadoCuotas(cu.rows, pagado, hoy, p.mora_pct, p.dias_gracia).filter((x) => x.estado === "VENCIDA");
+      const est = await estadoContrato(pool, p, hoy);
+      const e = est.calendario.filter((x) => x.estado === "VENCIDA");
       const sum = (a: number, b: number) => e.filter((x) => x.diasAtraso >= a && x.diasAtraso <= b).reduce((s, x) => s.plus(x.pendiente), new Decimal(0));
       const d30 = sum(1, 30), d60 = sum(31, 60), d90 = sum(61, 90), dMas = sum(91, 100000);
       const vencido = d30.plus(d60).plus(d90).plus(dMas);
-      const saldo = new Decimal(p.saldo);
+      const saldo = new Decimal(est.pendiente); // lo que debe de este contrato
       filas.push({ clienteId: p.cliente_id, cliente: p.nombre, documento: p.documento, telefono: p.telefono, tipo: "PLAN", saldo: saldo.toFixed(2), alDia: Decimal.max(0, saldo.minus(vencido)).toFixed(2),
         d30: d30.toFixed(2), d60: d60.toFixed(2), d90: d90.toFixed(2), dMas: dMas.toFixed(2), vencido: vencido.toFixed(2), diasMax: e.length ? Math.max(...e.map((x) => x.diasAtraso)) : 0, ultimoAbono: p.ultimo_abono });
     }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { cedulaValida, uuidv7 } from "@facthome/compartido";
 import { ErrorNegocio } from "../db.js";
+import { siguienteNumeroContrato, codigoContrato } from "./contrato.js";
 import { armarCuotas, type Frecuencia } from "./credito-plan.js";
 import { encolarFilas } from "../sync/outbox.js";
 import { devengarComision } from "./comision.js";
@@ -63,9 +64,6 @@ export async function evaluarFinanciamiento(c: Db, p: { empresaId: string; clien
             COALESCE((SELECT a.vencido_30 + a.vencido_60 + a.vencido_mas FROM rpt_cxc_antiguedad a WHERE a.cliente_id = c.id), 0)::text AS vencido
        FROM clientes c WHERE c.id = $1 AND c.empresa_id = $2`, [p.clienteId, p.empresaId])).rows[0];
   if (!cl) throw new ErrorNegocio("Cliente no encontrado", 404);
-  if ((await c.query("SELECT 1 FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO'", [p.clienteId])).rowCount) {
-    throw new ErrorNegocio(`${cl.nombre} ya tiene un plan de cuotas activo: debe terminarlo o cancelarlo antes de financiar otra compra`);
-  }
 
   const excepciones: string[] = [];
   if (!(cl.tipo_documento === "CEDULA" && cl.documento && cedulaValida(cl.documento))) excepciones.push("Falta la cédula del cliente (o no es válida)");
@@ -104,22 +102,23 @@ export async function crearPlanDeVenta(c: Db, d: DatosPlan) {
   if (primera && primera < hoyRD()) primera = undefined; // la venta quedó pendiente varios días: se cuenta desde hoy
   const cal = armarCuotas({ capital: d.financiado, interesPct: plan.interes_pct, cuotas: plan.cuotas, frecuencia: plan.frecuencia, desde: hoyRD(), primera });
   const id = uuidv7();
+  const numero = await siguienteNumeroContrato(c, d.empresaId);
   await c.query(
     `INSERT INTO cxc_planes (id, empresa_id, cliente_id, venta_id, nombre, capital, interes_pct, interes, total, cuotas, frecuencia, mora_pct, dias_gracia, notas, usuario_id,
-                             inicial, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
+                             inicial, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, numero)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
     [id, d.empresaId, d.clienteId, d.ventaId, plan.nombre, cal.capital, plan.interes_pct, cal.interes, cal.total, plan.cuotas, plan.frecuencia, cfg?.mora_pct ?? "0.00", cfg?.dias_gracia ?? 0,
-     d.notas, d.usuarioId, d.inicial, d.garante?.nombre ?? null, d.garante?.documento ?? null, d.garante?.telefono ?? null, d.excepciones, d.excepcionMotivo, d.excepcionPor]);
+     d.notas, d.usuarioId, d.inicial, d.garante?.nombre ?? null, d.garante?.documento ?? null, d.garante?.telefono ?? null, d.excepciones, d.excepcionMotivo, d.excepcionPor, numero]);
   for (const q of cal.cuotas) await c.query("INSERT INTO cxc_cuotas (id, plan_id, numero, vence, monto) VALUES ($1,$2,$3,$4,$5)", [uuidv7(), id, q.numero, q.vence, q.monto]);
   if (new Decimal(cal.interes).gt(0)) {
     const mov = uuidv7();
     await c.query(
-      `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por)
-       VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5)`,
-      [mov, d.sucursalId, d.clienteId, cal.interes, d.usuarioId, `Interés del plan «${plan.nombre}» (${plan.interes_pct}% sobre ${cal.capital})`]);
+      `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por, venta_id, plan_id)
+       VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5,$7,$8)`,
+      [mov, d.sucursalId, d.clienteId, cal.interes, d.usuarioId, `Interés del plan «${plan.nombre}» (${plan.interes_pct}% sobre ${cal.capital}) · ${codigoContrato(numero)}`, d.ventaId, id]);
     await encolarFilas(c as PoolClient, "cxc_movimientos", [mov]);
   }
-  return { planId: id, nombre: plan.nombre, frecuencia: plan.frecuencia, interesPct: plan.interes_pct, ...cal };
+  return { planId: id, contrato: codigoContrato(numero), nombre: plan.nombre, frecuencia: plan.frecuencia, interesPct: plan.interes_pct, ...cal };
 }
 
 // ---------------------------------------------------------------------------------------- Recibos de ingreso

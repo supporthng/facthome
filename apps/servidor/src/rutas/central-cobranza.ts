@@ -4,7 +4,7 @@ import { Decimal } from "decimal.js";
 import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
-import { estadoCuotas } from "./credito-plan.js";
+import { estadoContrato, codigoContrato } from "./contrato.js";
 
 /**
  * Cobranza en ruta: a quién cobrar hoy (cuotas vencidas y las que vencen en pocos días), qué cobrador atiende cada plan,
@@ -22,7 +22,7 @@ const hoyRD = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10)
  */
 export async function construirRutaCobranza(empresaId: string, permitidas: string[] | null, q: { dias: number; cobradorId?: string; rutaId?: string; ordenRuta?: boolean }) {
   const ps = await pool.query(
-    `SELECT p.id, p.cliente_id, p.creado_en, p.mora_pct::text, p.dias_gracia, p.nombre, cl.nombre AS cliente, cl.telefono, cl.documento, cl.direccion,
+    `SELECT p.id, p.cliente_id, p.venta_id, p.numero, p.creado_en, p.mora_pct::text, p.dias_gracia, p.nombre, cl.nombre AS cliente, cl.telefono, cl.documento, cl.direccion,
             p.garante_nombre, p.garante_telefono, v.numero_interno AS factura, a.cobrador_id, cu.nombre AS cobrador, a.ruta_id, a.orden, rt.nombre AS ruta,
             g.creada_en AS g_fecha, g.tipo AS g_tipo, g.resultado AS g_resultado, g.nota AS g_nota, to_char(g.promesa_fecha,'YYYY-MM-DD') AS promesa_fecha, g.promesa_monto::text,
             to_char(g.proxima_fecha,'YYYY-MM-DD') AS proxima_fecha, gu.nombre AS g_por,
@@ -39,11 +39,8 @@ export async function construirRutaCobranza(empresaId: string, permitidas: strin
   const limite = new Date(Date.parse(hoy) + q.dias * 86400e3).toISOString().slice(0, 10);
   const filas = [];
   for (const p of ps.rows) {
-    const cu = await pool.query(`SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [p.id]);
-    const pagado = new Decimal((await pool.query(
-      `SELECT COALESCE(-SUM(monto) FILTER (WHERE tipo = 'ABONO'), 0) + COALESCE(SUM(monto) FILTER (WHERE tipo = 'AJUSTE' AND notas LIKE 'Anulación del abono%'), 0) AS p
-         FROM cxc_movimientos WHERE cliente_id = $1 AND creado_en >= $2`, [p.cliente_id, p.creado_en])).rows[0].p);
-    const e = estadoCuotas(cu.rows, pagado, hoy, p.mora_pct, p.dias_gracia);
+    const est = await estadoContrato(pool, p, hoy);
+    const e = est.calendario;
     const vencidas = e.filter((x) => x.estado === "VENCIDA");
     const proxima = e.find((x) => x.estado !== "PAGADA" && x.estado !== "VENCIDA");
     const porVencer = proxima && proxima.vence <= limite ? proxima : null;
@@ -52,8 +49,8 @@ export async function construirRutaCobranza(empresaId: string, permitidas: strin
     const vencido = vencidas.reduce((a, x) => a.plus(x.pendiente), new Decimal(0));
     const promesaIncumplida = !!p.promesa_fecha && p.promesa_fecha < hoy && vencidas.length > 0;
     filas.push({
-      planId: p.id, clienteId: p.cliente_id, cliente: p.cliente, telefono: p.telefono, documento: p.documento, direccion: p.direccion, plan: p.nombre, factura: p.factura,
-      garante: p.garante_nombre, garanteTelefono: p.garante_telefono, saldo: p.saldo, cobradorId: p.cobrador_id, cobrador: p.cobrador, rutaId: p.ruta_id as string | null, ruta: p.ruta as string | null, orden: p.orden as number | null,
+      planId: p.id, clienteId: p.cliente_id, cliente: p.cliente, telefono: p.telefono, documento: p.documento, direccion: p.direccion, plan: `${codigoContrato(p.numero)} · ${p.nombre}`, factura: p.factura,
+      garante: p.garante_nombre, garanteTelefono: p.garante_telefono, saldo: est.pendiente, cobradorId: p.cobrador_id, cobrador: p.cobrador, rutaId: p.ruta_id as string | null, ruta: p.ruta as string | null, orden: p.orden as number | null,
       estado: vencidas.length ? "VENCIDO" : "POR_VENCER", cuotasVencidas: vencidas.length, diasAtraso: vencidas.length ? Math.max(...vencidas.map((x) => x.diasAtraso)) : 0, vencido: vencido.toFixed(2),
       proxima: proxima ? { numero: proxima.numero, vence: proxima.vence, pendiente: proxima.pendiente } : null,
       ultimaGestion: p.g_fecha ? { fecha: p.g_fecha, tipo: p.g_tipo, resultado: p.g_resultado, nota: p.g_nota, por: p.g_por } : null,

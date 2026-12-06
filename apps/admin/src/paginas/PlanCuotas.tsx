@@ -4,36 +4,44 @@ import { Aviso, useDatos } from "../ui";
 
 /** Crédito a plazos: plan de cuotas de un cliente, su calendario con la mora, y la configuración de planes y mora. */
 interface Cuota { numero: number; vence: string; monto: string; pagado: string; pendiente: string; estado: "PAGADA" | "PARCIAL" | "VENCIDA" | "PENDIENTE"; diasAtraso: number; moraDevengada: string; moraCobrada: string; moraPorCobrar: string }
-interface Plan { id: string; nombre: string; capital: string; interesPct: string; interes: string; total: string; cuotas: number; frecuencia: string; moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO"; notas: string | null; calendario: Cuota[]; pendiente: string; moraPorCobrar: string; vencidas: number }
+interface Plan {
+  id: string; numero: number; contrato: string; nombre: string; capital: string; interesPct: string; interes: string; total: string; inicial: string; cuotas: number; frecuencia: string;
+  moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO"; notas: string | null; creadoEn: string; ventaId: string | null; factura: string | null;
+  garanteNombre: string | null; garanteDocumento: string | null; garanteTelefono: string | null;
+  calendario: Cuota[]; pagado: string; pendiente: string; moraPorCobrar: string; vencidas: number;
+}
 interface Catalogo { id: string; nombre: string; cuotas: number; frecuencia: "SEMANAL" | "QUINCENAL" | "MENSUAL"; interesPct: string; activo: boolean }
 const FREC = { SEMANAL: "semanal", QUINCENAL: "quincenal", MENSUAL: "mensual" } as const;
 const ESTADO: Record<Cuota["estado"], [string, string]> = { PAGADA: ["Pagada", "texto-ok"], PARCIAL: ["Pagada en parte", ""], VENCIDA: ["Vencida", "texto-alerta"], PENDIENTE: ["Pendiente", "suave"] };
 const dia = (f: string) => new Date(f + "T12:00:00").toLocaleDateString("es-DO");
 
-export function PlanCuotas({ clienteId, saldo, onCambio }: { clienteId: string; saldo: string; onCambio: () => void }) {
+export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { clienteId: string; saldo: string; onCambio: () => void; empresa?: string; cliente?: { nombre: string; documento?: string | null; telefono?: string | null } }) {
   const r = useDatos<Plan[]>(`/central/cxc/${clienteId}/planes`);
   const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
   const [financiar, setFinanciar] = useState(false);
-  const activo = r.datos?.find((p) => p.estado === "ACTIVO");
+  const [imprimir, setImprimir] = useState<Plan | null>(null);
+  const activos = (r.datos ?? []).filter((p) => p.estado === "ACTIVO");
   const historial = (r.datos ?? []).filter((p) => p.estado !== "ACTIVO");
+  const conDeudaGeneral = activos.some((p) => !p.ventaId);
   const cambio = () => { r.recargar(); onCambio(); };
   const mora = async (p: Plan) => {
-    try { const x = await api(`/central/cxc/${clienteId}/planes/${p.id}/mora`, { cuerpo: {} }); setMsg({ t: `Se cargaron ${rd(x.mora)} de mora al estado de cuenta.`, tipo: "ok" }); cambio(); }
+    try { const x = await api(`/central/cxc/${clienteId}/planes/${p.id}/mora`, { cuerpo: {} }); setMsg({ t: `Se cargaron ${rd(x.mora)} de mora al contrato ${p.contrato}.`, tipo: "ok" }); cambio(); }
     catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
   };
   const cancelar = async (p: Plan) => {
-    const motivo = prompt("Motivo para cancelar el plan (la deuda se mantiene):");
+    const motivo = prompt(`Motivo para cancelar el contrato ${p.contrato} (la deuda se mantiene):`);
     if (!motivo) return;
-    try { await api(`/central/cxc/${clienteId}/planes/${p.id}/cancelar`, { cuerpo: { motivo } }); setMsg({ t: "Plan cancelado.", tipo: "ok" }); cambio(); }
+    try { await api(`/central/cxc/${clienteId}/planes/${p.id}/cancelar`, { cuerpo: { motivo } }); setMsg({ t: "Contrato cancelado.", tipo: "ok" }); cambio(); }
     catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
   };
-  if (!activo && !historial.length && !(puede("admin.cxc") && Number(saldo) > 0)) return null;
+  if (!activos.length && !historial.length && !(puede("admin.cxc") && Number(saldo) > 0)) return null;
   return (
     <div>
-      <h3 style={{ margin: "16px 0 6px" }}>Plan de cuotas</h3>
+      <h3 style={{ margin: "16px 0 6px" }}>Contratos de financiamiento{activos.length > 1 ? ` (${activos.length} abiertos)` : ""}</h3>
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
-      {activo ? (
-        <>
+      {activos.map((activo) => (
+        <div key={activo.id} style={{ marginBottom: 14 }}>
+          <p style={{ margin: "0 0 4px" }}><b>Contrato {activo.contrato}</b>{activo.factura ? <span className="suave"> · factura {activo.factura}</span> : <span className="suave"> · deuda general</span>} · debe <b>{rd(activo.pendiente)}</b>{activo.vencidas > 0 && <span className="texto-alerta"> · {activo.vencidas} cuota{activo.vencidas > 1 ? "s" : ""} vencida{activo.vencidas > 1 ? "s" : ""}</span>}</p>
           <p className="suave pequeno" style={{ margin: "0 0 6px" }}>
             {activo.nombre} · {activo.cuotas} cuotas {FREC[activo.frecuencia as keyof typeof FREC]}es · financiado {rd(activo.capital)}{Number(activo.interes) > 0 ? ` + interés ${rd(activo.interes)} (${activo.interesPct}%)` : " sin interés"} = <b>{rd(activo.total)}</b>
             {Number(activo.moraPct) > 0 && <> · mora {activo.moraPct}% mensual{activo.diasGracia ? `, ${activo.diasGracia} días de gracia` : ""}</>}
@@ -49,19 +57,74 @@ export function PlanCuotas({ clienteId, saldo, onCambio }: { clienteId: string; 
               </tr>
             ))}</tbody>
           </table>
-          {puede("admin.cxc") && (
-            <div className="fila-acciones no-imprimir">
-              {Number(activo.moraPorCobrar) > 0 && <button className="boton primario chico" onClick={() => mora(activo)}>Cobrar mora ({rd(activo.moraPorCobrar)})</button>}
-              <button className="boton chico" onClick={() => cancelar(activo)}>Cancelar plan</button>
-              <span className="suave pequeno">Los abonos del cliente se aplican a las cuotas por orden. Para perdonar mora use «Ajuste».</span>
-            </div>
-          )}
-        </>
-      ) : (
-        puede("admin.cxc") && Number(saldo) > 0 && !financiar && <button className="boton chico no-imprimir" onClick={() => setFinanciar(true)}>Financiar la deuda en cuotas</button>
-      )}
-      {financiar && !activo && <FormFinanciar clienteId={clienteId} saldo={saldo} onCerrar={() => setFinanciar(false)} onListo={() => { setFinanciar(false); setMsg({ t: "Plan creado. El interés ya está en el estado de cuenta.", tipo: "ok" }); cambio(); }} />}
-      {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Planes anteriores: {historial.map((p) => `${p.nombre} (${p.estado === "PAGADO" ? "pagado" : "cancelado"})`).join(", ")}</p>}
+          <div className="fila-acciones no-imprimir">
+            <button className="boton chico" onClick={() => setImprimir(activo)}>Tabla de amortización</button>
+            {puede("admin.cxc") && Number(activo.moraPorCobrar) > 0 && <button className="boton primario chico" onClick={() => mora(activo)}>Cobrar mora ({rd(activo.moraPorCobrar)})</button>}
+            {puede("admin.cxc") && <button className="boton chico" onClick={() => cancelar(activo)}>Cancelar contrato</button>}
+          </div>
+        </div>
+      ))}
+      {activos.length > 0 && <p className="suave pequeno no-imprimir" style={{ margin: "0 0 6px" }}>Lo que se abona a la factura de un contrato se aplica a sus cuotas por orden (primero la mora cargada). Para perdonar mora use «Ajuste».</p>}
+      {puede("admin.cxc") && Number(saldo) > 0 && !conDeudaGeneral && !financiar && <button className="boton chico no-imprimir" onClick={() => setFinanciar(true)}>Financiar deuda en un contrato</button>}
+      {financiar && <FormFinanciar clienteId={clienteId} saldo={saldo} onCerrar={() => setFinanciar(false)} onListo={() => { setFinanciar(false); setMsg({ t: "Contrato creado. El interés ya está en el estado de cuenta.", tipo: "ok" }); cambio(); }} />}
+      {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : "cancelado"})`).join(", ")}</p>}
+      {imprimir && <TablaAmortizacion plan={imprimir} empresa={empresa} cliente={cliente} onCerrar={() => setImprimir(null)} />}
+    </div>
+  );
+}
+
+/** Reparte un monto en n partes iguales; el centavo que sobra va en la última (igual que las cuotas) */
+const repartir = (total: number, n: number) => {
+  const cent = Math.round(total * 100), base = Math.floor(cent / n);
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? cent - base * (n - 1) : base) / 100);
+};
+
+/** Tabla de amortización del contrato, para imprimir y firmar: cada cuota con su parte de capital y de interés y el saldo que queda */
+function TablaAmortizacion({ plan, empresa, cliente, onCerrar }: { plan: Plan; empresa?: string; cliente?: { nombre: string; documento?: string | null; telefono?: string | null }; onCerrar: () => void }) {
+  const n = plan.calendario.length || 1;
+  const caps = repartir(Number(plan.capital), n), ints = repartir(Number(plan.interes), n);
+  let saldo = Number(plan.total);
+  const filas = plan.calendario.map((c, i) => { saldo = Math.round((saldo - Number(c.monto)) * 100) / 100; return { ...c, capital: caps[i], interes: ints[i], saldo: Math.max(0, saldo) }; });
+  const imprimir = () => {
+    document.body.classList.add("imprimir-solo");
+    const quitar = () => { document.body.classList.remove("imprimir-solo"); window.removeEventListener("afterprint", quitar); };
+    window.addEventListener("afterprint", quitar);
+    window.print();
+  };
+  return (
+    <div className="fondo-modal" onMouseDown={onCerrar}>
+      <div className="modal ancho" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="tabla-contrato imprimible-solo">
+          <div className="fila-acciones" style={{ marginTop: 0 }}>
+            <div><div className="conduce-empresa">{empresa ?? ""}</div><h2 style={{ margin: "2px 0" }}>Contrato de financiamiento {plan.contrato}</h2></div>
+          </div>
+          <div className="datos">
+            <div><span className="suave">Cliente:</span> <b>{cliente?.nombre ?? ""}</b>{cliente?.documento ? ` · ${cliente.documento}` : ""}</div>
+            {cliente?.telefono && <div><span className="suave">Teléfono:</span> {cliente.telefono}</div>}
+            <div><span className="suave">Fecha:</span> {new Date(plan.creadoEn).toLocaleDateString("es-DO", { timeZone: "America/Santo_Domingo" })}</div>
+            {plan.factura && <div><span className="suave">Factura:</span> {plan.factura}</div>}
+            {Number(plan.inicial) > 0 && <div><span className="suave">Inicial pagada:</span> {rd(plan.inicial)}</div>}
+            <div><span className="suave">Financiado:</span> {rd(plan.capital)}</div>
+            <div><span className="suave">Interés fijo:</span> {plan.interesPct}% · {rd(plan.interes)}</div>
+            <div><span className="suave">Total a pagar:</span> <b>{rd(plan.total)}</b></div>
+            <div><span className="suave">Cuotas:</span> {plan.cuotas} {FREC[plan.frecuencia as keyof typeof FREC]}es de {rd(plan.calendario[0]?.monto ?? 0)}</div>
+            {Number(plan.moraPct) > 0 && <div><span className="suave">Mora:</span> {plan.moraPct}% mensual sobre la cuota vencida{plan.diasGracia ? ` después de ${plan.diasGracia} días de gracia` : ""}</div>}
+            {plan.garanteNombre && <div><span className="suave">Garante:</span> {plan.garanteNombre}{plan.garanteDocumento ? ` · ${plan.garanteDocumento}` : ""}{plan.garanteTelefono ? ` · ${plan.garanteTelefono}` : ""}</div>}
+          </div>
+          <table className="tabla">
+            <thead><tr><th>Cuota</th><th>Vence</th><th className="der">Capital</th><th className="der">Interés</th><th className="der">Cuota</th><th className="der">Saldo</th></tr></thead>
+            <tbody>{filas.map((f) => (
+              <tr key={f.numero}><td>{f.numero}</td><td>{dia(f.vence)}</td><td className="der">{rd(f.capital)}</td><td className="der">{rd(f.interes)}</td><td className="der"><b>{rd(f.monto)}</b></td><td className="der">{rd(f.saldo)}</td></tr>
+            ))}</tbody>
+            <tfoot><tr><th colSpan={2}>Total</th><th className="der">{rd(plan.capital)}</th><th className="der">{rd(plan.interes)}</th><th className="der">{rd(plan.total)}</th><th /></tr></tfoot>
+          </table>
+          <div className="firmas"><div>Cliente</div>{plan.garanteNombre ? <div>Garante</div> : <span />}<div>Por la empresa</div></div>
+        </div>
+        <div className="fila-acciones no-imprimir">
+          <button className="boton primario" onClick={imprimir}>Imprimir</button>
+          <button className="boton" onClick={onCerrar}>Cerrar</button>
+        </div>
+      </div>
     </div>
   );
 }

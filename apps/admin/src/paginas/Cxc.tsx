@@ -140,7 +140,7 @@ function EstadoCuenta({ clienteId, onCerrar, onCambio }: { clienteId: string; on
               <div><span>Más de 60</span><b>{rd(d.vencidoMas ?? 0)}</b></div>
               <div><span>Límite · días</span><b>{Number(d.limiteCredito) > 0 ? rd(d.limiteCredito) : "Sin límite"} · {d.diasCredito}</b></div>
             </div>
-            <PlanCuotas clienteId={clienteId} saldo={d.saldo} onCambio={() => { recargar(); fac.recargar(); onCambio(); }} />
+            <PlanCuotas clienteId={clienteId} saldo={d.saldo} empresa={d.empresa} cliente={{ nombre: d.nombre, documento: d.documento, telefono: d.telefono }} onCambio={() => { recargar(); fac.recargar(); onCambio(); }} />
             <h3 style={{ margin: "16px 0 6px" }}>Facturas pendientes</h3>
             {(fac.datos ?? []).length === 0 ? <p className="suave pequeno">No hay facturas a crédito pendientes.</p> : (
               <table className="tabla">

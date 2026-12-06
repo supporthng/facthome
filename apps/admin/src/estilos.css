@@ -1799,3 +1799,14 @@ section.pn-tarjeta { margin-bottom: 14px; }
   .nv-cabecera { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nv-pie { grid-template-columns: 1fr; }
 }
+
+/* Imprimir solo un documento (p. ej. la tabla de un contrato) aunque esté dentro de otra página imprimible */
+@media print {
+  body.imprimir-solo .imprimible, body.imprimir-solo .imprimible * { visibility: hidden !important; }
+  body.imprimir-solo .imprimible-solo, body.imprimir-solo .imprimible-solo * { visibility: visible !important; }
+  body.imprimir-solo .imprimible-solo { position: absolute; left: 0; top: 0; width: 100%; border: none; padding: 0; }
+}
+.tabla-contrato { font-size: 13px; }
+.tabla-contrato .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 16px; margin: 8px 0 12px; }
+.tabla-contrato .firmas { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; margin-top: 48px; text-align: center; }
+.tabla-contrato .firmas div { border-top: 1px solid #231B16; padding-top: 4px; }
