@@ -8,9 +8,9 @@ describe("ediciones", () => {
     expect(new Set(EDICIONES.map((e) => e.id)).size).toBe(EDICIONES.length);
     expect(new Set(EDICIONES.map((e) => e.slug)).size).toBe(EDICIONES.length);
   });
-  it("mueblería y bar/restaurante son derivados y fijan su tipo de negocio", () => {
+  it("mueblería es derivada y fija su tipo de negocio; bar y restaurante ya no existen", () => {
     expect(edicionPorId("MUEBLERIA")?.tipoNegocio).toBe("MUEBLERIA");
-    expect(edicionPorId("BAR_RESTAURANTE")?.tipoNegocio).toBe("RESTAURANTE");
+    expect(edicionPorId("BAR_RESTAURANTE")).toBeUndefined();
   });
   it("farmacia ya no es una edición de FactHome", () => {
     expect(edicionPorId("FARMACIA")).toBeUndefined();

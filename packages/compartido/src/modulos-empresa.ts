@@ -1,16 +1,12 @@
 /**
- * Módulos de una empresa. El tipo de negocio trae los suyos por defecto (los de mesas traen MESAS) y la empresa puede
- * encender otros: una tienda con cafetería enciende MESAS (cuentas abiertas, comandas, barra y cocina); una peluquería, barbería, salón de uñas o spa enciende SALON (servicios con estilista, citas y turnos) junto con LAVADO, que ahí son los servicios de taller. Sin extras, todo funciona como siempre.
+ * Módulos que una empresa enciende además de los de su tipo de negocio: SALON (peluquería, barbería, uñas o spa: servicios
+ * con estilista, citas y turnos) y BOUTIQUE (ropa, zapatos y accesorios con talla y color). Sin extras, todo funciona como siempre.
  */
-export const MODULOS_EMPRESA = ["MESAS", "SALON", "BOUTIQUE"] as const;
+export const MODULOS_EMPRESA = ["SALON", "BOUTIQUE"] as const;
 export type ModuloEmpresa = (typeof MODULOS_EMPRESA)[number];
 
-const DEL_TIPO: Readonly<Record<string, readonly ModuloEmpresa[]>> = {
-  RESTAURANTE: ["MESAS"],
-  BAR: ["MESAS"],
-  DISCOTECA: ["MESAS"],
-  COMIDA_RAPIDA: ["MESAS"],
-};
+/** Módulos que trae cada tipo de negocio por defecto (hoy ninguno: todos se encienden aparte). */
+const DEL_TIPO: Readonly<Record<string, readonly ModuloEmpresa[]>> = {};
 
 /** Los módulos activos de la empresa: los de su tipo más los que encendió. Ignora lo desconocido. */
 export const modulosDeEmpresa = (tipo: string | null | undefined, extras?: readonly string[] | null): ModuloEmpresa[] => {
@@ -21,9 +17,6 @@ export const modulosDeEmpresa = (tipo: string | null | undefined, extras?: reado
 
 export const tieneModulo = (modulo: ModuloEmpresa, tipo: string | null | undefined, extras?: readonly string[] | null) =>
   modulosDeEmpresa(tipo, extras).includes(modulo);
-
-/** ¿Usa cuentas abiertas, salón, comandas y propina? (restaurante, bar, discoteca, comida rápida, o cualquiera con el módulo MESAS) */
-export const tieneMesas = (tipo: string | null | undefined, extras?: readonly string[] | null) => tieneModulo("MESAS", tipo, extras);
 
 /** Variantes de precio de un servicio de SALON: «Único» (barbería, uñas…) o por largo del cabello. */
 export const VARIANTES_SERVICIO = [

@@ -472,8 +472,6 @@ const CATALOGO_FUNCIONES: { grupo: string; items: string[] }[] = [
     "Inventario y compras", "Traspasos y conteos de inventario", "Lotes con fecha de vencimiento", "Clientes, crédito y cuentas por cobrar", "Verificador de precios (pantalla y QR)", "Importar productos desde Excel o CSV" ] },
   { grupo: "Sucursales y control", items: [
     "Varias sucursales con vista consolidada", "Administración web", "Reportes y cierres de caja", "Permisos por usuario y PIN de supervisor", "Verificación en 2 pasos y respaldos cifrados" ] },
-  { grupo: "Restaurantes, bares y discotecas", items: [
-    "Cuentas por mesa y división de cuenta", "Comandas a la barra y la cocina", "Propina legal del 10 %", "Botellas y tragos del mismo inventario", "Entradas, aforo y vales de consumo", "Control de cortesías y anulaciones" ] },
 ];
 const FUNCIONES_CATALOGO_PLANO = new Set(CATALOGO_FUNCIONES.flatMap((g) => g.items));
 

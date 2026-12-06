@@ -80,17 +80,6 @@ const AREAS: Area[] = [
     ],
   },
   {
-    id: "negocios", nombre: "Restaurantes y bares", titulo: "También para negocios de mesas, barras y discotecas",
-    intro: "Todo lo anterior, más lo que se necesita cuando se atiende por mesa o en una noche de mucha gente. Se activa solo para los negocios que lo usan.",
-    tarjetas: [
-      { i: "🍽️", t: "Cuentas abiertas y dividir la cuenta", d: "Una cuenta por mesa o por cliente; divida antes o después: en partes iguales, por montos o por producto." },
-      { i: "🍸", t: "Comandas a la barra y la cocina", d: "Cada estación recibe solo lo suyo, en pantalla o impreso. El bartender marca «Listo»." },
-      { i: "🧾", t: "Propina legal del 10 %", d: "Se calcula sobre el consumo sin ITBIS, se cobra aparte del comprobante y sale en el ticket y el cierre." },
-      { i: "🎟️", t: "Entradas, aforo y vales", d: "Cobre la entrada, sepa cuánta gente hay adentro y canjee vales de consumo en la barra." },
-      { i: "🛡️", t: "Control de cortesías y anulaciones", d: "Piden PIN de supervisor y motivo, y quedan en un reporte por noche." },
-    ],
-  },
-  {
     id: "negocio", nombre: "Sucursales y equipos", titulo: "Varias sucursales, un solo panel",
     intro: "Una central y cada tienda con su servidor, sus cajas y su inventario. Cada tienda sigue vendiendo aunque se caiga el internet.",
     tarjetas: [
@@ -163,6 +152,6 @@ export const PAGINA_FUNCIONES = documento({
   ruta: "/funciones",
   activa: "funciones",
   titulo: "Funciones · FactHome",
-  descripcion: "Todo lo que hace FactHome: caja rápida, inventario, precios y ofertas, facturación electrónica e-CF de la DGII, restaurantes y bares, varias sucursales y seguridad.",
+  descripcion: "Todo lo que hace FactHome: caja rápida, inventario, precios y ofertas, facturación electrónica e-CF de la DGII, ventas a plazos, varias sucursales y seguridad.",
   cuerpo,
 });

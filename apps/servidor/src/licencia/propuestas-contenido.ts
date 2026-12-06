@@ -118,42 +118,6 @@ export const PROPUESTAS: PropuestaTipo[] = [
     ],
     viñetas: ["Venta a plazos con planes de cuotas, inicial y mora", "Cobranza en ruta y recibos de ingreso", "Entregas con chofer y garantías por número de serie", "Facturación electrónica e inventario por sucursal"],
   },
-  // ------------------------------------------------------------------------------------------ Bar y restaurante
-  {
-    id: "BAR_RESTAURANTE", slug: "bar-restaurante", nombre: "FactHome Bar y Restaurante",
-    para: "Para bares, restaurantes y discotecas",
-    titulo: "Mesas, comandas, cuentas abiertas y propina sin enredos",
-    resumen: "Todo lo del punto de venta, más salón con mesas, comandas, cuentas abiertas por mesa, propina y delivery.",
-    retos: [
-      { t: "Cuentas que se pierden", d: "Cada mesa tiene su cuenta abierta; se agregan pedidos durante la noche y se cobra al final." },
-      { t: "Pedidos que no llegan a cocina o barra", d: "La comanda sale al área que prepara el pedido, sin papelitos." },
-      { t: "La propina y el cuadre", d: "La propina se registra aparte y el cierre de caja cuadra por turno." },
-      { t: "Ventas por delivery", d: "Pedido, despacho y liquidación del repartidor desde el mismo sistema." },
-    ],
-    areas: [
-      { nombre: "Salón", titulo: "El salón, mesa por mesa", intro: "Mapa de mesas y cuentas abiertas para que el mesero no pierda el hilo.", tarjetas: [
-        { i: "🪑", t: "Mesas y salón", d: "Vea qué mesas están libres y cuáles ocupadas, y abra la cuenta de cada una." },
-        { i: "🧾", t: "Cuentas abiertas", d: "Agregue pedidos durante la noche y cobre al final, junto o separado." },
-        { i: "🍽️", t: "Comandas", d: "Cada pedido sale a la cocina o a la barra, según el producto." },
-        { i: "🤝", t: "Propina", d: "Registre la propina en la cuenta y llévela al cierre del turno." },
-      ] },
-      { nombre: "Caja", titulo: "Cobrar rápido, también en la hora pico", intro: "La misma caja del punto de venta, afinada para restaurantes.", tarjetas: [
-        { i: "💳", t: "Pago mixto", d: "Efectivo, tarjeta, transferencia y crédito en la misma cuenta." },
-        { i: "🔐", t: "Control con PIN", d: "Anulaciones y descuentos con PIN del supervisor y todo auditado." },
-        { i: "🛵", t: "Delivery", d: "Pedido, despacho, entrega y liquidación del repartidor." },
-      ] },
-      { nombre: "Inventario", titulo: "Sepa cuánto se consume", intro: "Bebidas e insumos con sus existencias al día.", tarjetas: [
-        { i: "🧪", t: "Combos", d: "Un combo descuenta cada componente del inventario al venderse." },
-        { i: "📊", t: "Existencias y kardex", d: "Mínimos, alertas de reposición y el historial de cada movimiento." },
-        { i: "🔢", t: "Conteos físicos", d: "Inventario de barra y almacén a ciegas, con las diferencias a la vista." },
-      ] },
-      { nombre: "Precios", titulo: "Promociones para llenar el local", intro: "Happy hour y ofertas por horario, aplicadas solas.", tarjetas: [
-        { i: "🏷️", t: "Ofertas por horario", d: "Descuentos o precios especiales en ciertos días y horas, sin que el mesero tenga que acordarse." },
-        { i: "📈", t: "Ganancia y margen", d: "Margen de cada producto a la vista." },
-      ] },
-    ],
-    viñetas: ["Mesas, cuentas abiertas y comandas por área", "Propina y cierre de caja por turno", "Delivery con liquidación del repartidor", "Ofertas por horario (happy hour) y facturación electrónica"],
-  },
   // ------------------------------------------------------------------------------------------ Peluquería
   {
     id: "PELUQUERIA", slug: "peluqueria", nombre: "FactHome Peluquería",
