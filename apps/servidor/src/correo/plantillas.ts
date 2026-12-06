@@ -77,7 +77,7 @@ export function correoCierre(m: Marca, r: any) {
   const mv = r.resumenMovimientos ?? {};
   const movimientos = [
     ["Retiros de efectivo", mv.retiros], ["Gastos pagados de la gaveta", mv.gastos], ["Sencillo (entró cambio)", mv.sencillo],
-    ["Abonos de clientes", mv.abonos], ["Liquidación de delivery", mv.delivery],
+    ["Abonos de clientes", mv.abonos],
   ].filter(([, v]) => Number(v ?? 0) > 0).map(([n, v]) => [n as string, rd(v)]);
 
   const cuerpo = `

@@ -46,7 +46,7 @@ export async function rutasCentralOrganizacion(app: FastifyInstance) {
       }
       await c.query("INSERT INTO almacenes (id, sucursal_id, nombre, es_principal) VALUES ($1,$2,'Piso de venta',true)", [alm, id]);
       await c.query("INSERT INTO cajas (id, sucursal_id, numero, nombre, almacen_id) VALUES ($1,$2,1,'Caja 1',$3)", [caja, id, alm]);
-      await c.query("INSERT INTO configuracion_sucursal (sucursal_id, modulos) VALUES ($1, '{\"delivery\":{\"activo\":false}}')", [id]);
+      await c.query("INSERT INTO configuracion_sucursal (sucursal_id) VALUES ($1)", [id]);
       return { id, almacenId: alm, cajaId: caja };
     });
     rep.code(201);

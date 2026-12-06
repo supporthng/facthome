@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, hoy, puede, rd } from "../api";
-import { Aviso, Encabezado, useDatos } from "../ui";
+import { Aviso, Encabezado, SelectorSucursal, useCatalogo, useDatos } from "../ui";
 import { FirmaPad } from "./FirmaPad";
 
 /**
@@ -27,7 +27,7 @@ const suma = (d: number) => new Date(Date.now() - 4 * 3600e3 + d * 864e5).toISOS
 
 export function Entregas() {
   const editar = puede("admin.entregas");
-  const [pestana, setPestana] = useState<"lista" | "nueva" | "ruta">("lista");
+  const [pestana, setPestana] = useState<"lista" | "nueva" | "ruta" | "choferes">("lista");
   const [desde, setDesde] = useState(hoy());
   const [hasta, setHasta] = useState(suma(7));
   const [estado, setEstado] = useState("PENDIENTES");
@@ -62,7 +62,7 @@ export function Entregas() {
         {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
         <Aviso texto={lista.error || choferes.error} />
         <div className="fila-acciones" style={{ marginBottom: 10 }}>
-          {([["lista", "Entregas"], ["ruta", "Hoja de ruta del día"]] as const).map(([id, t]) => <button key={id} className={"boton" + (pestana === id ? " primario" : "")} onClick={() => setPestana(id)}>{t}</button>)}
+          {([["lista", "Entregas"], ["ruta", "Hoja de ruta del día"], ...(editar ? [["choferes", "Choferes"]] as const : [])] as const).map(([id, t]) => <button key={id} className={"boton" + (pestana === id ? " primario" : "")} onClick={() => setPestana(id)}>{t}</button>)}
         </div>
       </div>
 
@@ -109,6 +109,7 @@ export function Entregas() {
       )}
 
       {pestana === "ruta" && <HojaRuta choferes={choferes.datos ?? []} />}
+      {pestana === "choferes" && editar && <Choferes onCambio={choferes.recargar} />}
       {doc && <DocumentoModal id={doc} onCerrar={() => setDoc(null)} />}
       {verFirma && <FirmaModal e={verFirma} onCerrar={() => setVerFirma(null)} />}
       {entregar && <Constancia e={entregar} onCerrar={() => setEntregar(null)} onListo={() => { setEntregar(null); lista.recargar(); }} onError={(t) => setMsg({ t, tipo: "error" })} />}
@@ -337,6 +338,49 @@ function NuevaEntrega({ choferes, onCerrar, onListo }: { choferes: Chofer[]; onC
       {problema && factura && <p className="suave pequeno">{problema}</p>}
       <div className="fila-acciones"><button className="boton primario" disabled={!!problema || guardando} onClick={guardar}>{guardando ? "Guardando…" : "Programar entrega"}</button><button className="boton" onClick={onCerrar}>Cancelar</button></div>
       <p className="suave pequeno">El documento de entrega no muestra precios ni saldos. Imprímalo desde la lista, o junto al de todas las entregas del día en «Hoja de ruta».</p>
+    </div>
+  );
+}
+
+/** Choferes de cada sucursal: se agregan aquí y se desactivan cuando dejan de trabajar (sus entregas pasadas se conservan). */
+function Choferes({ onCambio }: { onCambio: () => void }) {
+  interface Fila { id: string; nombre: string; telefono: string | null; vehiculo: string | null; activo: boolean; sucursal: string }
+  const { sucursales } = useCatalogo();
+  const lista = useDatos<Fila[]>("/central/entregas/choferes");
+  const [sucursal, setSucursal] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [telefono, setTelefono] = useState("");
+  const [vehiculo, setVehiculo] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const suc = sucursal || sucursales[0]?.id || "";
+  const agregar = async () => {
+    setMsg(null);
+    try {
+      await api("/central/entregas/choferes", { cuerpo: { sucursalId: suc, nombre: nombre.trim(), ...(telefono.trim() ? { telefono: telefono.trim() } : {}), ...(vehiculo.trim() ? { vehiculo: vehiculo.trim() } : {}) } });
+      setNombre(""); setTelefono(""); setVehiculo(""); lista.recargar(); onCambio();
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  const alternar = async (f: Fila) => {
+    try { await api(`/central/entregas/choferes/${f.id}`, { metodo: "PATCH", cuerpo: { activo: !f.activo } }); lista.recargar(); onCambio(); } catch (e) { setMsg((e as Error).message); }
+  };
+  return (
+    <div className="tarjeta" style={{ maxWidth: 860 }}>
+      <Aviso texto={lista.error || msg || ""} />
+      {(lista.datos ?? []).map((f) => (
+        <div key={f.id} className="dato">
+          <span className={f.activo ? "" : "suave tachado"}>{f.nombre}{f.vehiculo ? ` · ${f.vehiculo}` : ""}{f.telefono ? ` · ${f.telefono}` : ""} <span className="suave">({f.sucursal})</span></span>
+          <button className="enlace" onClick={() => void alternar(f)}>{f.activo ? "Desactivar" : "Activar"}</button>
+        </div>
+      ))}
+      {lista.datos?.length === 0 && <p className="suave">Todavía no hay choferes.</p>}
+      <h4>Agregar chofer</h4>
+      <div className="fila-acciones" style={{ flexWrap: "wrap" }}>
+        {sucursales.length > 1 && <SelectorSucursal valor={suc} onCambio={setSucursal} todas={false} />}
+        <input placeholder="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <input placeholder="Teléfono" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+        <input placeholder="Camión o vehículo" value={vehiculo} onChange={(e) => setVehiculo(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void agregar()} />
+        <button className="boton" disabled={nombre.trim().length < 2 || !suc} onClick={() => void agregar()}>Agregar</button>
+      </div>
     </div>
   );
 }

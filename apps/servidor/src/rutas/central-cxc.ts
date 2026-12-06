@@ -274,7 +274,7 @@ export async function rutasCentralCxc(app: FastifyInstance) {
   app.get("/central/caja/movimientos", async (req) => {
     const f = z.object({
       desde: fecha, hasta: fecha, sucursalId: uuid.optional(),
-      tipo: z.enum(["RETIRO", "GASTO", "DEPOSITO", "ABONO_CLIENTE", "LIQUIDACION_DELIVERY"]).optional(),
+      tipo: z.enum(["RETIRO", "GASTO", "DEPOSITO", "ABONO_CLIENTE"]).optional(),
     }).parse(req.query);
     const filtro = `WHERE s.empresa_id = $1 AND (m.creado_en AT TIME ZONE 'America/Santo_Domingo')::date BETWEEN $2 AND $3
                       AND ($4::uuid IS NULL OR m.sucursal_id = $4) AND ($5::text IS NULL OR m.tipo = $5)

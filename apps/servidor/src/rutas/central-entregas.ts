@@ -54,6 +54,32 @@ export async function rutasCentralEntregas(app: FastifyInstance) {
     return (await pool.query(SQL_LINEAS, [ventaId])).rows.map((l) => ({ ...l, pendiente: Decimal.max(0, new Decimal(l.cantidad).minus(l.devuelta).minus(l.programada)).toString() }));
   });
 
+  /** Choferes de todas las sucursales que ve el usuario, también los desactivados (para administrarlos). */
+  app.get("/central/entregas/choferes", async (req) => {
+    const r = await pool.query(
+      `SELECT r.id, r.nombre, r.telefono, r.vehiculo, r.activo, r.sucursal_id AS "sucursalId", s.nombre AS sucursal FROM repartidores r JOIN sucursales s ON s.id = r.sucursal_id
+        WHERE s.empresa_id = $1 AND ($2::uuid[] IS NULL OR s.id = ANY($2::uuid[])) ORDER BY r.activo DESC, r.nombre`, [empresaDe(req), sucursalesDe(req)]);
+    return r.rows;
+  });
+  app.post("/central/entregas/choferes", async (req, rep) => {
+    const b = z.object({ sucursalId: uuid, nombre: z.string().trim().min(2, "Escriba el nombre").max(80), telefono: z.string().trim().max(20).optional(), vehiculo: z.string().trim().max(30).optional() }).parse(req.body);
+    const ok = await pool.query("SELECT 1 FROM sucursales WHERE id = $1 AND empresa_id = $2 AND ($3::uuid[] IS NULL OR id = ANY($3::uuid[]))", [b.sucursalId, empresaDe(req), sucursalesDe(req)]);
+    if (!ok.rowCount) throw new ErrorNegocio("Sucursal no encontrada", 404);
+    const id = uuidv7();
+    await pool.query("INSERT INTO repartidores (id, sucursal_id, nombre, telefono, vehiculo) VALUES ($1,$2,$3,$4,$5)", [id, b.sucursalId, b.nombre, b.telefono || null, b.vehiculo || null]);
+    rep.code(201);
+    return { id };
+  });
+  app.patch("/central/entregas/choferes/:id", async (req) => {
+    const { id } = z.object({ id: uuid }).parse(req.params);
+    const b = z.object({ activo: z.boolean() }).parse(req.body);
+    const r = await pool.query(
+      `UPDATE repartidores r SET activo = $3 FROM sucursales s WHERE r.id = $1 AND s.id = r.sucursal_id AND s.empresa_id = $2 AND ($4::uuid[] IS NULL OR s.id = ANY($4::uuid[]))`,
+      [id, empresaDe(req), b.activo, sucursalesDe(req)]);
+    if (!r.rowCount) throw new ErrorNegocio("Chofer no encontrado", 404);
+    return { id, activo: b.activo };
+  });
+
   app.get("/central/entregas/repartidores", async (req) => {
     const r = await pool.query(
       `SELECT r.id, r.nombre, r.telefono, r.vehiculo, s.nombre AS sucursal FROM repartidores r JOIN sucursales s ON s.id = r.sucursal_id

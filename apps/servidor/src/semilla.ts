@@ -186,16 +186,8 @@ export async function semilla() {
              VALUES ($1,$2,'BIENVENIDO','10% en tu compra (mín. RD$500, tope RD$200)','PORCENTAJE',10,500,200,100,NULL)`,
       [uuidv7(), DEMO.empresa]);
 
-    // Delivery: activo en la Sucursal Principal, desactivado en la Norte
-    const envio = uuidv7(), envioPres = uuidv7();
-    await q(`INSERT INTO productos (id, empresa_id, sku, nombre, tipo, controla_stock, impuesto_id, categoria_id) VALUES ($1,$2,'ENV001','Cargo de envío','SERVICIO',false,$3,$4)`,
-      [envio, DEMO.empresa, DEMO.itbis18, cats["Servicios"]]);
-    await q("INSERT INTO presentaciones (id, producto_id, nombre, factor, es_principal) VALUES ($1,$2,'Servicio',1,true)", [envioPres, envio]);
-    await q("INSERT INTO precios (id, lista_precio_id, presentacion_id, precio) VALUES ($1,$2,$3,50)", [uuidv7(), DEMO.precio1, envioPres]);
-    await q("INSERT INTO configuracion_sucursal (sucursal_id, modulos) VALUES ($1,$2), ($3,$4)", [
-      DEMO.sucursal, JSON.stringify({ delivery: { activo: true, cargoEnvio: "50.00", productoEnvioId: envioPres, tiempoEstimadoMin: 30 } }),
-      DEMO.sucursal2, JSON.stringify({ delivery: { activo: false } }),
-    ]);
+    await q("INSERT INTO configuracion_sucursal (sucursal_id) VALUES ($1), ($2)", [DEMO.sucursal, DEMO.sucursal2]);
+    // Chofer de las entregas a domicilio
     await q("INSERT INTO repartidores (id, sucursal_id, nombre, telefono, vehiculo) VALUES ($1,$2,'Pedro (motor)','809-555-0303','Motor')",
       [DEMO.repartidor, DEMO.sucursal]);
 

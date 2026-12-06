@@ -63,7 +63,6 @@ const Clientes = lazy(() => import("./paginas/Clientes").then((m) => ({ default:
 const Cierres = lazy(() => import("./paginas/Cierres").then((m) => ({ default: m.Cierres })));
 const Cotizaciones = lazy(() => import("./paginas/Cotizaciones").then((m) => ({ default: m.Cotizaciones })));
 const Traspasos = lazy(() => import("./paginas/Traspasos").then((m) => ({ default: m.Traspasos })));
-const Delivery = lazy(() => import("./paginas/Delivery").then((m) => ({ default: m.Delivery })));
 const Reportes = lazy(() => import("./paginas/Reportes").then((m) => ({ default: m.Reportes })));
 const Kardex = lazy(() => import("./paginas/Kardex").then((m) => ({ default: m.Kardex })));
 const EquiposRed = lazy(() => import("./paginas/EquiposRed").then((m) => ({ default: m.EquiposRed })));
@@ -99,7 +98,6 @@ const SECCIONES = [
   { id: "series", titulo: "Series y garantías", grupo: "Ventas", C: Series, i: "ticket", p: ["admin.facturas"] },
   { id: "cotizaciones", titulo: "Cotizaciones", grupo: "Ventas", C: Cotizaciones, i: "ticket", p: ["admin.cotizaciones"] },
   { id: "pedidos", titulo: "Pedidos de clientes", grupo: "Ventas", C: Pedidos, i: "compras", p: ["admin.pedidos"] },
-  { id: "delivery", titulo: "Delivery", grupo: "Ventas", C: Delivery, i: "delivery", p: ["admin.config"] },
   { id: "clientela", titulo: "Clientes", grupo: "Ventas", C: Clientes, i: "clientes", p: ["admin.clientes", "admin.cxc"] },
   { id: "productos", titulo: "Productos", grupo: "Inventario", C: Productos, i: "productos", p: ["admin.productos"] },
   { id: "colecciones", titulo: "Colecciones", grupo: "Inventario", C: Colecciones, i: "productos", p: ["admin.productos"] },
@@ -218,7 +216,6 @@ const DESCRIPCION: Record<string, string> = {
   ofertas: "Promociones, combos y descuentos con tope",
   clientela: "Clientes y el nivel de precio de cada uno",
   cotizaciones: "Preparar cotizaciones y enviarlas por correo",
-  delivery: "Pedidos a domicilio y repartidores",
   cxc: "Clientes a crédito, abonos y estados de cuenta",
   planes: "Plazos de financiamiento, interés, inicial mínima y mora",
   entregas: "Programar entregas a clientes, asignar chofer, documento de entrega y hoja de ruta del día",
@@ -249,7 +246,7 @@ const DESCRIPCION: Record<string, string> = {
 /** Las funciones principales del inicio, en este orden. */
 const GRUPOS: Record<string, { slug: string; i: NombreIcono; color: string; d: string }> = {
   "General": { slug: "general", i: "resumen", color: "#1d4ed8", d: "Cómo va el día en todas las sucursales" },
-  "Ventas": { slug: "ventas", i: "venta", color: "#d97706", d: "Facturas, cotizaciones, pedidos, delivery y clientes" },
+  "Ventas": { slug: "ventas", i: "venta", color: "#d97706", d: "Facturas, cotizaciones, pedidos y clientes" },
   "Inventario": { slug: "inventario", i: "productos", color: "#2563eb", d: "Productos, existencias, compras y traspasos" },
   "Precios": { slug: "precios", i: "precios", color: "#db2777", d: "Precios por nivel, ofertas y verificadores" },
   "Finanzas": { slug: "finanzas", i: "cxc", color: "#16a34a", d: "Cuentas por cobrar, cierres, retiros y gastos" },

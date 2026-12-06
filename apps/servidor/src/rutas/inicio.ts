@@ -62,7 +62,7 @@ export async function rutasInicio(app: FastifyInstance) {
       await q("INSERT INTO sucursales (id, empresa_id, codigo, nombre) VALUES ($1,$2,'S01',$3)", [suc, empresa, b.sucursal]);
       await q("INSERT INTO almacenes (id, sucursal_id, nombre, es_principal) VALUES ($1,$2,'Piso de venta',true)", [alm, suc]);
       await q("INSERT INTO cajas (id, sucursal_id, numero, nombre, almacen_id) VALUES ($1,$2,1,'Caja 1',$3)", [caja, suc, alm]);
-      await q("INSERT INTO configuracion_sucursal (sucursal_id, modulos) VALUES ($1, '{\"delivery\":{\"activo\":false}}')", [suc]);
+      await q("INSERT INTO configuracion_sucursal (sucursal_id) VALUES ($1)", [suc]);
       await q(`INSERT INTO roles (id, empresa_id, nombre, permisos) VALUES
                ($1,$4,'Administrador','{*}'),
                ($2,$4,'Supervisor','{venta.crear,venta.descuento,venta.anular,venta.corregir,cliente.precio,caja.retiro,caja.gasto,cxc.abono,turno.abrir}'),

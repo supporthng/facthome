@@ -89,7 +89,7 @@ export async function apartadoDe(c: Pick<PoolClient, "query">, sucursalId: strin
   return new Decimal(r.rows[0]?.n ?? 0);
 }
 
-/** Datos de una venta ya validados. Delivery la usa con forma de pago "DELIVERY". */
+/** Datos de una venta ya validados. */
 export interface VentaInput extends Carrito {
   usuarioId: string;
   ventaId?: string;
@@ -98,7 +98,7 @@ export interface VentaInput extends Carrito {
   motivoDescuento?: string;
   notas?: string;
   tipoDocumento: "E32" | "E31" | "B01" | "B02" | "B14" | "B15" | "B16" | "SIN";
-  pagos: { formaPago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | "DELIVERY" | "OTRO"; monto: string; recibido?: string; referencia?: string }[];
+  pagos: { formaPago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | "OTRO"; monto: string; recibido?: string; referencia?: string }[];
 }
 
 interface LineaCotizada extends LineaCotizadaBase {
@@ -562,7 +562,7 @@ export async function rutasVentas(app: FastifyInstance) {
   /**
    * Cotización en el servidor (respaldo). La caja normalmente calcula sola con
    * su catálogo en memoria y el mismo motor; esta ruta sirve para clientes
-   * livianos (tablet de delivery, app móvil) o para verificar.
+   * livianos (tableta, app móvil) o para verificar.
    */
   app.post("/cajas/:cajaId/cotizar", async (req) => {
     const { cajaId } = z.object({ cajaId: z.string().uuid() }).parse(req.params);

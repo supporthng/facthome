@@ -28,7 +28,6 @@ const REPORTES: Rep[] = [
   { id: "anulaciones", titulo: "Anulaciones de facturas", grupo: "Control", fechas: true, desc: "Facturas anuladas, quién las anuló y quién lo autorizó." },
   { id: "anulaciones-cajero", titulo: "Anulaciones por cajero", grupo: "Control", fechas: true, desc: "Cuántas anulaciones hace cada cajero por día. Sirve para detectar abusos." },
   { id: "cierres-caja", titulo: "Cierres de caja", grupo: "Operación", fechas: true, desc: "Cuadre de cada turno: esperado, contado y diferencia." },
-  { id: "delivery", titulo: "Delivery", grupo: "Operación", fechas: true, desc: "Pedidos a domicilio y su estado." },
   { id: "rotacion-abc", titulo: "Rotación y clasificación ABC", grupo: "Inventario", desc: "Ventas de los últimos 90 días: A es el 80 % de la venta, B el siguiente 15 % y C el resto; con días de inventario y rotación anual." },
   { id: "stock-muerto", titulo: "Stock muerto (sin movimiento)", grupo: "Inventario", desc: "Productos con existencia que no se venden hace más de 60 días (o nunca): el dinero parado en mercancía." },
   { id: "margen-categoria", titulo: "Margen por categoría", grupo: "Inventario", fechas: true, desc: "Venta, costo, utilidad y margen de cada categoría en el período." },

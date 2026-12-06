@@ -461,10 +461,6 @@ async function aplicarSubida(c: Pg, sucursalId: string, tabla: string, p: Payloa
           [f.id, f.hasta, f.detalle === null ? null : JSON.stringify(f.detalle)]);
       }
       return;
-    case "pedidos_delivery":
-      (p.filas as Payload[]).forEach(propio);
-      await aplicarFilas(c, "pedidos_delivery", p.filas, "reemplazar");
-      return;
     case "movimientos_caja":
     case "auditoria":
     case "cxc_movimientos":

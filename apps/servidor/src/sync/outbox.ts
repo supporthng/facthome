@@ -6,7 +6,7 @@
 type Consultable = { query: (sql: string, params?: unknown[]) => Promise<unknown> };
 
 /** Tablas que pueden subir como filas sueltas (la central las acepta). */
-export const TABLAS_FILAS = ["clientes", "turnos", "pedidos_delivery", "movimientos_caja", "auditoria", "ecf_estado", "cxc_movimientos", "incidentes"] as const;
+export const TABLAS_FILAS = ["clientes", "turnos", "movimientos_caja", "auditoria", "ecf_estado", "cxc_movimientos", "incidentes"] as const;
 export type TablaFilas = (typeof TABLAS_FILAS)[number];
 
 export async function encolarFilas(c: Consultable, tabla: TablaFilas, ids: string[]) {

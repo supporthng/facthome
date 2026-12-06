@@ -4,7 +4,7 @@ import { hoy, rd } from "../api";
 import { Encabezado, Kpi, SelectorSucursal, Tabla, useDatos } from "../ui";
 
 /** Retiros, gastos, sencillo y abonos hechos en las cajas, con quién aprobó. */
-const NOMBRE: Record<string, string> = { RETIRO: "Retiro", GASTO: "Gasto", DEPOSITO: "Sencillo", ABONO_CLIENTE: "Abono de cliente", LIQUIDACION_DELIVERY: "Liquidación delivery" };
+const NOMBRE: Record<string, string> = { RETIRO: "Retiro", GASTO: "Gasto", DEPOSITO: "Sencillo", ABONO_CLIENTE: "Abono de cliente" };
 
 export function MovimientosCaja() {
   const inicioMes = hoy().slice(0, 8) + "01";

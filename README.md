@@ -9,7 +9,7 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
    ┌──────────────────────────────────────────────────────────┐
    │  FactHome Administración  (/admin, web instalable)          │
    │  Sucursales · Inventario · Precios · Ofertas · Traspasos  │
-   │  Facturación electrónica · Delivery · Reportes · Marca    │
+   │  Facturación electrónica · Entregas · Reportes · Marca    │
    └──────────────────────────▲───────────────────────────────┘
                               │ sincronización
    ──────────────── SUCURSAL ─┼───────────────────────────────────
@@ -26,7 +26,7 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
 | Pieza | Qué hace |
 |---|---|
 | `apps/servidor` | API (Fastify + PostgreSQL). Corre en cada sucursal y en la nube; `MODO` decide qué expone. Sirve también las apps web. |
-| `apps/terminal` | **Solo facturar**: escaneo, cobro, pausas, descuentos y anulaciones con aprobación, delivery, ticket con QR. |
+| `apps/terminal` | **Solo facturar**: escaneo, cobro, pausas, descuentos y anulaciones con aprobación, ticket con QR. |
 | `apps/admin` | **Gestión del negocio**, sin facturación. Web instalable en computadora o celular (PWA). |
 | `packages/compartido` | Motor único de precios, ofertas, cupones, impuestos y colores: la terminal y el servidor calculan exactamente igual. |
 | `db/migrations` | Esquema de base de datos, versionado. Se aplica solo al arrancar el servidor. |
@@ -55,7 +55,6 @@ Sistema de gestión de negocio para **supermercados, colmados, licoreras y tiend
 - Pago mixto (efectivo, tarjeta, transferencia, crédito), cambio, factura de consumo o de crédito fiscal.
 - Ofertas automáticas (%, precio especial, 2x1/3x2, por volumen, por horario y días) y cupones.
 - **Ofertas con tope de unidades** ("20 whiskies a 800"): al venderse el tope la caja avisa "se acabó la oferta" y cobra el resto a precio normal. Se cuenta por sucursal y se bloquea al cobrar para que dos cajas no vendan la misma unidad.
-- Delivery activable por sucursal: pedido → despacho → entrega → liquidación del repartidor.
 
 **Inventario**
 - Cada sucursal tiene su propio inventario, administrado desde la central.
@@ -153,7 +152,7 @@ Cada sucursal tiene **su propio servidor con su propia base de datos**: las caja
   └──────────────────────────────┘               └──────────────────────────────────────┘
 ```
 
-- **Quién manda en qué**: la central es dueña de los datos maestros (productos, precios, ofertas, usuarios, rangos de e-NCF) y de los movimientos de inventario que se hacen en la oficina (compras, traspasos, ajustes, conteos). Cada sucursal es dueña de lo que pasa en sus cajas (ventas, turnos, cierres, delivery, el contador de e-NCF).
+- **Quién manda en qué**: la central es dueña de los datos maestros (productos, precios, ofertas, usuarios, rangos de e-NCF) y de los movimientos de inventario que se hacen en la oficina (compras, traspasos, ajustes, conteos). Cada sucursal es dueña de lo que pasa en sus cajas (ventas, turnos, cierres, el contador de e-NCF).
 - **Subida**: cada venta escribe, en la misma transacción, su paquete completo en `sync_outbox` (venta, líneas, pagos, kardex, e-CF). El servidor lo sube por lotes a `POST /central/sync/subir`; lo que la central confirma se marca como enviado y lo que falla se reintenta. **Sin internet se sigue vendiendo**: la cola crece y se vacía sola al volver la conexión.
 - **Bajada**: `GET /central/sync/cambios` entrega lo que cambió desde la última versión (cada tabla maestra lleva un número de versión global) y los movimientos de kardex de esa sucursal. Se aplica todo en una sola transacción; filas iguales no se reescriben (así las cajas no recargan el catálogo sin motivo).
 - **Inventario**: el kardex es la unidad que viaja. Cada movimiento tiene un id único y se aplica **una sola vez** en cada lado, así la existencia de cada sucursal es la misma en la central y en su servidor. Reenviar o volver a bajar todo no duplica nada.

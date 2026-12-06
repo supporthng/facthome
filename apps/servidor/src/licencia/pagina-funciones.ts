@@ -19,7 +19,6 @@ const AREAS: Area[] = [
       { i: "↩️", t: "Anular o corregir facturas", d: "Con motivo y PIN se emite la nota de crédito, vuelve el inventario y se registra la devolución. «Corregir» recarga los productos para facturar de nuevo." },
       { i: "🧮", t: "Cuadre y cierre de turno", d: "Reporte X en cualquier momento y cierre con conteo ciego de billetes y monedas; el sistema muestra faltante o sobrante al final.", l: ["Cuadre de caja del día", "Impresión para firmar"] },
       { i: "👤", t: "Clientes en caja", d: "Factura con comprobante fiscal: el RNC o la cédula es obligatorio y se verifica con el dígito de la DGII. El cliente trae su nivel de precio." },
-      { i: "🛵", t: "Delivery", d: "Pedido, despacho, entrega y liquidación del repartidor, activable por sucursal." },
       { i: "🖥️", t: "Pantalla del cliente", d: "Segunda pantalla con los productos, el total y las ofertas del negocio." },
     ],
   },
