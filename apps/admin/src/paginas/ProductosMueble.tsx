@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, rd, num, sucursalPropia } from "../api";
 import { ColeccionesProducto } from "./ColeccionesProducto";
-import { Aviso, Encabezado, Tabla, useCatalogo, useDatos } from "../ui";
+import { Aviso, Encabezado, SelectorProducto, Tabla, useCatalogo, useDatos } from "../ui";
 
 /**
  * Productos de mueblería y electrodomésticos. Pantalla propia de este tipo de negocio: la de los demás tipos (Productos.tsx) no se toca.
@@ -9,12 +9,14 @@ import { Aviso, Encabezado, Tabla, useCatalogo, useDatos } from "../ui";
  * Lo propio de muebles (modelo, color, material, medidas, voltaje, si se arma, transporte, precio mínimo y descuento máximo)
  * va en /central/productos-mueble/:id (tabla producto_mueble).
  * El código de barras puede tener desde 4 dígitos (códigos propios del negocio, como 1001).
+ * Un juego (comedor, habitación, sala) es un producto de tipo COMBO: reúne varias piezas que se venden juntas; al venderlo se
+ * descuenta cada pieza y hay tantos juegos como alcancen con las piezas.
  */
 interface Aux {
   impuestos: { id: string; nombre: string; tasa: number }[];
   categorias: { id: string; nombre: string }[];
 }
-interface Fila { id: string; sku: string; barras?: string | null; nombre: string; marca: string | null; activo: boolean; categoria: string | null; precio: string | null; existencia: string }
+interface Fila { id: string; sku: string; barras?: string | null; nombre: string; marca: string | null; tipo?: string; activo: boolean; categoria: string | null; precio: string | null; existencia: string }
 interface Pres { id?: string; nombre: string; factor: string; codigos: string[]; precios: Partial<Record<"1" | "2" | "3", string | null>>; porcentajes?: Partial<Record<"1" | "2" | "3", string | number | null>>; bases?: Partial<Record<"2" | "3", string>> }
 interface Ficha {
   id?: string; sku: string; nombre: string; marca: string | null; categoriaId: string | null; impuestoId: string; precioIncluyeItbis: boolean;
@@ -22,9 +24,12 @@ interface Ficha {
   presentaciones: Pres[];
   sucursales: { sucursalId: string; stockMinimo: string; stockMaximo: string | null; ubicacion: string | null; activo: boolean }[];
   proveedores: { proveedorId: string; codigoProveedor: string | null; ultimoCosto: string | null; principal: boolean }[];
-  componentes: { productoId: string; cantidad: string }[];
+  tipo?: string;
+  componentes: Pieza[];
   [otro: string]: unknown;
 }
+/** Pieza de un juego. Nombre, SKU, costo y precio solo se muestran: al servidor van el producto y la cantidad. */
+interface Pieza { productoId: string; nombre?: string; sku?: string; cantidad: string; costo?: string | null; precio?: string | null }
 interface Mueble {
   modelo: string | null; color: string | null; material: string | null; capacidad: string | null; voltaje: string | null;
   anchoCm: number | null; altoCm: number | null; fondoCm: number | null; pesoKg: number | null;
@@ -93,7 +98,7 @@ function Listado({ aux, version, aviso, onAbrir }: { aux: Aux; version: number; 
         <Tabla filas={datos} clave={(f) => f.id} vacio="No hay productos con ese filtro." tarjetas
           columnas={[
             { titulo: "Código", valor: (f) => f.barras || f.sku },
-            { titulo: "Producto", valor: (f) => <a href="#" onClick={(e) => { e.preventDefault(); onAbrir(f.id); }}>{f.nombre}{!f.activo && <span className="suave"> · inactivo</span>}</a> },
+            { titulo: "Producto", valor: (f) => <a href="#" onClick={(e) => { e.preventDefault(); onAbrir(f.id); }}>{f.nombre}{f.tipo === "COMBO" && <span className="suave"> · juego</span>}{!f.activo && <span className="suave"> · inactivo</span>}</a> },
             { titulo: "Marca", valor: (f) => f.marca ?? "—", ocultoMovil: true },
             { titulo: "Categoría", valor: (f) => f.categoria ?? "—", ocultoMovil: true },
             { titulo: "Precio", valor: (f) => (f.precio == null ? "—" : rd(f.precio)), der: true },
@@ -127,6 +132,9 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
   const [usaSeries, setUsaSeries] = useState(false);
   const [sinExistencia, setSinExistencia] = useState(false);
   const [minimo, setMinimo] = useState("");
+  // Juego: varias piezas que se venden juntas
+  const [esJuego, setEsJuego] = useState(false);
+  const [piezas, setPiezas] = useState<Pieza[]>([]);
   // Lo propio de muebles
   const [m, setM] = useState<Mueble>(vacioMueble());
   const cambiarM = (p: Partial<Mueble>) => setM((x) => ({ ...x, ...p }));
@@ -141,6 +149,7 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
       setPrecio(f.presentaciones[0]?.precios["1"] ? String(n(f.presentaciones[0].precios["1"])) : ""); setActivo(f.activo);
       setGarantia(f.garantiaMeses ? String(f.garantiaMeses) : ""); setUsaSeries(!!f.usaSeries); setSinExistencia(f.permiteSinExistencia);
       setMinimo(n(f.sucursales[0]?.stockMinimo) > 0 ? String(n(f.sucursales[0].stockMinimo)) : "");
+      setEsJuego(f.tipo === "COMBO"); setPiezas((f.componentes ?? []).map((c) => ({ ...c, cantidad: String(n(c.cantidad)) })));
       setM({ ...vacioMueble(), ...mu }); setCargado(true);
     }).catch((e) => setMsg({ t: (e as Error).message, tipo: "error" }));
   }, [id]);
@@ -150,6 +159,8 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
     if (nombre.trim().length < 2) return "Escriba el nombre del producto.";
     if (codigo && !codigoMuebleValido(codigo)) return TEXTO_CODIGO_MUEBLE;
     if (!impuestoId) return "No hay ITBIS configurado.";
+    if (esJuego && !piezas.length) return "Agregue las piezas del juego.";
+    if (esJuego && piezas.some((p) => n(p.cantidad) <= 0)) return "Cada pieza del juego necesita una cantidad mayor que cero.";
     if (n(precio) <= 0) return "Falta el precio de venta: es el que se cobra por defecto en caja.";
     if (m.precioMinimo != null && n(precio) > 0 && m.precioMinimo > n(precio)) return "El precio mínimo no puede ser mayor que el precio de venta.";
     return null;
@@ -194,17 +205,18 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
         ...base,
         sku: sku.trim().toUpperCase() || base.sku || "M" + Date.now().toString(36).slice(-6).toUpperCase(),
         nombre: nombre.trim(), marca: marca.trim() || null, categoriaId: categoriaId || null, impuestoId, precioIncluyeItbis: incluye,
-        costoReferencia: String(n(costo)), permiteSinExistencia: sinExistencia, usaSeries, garantiaMeses: Math.min(120, Math.floor(n(garantia))), activo,
+        tipo: esJuego ? "COMBO" : base.tipo === "COMBO" ? "INVENTARIABLE" : base.tipo,
+        costoReferencia: esJuego ? costoJuego.toFixed(2) : String(n(costo)), permiteSinExistencia: sinExistencia, usaSeries: esJuego ? false : usaSeries, garantiaMeses: Math.min(120, Math.floor(n(garantia))), activo,
         precioVariableMin: null, precioVariableMax: null,
         presentaciones: [presentacion(), ...(original?.presentaciones.slice(1) ?? [])],
         sucursales: base.sucursales.map(({ sucursalId, stockMaximo, ubicacion, activo: a }) => ({ sucursalId, stockMinimo: minimo || "0", stockMaximo: stockMaximo || null, ubicacion: ubicacion || null, activo: a })),
         proveedores: base.proveedores.map(({ proveedorId, codigoProveedor, ultimoCosto, principal }) => ({ proveedorId, codigoProveedor: codigoProveedor || null, ultimoCosto: ultimoCosto || null, principal })),
-        componentes: base.componentes.map(({ productoId, cantidad }) => ({ productoId, cantidad })),
+        componentes: esJuego ? piezas.map(({ productoId, cantidad }) => ({ productoId, cantidad: String(n(cantidad)) })) : [],
       };
       const r = await api<{ id: string }>(id ? `/central/productos/${id}` : "/central/productos", { metodo: id ? "PUT" : "POST", cuerpo });
       const pid = id ?? r.id;
       await api(`/central/productos-mueble/${pid}`, { metodo: "PUT", cuerpo: m });
-      if (!id && n(existencia) > 0) {
+      if (!id && !esJuego && n(existencia) > 0) {
         try {
           await api("/central/productos-existencia", { cuerpo: { sucursalId: sucursalPropia() || sucursales[0]?.id, motivo: "Existencia inicial", items: [{ productoId: pid, cantidad: String(n(existencia)), costoUnitario: n(costo) > 0 ? String(n(costo)) : undefined }] } });
         } catch (er) {
@@ -215,7 +227,7 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
       }
       onGuardado(nombre.trim());
       if (otro && !id) {
-        setCodigo(""); setNombre(""); setSku(""); setMarca(""); setCosto(""); setPrecio(""); setExistencia(""); setM(vacioMueble());
+        setCodigo(""); setNombre(""); setSku(""); setMarca(""); setCosto(""); setPrecio(""); setExistencia(""); setM(vacioMueble()); setEsJuego(false); setPiezas([]);
         setMsg({ t: `“${nombre.trim()}” creado. Siguiente producto:`, tipo: "ok" });
       } else onCerrar();
     } catch (er) {
@@ -224,6 +236,24 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
   };
 
   const tasa = aux.impuestos.find((i) => i.id === impuestoId)?.tasa ?? 0;
+  const costoJuego = piezas.reduce((a, p) => a + n(p.cantidad) * n(p.costo), 0);
+  const precioSeparado = piezas.reduce((a, p) => a + n(p.cantidad) * n(p.precio), 0);
+  const nombreAuto = (l: Pieza[]) => l.map((p) => (n(p.cantidad) > 1 ? `${n(p.cantidad)} ${p.nombre}` : p.nombre)).join(" + ").slice(0, 120);
+  /** Cambia las piezas; mientras el nombre sea el armado con las piezas (o esté vacío), se rehace solo. */
+  const cambiarPiezas = (l: Pieza[]) => {
+    if (!nombre.trim() || nombre === nombreAuto(piezas)) setNombre(nombreAuto(l));
+    setPiezas(l);
+  };
+  const agregarPieza = async (pid: string) => {
+    if (!pid || pid === id || piezas.some((p) => p.productoId === pid)) return;
+    try {
+      const f = await api<Ficha>(`/central/productos/${pid}`);
+      if (f.tipo === "COMBO") return setMsg({ t: `“${f.nombre}” ya es un juego: agregue sus piezas una por una.`, tipo: "error" });
+      if (f.tipo === "SERVICIO") return setMsg({ t: `“${f.nombre}” es un servicio: un juego se arma con piezas que llevan inventario.`, tipo: "error" });
+      setMsg(null);
+      cambiarPiezas([...piezas, { productoId: pid, nombre: f.nombre, sku: f.sku, cantidad: "1", costo: String(f.costoReferencia ?? "0"), precio: f.presentaciones[0]?.precios["1"] ?? null }]);
+    } catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
+  };
   const campo = (titulo: string, valor: string, cambiar: (v: string) => void, extra?: { numero?: boolean; ayuda?: string; max?: number; placeholder?: string; ancho?: number }) => (
     <label className="campo" style={extra?.ancho ? { gridColumn: `span ${extra.ancho}` } : undefined}><span>{titulo}</span>
       <input className={extra?.numero ? "numero" : undefined} inputMode={extra?.numero ? "decimal" : undefined} value={valor} maxLength={extra?.max} placeholder={extra?.placeholder}
@@ -257,9 +287,41 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
             {campo("Modelo", m.modelo ?? "", (v) => cambiarM({ modelo: texto(v) }), { max: 60 })}
             {campo("Color o acabado", m.color ?? "", (v) => cambiarM({ color: texto(v) }), { max: 40 })}
             {campo("Material", m.material ?? "", (v) => cambiarM({ material: texto(v) }), { max: 60 })}
+            <label className="en-linea" style={{ gridColumn: "1 / -1" }}><input type="checkbox" checked={esJuego} onChange={(e) => setEsJuego(e.target.checked)} /> Es un juego: varias piezas que se venden juntas (comedor, habitación, sala)</label>
             <label className="en-linea" style={{ gridColumn: "1 / -1" }}><input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Producto activo</label>
           </div>
         </section>
+
+        {esJuego && (
+          <section style={{ ...CUADRO, gridColumn: "1 / -1" }}>
+            <h3 style={TITULO_CUADRO}>Piezas del juego</h3>
+            <p className="suave pequeno" style={{ marginTop: 0 }}>Al vender el juego se descuenta del inventario cada pieza. Hay tantos juegos como alcancen con las piezas, y su costo es la suma de ellas. Las piezas se siguen vendiendo también por separado.</p>
+            <div style={{ maxWidth: 420, marginBottom: 10 }}><SelectorProducto valor="" onCambio={(pid) => void agregarPieza(pid)} placeholder="Agregar pieza: mesa, silla, cama…" /></div>
+            {piezas.length ? (
+              <table className="tabla tabla-edicion">
+                <thead><tr><th>Pieza</th><th className="der">Cantidad</th><th className="der">Costo</th><th className="der">Precio por separado</th><th /></tr></thead>
+                <tbody>
+                  {piezas.map((p, i) => (
+                    <tr key={p.productoId}>
+                      <td><b>{p.nombre}</b> <span className="suave">{p.sku}</span></td>
+                      <td className="der" style={{ width: 110 }}><input className="numero" inputMode="numeric" value={p.cantidad}
+                        onChange={(e) => cambiarPiezas(piezas.map((x, j) => (j === i ? { ...x, cantidad: e.target.value.replace(/\D/g, "") } : x)))} /></td>
+                      <td className="der suave">{n(p.costo) > 0 ? rd(n(p.cantidad) * n(p.costo)) : "—"}</td>
+                      <td className="der suave">{n(p.precio) > 0 ? rd(n(p.cantidad) * n(p.precio)) : "—"}</td>
+                      <td><button className="boton fantasma" onClick={() => cambiarPiezas(piezas.filter((_, j) => j !== i))} aria-label={`Quitar ${p.nombre}`}>✕</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="texto-alerta pequeno">Agregue al menos una pieza.</p>}
+            {piezas.length > 0 && (
+              <p className="pequeno" style={{ margin: "10px 0 0" }}>
+                <b>Costo del juego: {rd(costoJuego)}</b>
+                {precioSeparado > 0 && <> · Las piezas por separado suman {rd(precioSeparado)}{n(precio) > 0 && n(precio) < precioSeparado && <> · el juego ahorra {rd(precioSeparado - n(precio))}</>}</>}
+              </p>
+            )}
+          </section>
+        )}
 
         <section style={CUADRO}>
           <h3 style={TITULO_CUADRO}>Precios y existencia</h3>
@@ -269,10 +331,12 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
                 {aux.impuestos.map((i) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
               </select>
             </label>
-            {campo("Costo (sin ITBIS)", costo, setCosto, { numero: true })}
+            {esJuego
+              ? <label className="campo"><span>Costo (sin ITBIS)</span><input className="numero" value={costoJuego.toFixed(2)} disabled /><small className="suave">Suma de sus piezas</small></label>
+              : campo("Costo (sin ITBIS)", costo, setCosto, { numero: true })}
             {campo(`Precio de venta${incluye && tasa > 0 ? " (con ITBIS)" : ""}`, precio, setPrecio, { numero: true })}
-            {!id && campo("Existencia inicial", existencia, (v) => setExistencia(v.replace(/\D/g, "")), { numero: true })}
-            {campo("Existencia mínima", minimo, (v) => setMinimo(v.replace(/\D/g, "")), { numero: true })}
+            {!id && !esJuego && campo("Existencia inicial", existencia, (v) => setExistencia(v.replace(/\D/g, "")), { numero: true })}
+            {!esJuego && campo("Existencia mínima", minimo, (v) => setMinimo(v.replace(/\D/g, "")), { numero: true })}
             {campo("Precio mínimo de venta", verTxt(m.precioMinimo), (v) => cambiarM({ precioMinimo: aNum(v) }), { numero: true })}
             {campo("Descuento máximo (%)", verTxt(m.descuentoMaxPct), (v) => cambiarM({ descuentoMaxPct: v === "" ? null : Math.min(100, Number(v)) }), { numero: true })}
             <label className="en-linea" style={{ gridColumn: "1 / -1" }}><input type="checkbox" checked={incluye} onChange={(e) => setIncluye(e.target.checked)} /> El precio incluye ITBIS</label>
@@ -300,7 +364,7 @@ function Formulario({ id, aux, onCerrar, onGuardado }: { id: string | null; aux:
           <h3 style={TITULO_CUADRO}>Garantía y serie</h3>
           <div style={REJILLA}>
             {campo("Garantía (meses)", garantia, (v) => setGarantia(v.replace(/\D/g, "")), { numero: true, ayuda: "Vacío = sin garantía" })}
-            <label className="en-linea" style={{ gridColumn: "span 2", alignSelf: "center" }}><input type="checkbox" checked={usaSeries} onChange={(e) => setUsaSeries(e.target.checked)} /> Lleva número de serie (uno por unidad al facturar)</label>
+            {!esJuego && <label className="en-linea" style={{ gridColumn: "span 2", alignSelf: "center" }}><input type="checkbox" checked={usaSeries} onChange={(e) => setUsaSeries(e.target.checked)} /> Lleva número de serie (uno por unidad al facturar)</label>}
             <small className="suave" style={{ gridColumn: "1 / -1" }}>La garantía extendida se vende en Series y garantías.</small>
           </div>
         </section>

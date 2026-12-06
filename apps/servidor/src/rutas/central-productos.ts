@@ -238,7 +238,10 @@ export async function rutasCentralProductos(app: FastifyInstance) {
               (SELECT cb.codigo FROM presentaciones pr JOIN codigos_barra cb ON cb.presentacion_id = pr.id AND cb.activo
                 WHERE pr.producto_id = p.id ORDER BY pr.es_principal DESC, pr.factor, cb.codigo LIMIT 1) AS barras,
               (SELECT COUNT(*) FROM presentaciones pr WHERE pr.producto_id = p.id) AS presentaciones,
-              COALESCE((SELECT SUM(e.cantidad) FROM existencias e JOIN almacenes a ON a.id = e.almacen_id WHERE e.producto_id = p.id AND ($5::uuid IS NULL OR a.sucursal_id = $5)), 0) AS existencia, -- de la sucursal pedida, o el total
+              -- de la sucursal pedida, o el total; un juego tiene tantos como alcancen con sus piezas en cada almacén
+              CASE WHEN p.tipo = 'COMBO'
+                   THEN COALESCE((SELECT SUM(vc.cantidad) FROM v_existencia_combos vc JOIN almacenes a ON a.id = vc.almacen_id WHERE vc.combo_id = p.id AND ($5::uuid IS NULL OR a.sucursal_id = $5)), 0)
+                   ELSE COALESCE((SELECT SUM(e.cantidad) FROM existencias e JOIN almacenes a ON a.id = e.almacen_id WHERE e.producto_id = p.id AND ($5::uuid IS NULL OR a.sucursal_id = $5)), 0) END AS existencia,
               CASE WHEN p.tipo = 'COMBO'
                    THEN (SELECT COALESCE(SUM(pc.cantidad * cp.costo_promedio), 0) FROM producto_componentes pc JOIN productos cp ON cp.id = pc.componente_id WHERE pc.combo_id = p.id)
                    ELSE COALESCE((SELECT SUM(e.cantidad * e.costo_promedio) / NULLIF(SUM(e.cantidad), 0)
@@ -333,7 +336,10 @@ export async function rutasCentralProductos(app: FastifyInstance) {
         [id],
       ),
       pool.query(
-        `SELECT pc.componente_id AS "productoId", p.nombre, p.sku, pc.cantidad::text AS cantidad, p.unidad_base AS unidad, p.costo_promedio::text AS costo
+        `SELECT pc.componente_id AS "productoId", p.nombre, p.sku, pc.cantidad::text AS cantidad, p.unidad_base AS unidad, p.costo_promedio::text AS costo,
+                (SELECT x.precio::text FROM presentaciones pr JOIN precios x ON x.presentacion_id = pr.id AND x.activo AND x.sucursal_id IS NULL
+                   JOIN listas_precio lp ON lp.id = x.lista_precio_id AND lp.es_predeterminada
+                  WHERE pr.producto_id = p.id ORDER BY pr.es_principal DESC, pr.factor LIMIT 1) AS precio
            FROM producto_componentes pc JOIN productos p ON p.id = pc.componente_id WHERE pc.combo_id = $1 ORDER BY p.nombre`,
         [id],
       ),
