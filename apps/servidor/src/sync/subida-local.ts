@@ -8,7 +8,7 @@ import { aplicarFilas, aplicarKardex } from "./aplicar.js";
  *    cambió el mismo dato después, se queda el de la nube).
  *  - Compras, ajustes, conteos y sus movimientos de inventario: se insertan
  *    una sola vez. Si el número del ajuste ya lo usó la nube, se le da otro.
- *  - Borrados (códigos de barra, precios, alcances de oferta…): se borra la fila.
+ *  - Borrados (códigos de barra, precios…): se borra la fila.
  * Nada puede tocar otra empresa ni otra sucursal.
  */
 type Pg = Parameters<typeof aplicarFilas>[0];
@@ -28,8 +28,8 @@ const DE_LA_SUCURSAL = new Set(["almacenes", "repartidores", "configuracion_sucu
 /** Documentos: se insertan una vez y no se reescriben */
 const UNA_VEZ = new Set(["compras", "compra_items", "ajuste_items", "conteo_items", "kardex_movimientos"]);
 const PERMITIDAS = new Set(["categorias", "proveedores", "productos", "presentaciones", "lotes", "codigos_barra", "precios",
-  "producto_proveedores", "producto_sucursal", "producto_componentes", "listas_precio", "impuestos", "ofertas", "oferta_alcance",
-  "cupones", "roles", "usuarios", "repartidores", "almacenes", "configuracion_marca", "configuracion_sucursal",
+  "producto_proveedores", "producto_sucursal", "producto_componentes", "listas_precio", "impuestos",
+  "roles", "usuarios", "repartidores", "almacenes", "configuracion_marca", "configuracion_sucursal",
   "compras", "compra_items", "ajustes_inventario", "ajuste_items", "conteos_fisicos", "conteo_items", "kardex_movimientos"]);
 
 export const esCambioLocal = (tabla: string) => tabla.startsWith("local:");

@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { precioPara, ofertasPara, ofertaVigente, type Catalogo, type ProductoCatalogo, type Oferta } from "@facthome/compartido";
+import { precioPara, type Catalogo, type ProductoCatalogo } from "@facthome/compartido";
 import { rd } from "./api";
 import { ImagenSinFondo } from "./ImagenSinFondo";
 import { BotonTeclado } from "./Teclado";
@@ -9,25 +9,6 @@ import { BotonTeclado } from "./Teclado";
  * Pensado para pantallas táctiles y negocios donde el cliente pide "de vista"
  * (licoreras, colmados). El lector de códigos sigue funcionando en el buscador.
  */
-/** Etiqueta corta de la oferta para la tarjeta: 2x1, −15 %, 6+ a RD$135… */
-function etiquetaOferta(o: Oferta) {
-  switch (o.tipo) {
-    case "LLEVA_PAGA": return `${o.lleva}x${o.paga}`;
-    case "PAQUETE": return `${o.lleva} por ${rd(o.valor ?? 0).replace(".00", "")}`;
-    case "PORCENTAJE": return `−${Number(o.valor)} %`;
-    case "POR_VOLUMEN": return `${Number(o.cantidadMinima)}+ a ${rd(o.valor ?? 0).replace(".00", "")}`;
-    default: return `Especial ${rd(o.valor ?? 0).replace(".00", "")}`;
-  }
-}
-
-/** Oferta vigente y con existencias para el producto (las de tope agotado no cuentan). */
-function ofertaActiva(catalogo: Catalogo, p: ProductoCatalogo, nivel: number, ahora: Date) {
-  return ofertasPara(catalogo, p, nivel).find((o) => ofertaVigente(o, ahora) && (o.restantes == null || Number(o.restantes) / Number(p.factor) >= 1));
-}
-
-/** Marca de la categoría «Ofertas» (no choca con una categoría real que se llame igual). */
-const CAT_OFERTAS = "\u0000ofertas";
-
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function VistaCatalogo({ catalogo, nivel, enCarrito, onAgregar, onCodigo, servidor, agotados, colecciones }: {
@@ -58,18 +39,12 @@ export function VistaCatalogo({ catalogo, nivel, enCarrito, onAgregar, onCodigo,
     return [...m.values()];
   }, [catalogo]);
 
-  // Productos con una oferta vigente: la categoría «Ofertas» va primera y solo aparece si hay alguna
-  const enOferta = useMemo(() => {
-    const ahora = new Date();
-    return new Set(visibles.filter((p) => ofertaActiva(catalogo, p, nivel, ahora)).map((p) => p.presentacionId));
-  }, [catalogo, nivel]);
-
   const lista = useMemo(() => {
     const partes = norm(q.trim()).split(/\s+/).filter(Boolean);
     return visibles.filter((p) =>
-      (!categoria || (categoria === CAT_OFERTAS ? enOferta.has(p.presentacionId) : (p.categoria ?? "Otros") === categoria)) &&
+      (!categoria || (p.categoria ?? "Otros") === categoria) &&
       partes.every((x) => norm(`${p.nombre} ${p.presentacion} ${p.sku} ${p.codigos.join(" ")} ${colecciones?.[p.productoId] ?? ""}`).includes(x)));
-  }, [q, categoria, catalogo, colecciones, enOferta]);
+  }, [q, categoria, catalogo, colecciones]);
   const buscador = useRef<HTMLInputElement>(null);
   // Función estable hacia las tarjetas memorizadas (siempre llama a la versión más reciente)
   const agregarActual = useRef(onAgregar);
@@ -99,12 +74,6 @@ export function VistaCatalogo({ catalogo, nivel, enCarrito, onAgregar, onCodigo,
           {q && <button className="limpiar" onClick={() => setQ("")} aria-label="Limpiar">×</button>}
         </div>
         <div className="chips-categorias">
-          {enOferta.size > 0 && (
-            <button className={"chip-ofertas" + (categoria === CAT_OFERTAS ? " activa" : "")} style={{ "--cat": "#c2410c" } as React.CSSProperties}
-              onClick={() => setCategoria(categoria === CAT_OFERTAS ? null : CAT_OFERTAS)}>
-              <i />Ofertas <span>{enOferta.size}</span>
-            </button>
-          )}
           <button className={!categoria ? "activa" : ""} onClick={() => setCategoria(null)}>Todas <span>{visibles.length}</span></button>
           {categorias.map((c) => (
             <button key={c.nombre} className={categoria === c.nombre ? "activa" : ""} style={{ "--cat": c.color } as React.CSSProperties}
@@ -136,9 +105,6 @@ const TarjetaProducto = memo(function TarjetaProducto({ p, nivel, n, catalogo, s
   p: ProductoCatalogo; nivel: number; n: number; catalogo: Catalogo; servidor: string; onAgregar: (p: ProductoCatalogo) => void;
 }) {
       const precio = precioPara(p, nivel, catalogo.nivelPredeterminado).precio;
-      const ahora = new Date();
-      // Ofertas con tope agotadas no se anuncian
-      const oferta = ofertaActiva(catalogo, p, nivel, ahora);
       // La existencia ya viene expresada en la presentación (el servidor divide entre su factor): 48 tragos = 3 botellas
       const stock = Number(p.existencia ?? 0);
       const minimo = Number(p.minimo ?? 0);
@@ -149,7 +115,6 @@ const TarjetaProducto = memo(function TarjetaProducto({ p, nivel, n, catalogo, s
           <div className="arte">
             {p.imagen ? <ImagenSinFondo src={p.imagen.startsWith("/") ? servidor.replace(/\/$/, "") + p.imagen : p.imagen} /> : <Arte icono={p.categoriaIcono} />}
             {p.categoria && <span className="chip-cat">{p.categoria}</span>}
-            {oferta && <span className="chip-oferta" title={oferta.nombre}>{etiquetaOferta(oferta)}{oferta.restantes != null && <small> · quedan {Math.floor(Number(oferta.restantes) / Number(p.factor))}</small>}</span>}
             {n > 0 && <span className="cuenta">{p.esPesable ? "✓" : n}</span>}
           </div>
           <div className="info">

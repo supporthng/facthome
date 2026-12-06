@@ -8,7 +8,6 @@ import {
 } from "@facthome/compartido";
 import { enTransaccion, ErrorNegocio, pool } from "../db.js";
 import { contextoCaja, SQL_PRESENTACION, type ContextoCaja, type PresentacionVenta } from "../contexto.js";
-import { ofertasPara, validarCupon, bloquearOfertasConTope } from "../promociones.js";
 import { emitirEcfVenta } from "../fiscal/emitir.js";
 import { repartirPorLotes } from "../lotes.js";
 import { asignarNumeroNoElectronico } from "../fiscal/numeracion-modalidades.js";
@@ -27,7 +26,6 @@ const monto = z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido");
 
 const CarritoSchema = z.object({
   clienteId: z.string().uuid().optional(),
-  cuponCodigo: z.string().trim().min(1).max(30).optional(),
   items: z
     .array(z.object({ presentacionId: z.string().uuid(), cantidad, descuentoManual: monto.optional(), precioVariable: monto.optional(), precioNuevo: monto.optional() }))
     .min(1, "La venta no tiene productos")
@@ -111,7 +109,8 @@ interface LineaCotizada extends LineaCotizadaBase {
  * Cotiza con los datos de la base y el motor compartido (`cotizarCarrito`),
  * el mismo que usa la terminal con su catálogo en memoria.
  */
-export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, carrito: Carrito, bloquearCupon: boolean, contingencia = false) {
+// `_registrando`: true cuando se cotiza para guardar la venta (hoy no cambia el cálculo)
+export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, carrito: Carrito, _registrando: boolean, contingencia = false) {
   let listaCliente: string | null = null;
   let cliente: { tipo_documento: string; nombre: string } | null = null;
   if (carrito.clienteId) {
@@ -138,16 +137,6 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
   const mapa = new Map(pres.rows.map((p) => [p.presentacionId, p]));
   const nivelVenta = listaCliente ??
     (await c.query("SELECT id FROM listas_precio WHERE empresa_id = $1 AND es_predeterminada", [ctx.empresaId])).rows[0]?.id ?? null;
-  let ofertas = await ofertasPara(c, ctx.empresaId, ctx.sucursalId, nivelVenta, pres.rows);
-  // Ofertas con tope: al registrar se bloquean y se vuelven a contar, para que dos cajas
-  // cobrando a la vez no vendan la misma unidad en oferta.
-  if (contingencia) {
-    // La venta ya se hizo en la caja sin servidor: las ofertas valen como se cobraron
-    ofertas = new Map([...ofertas].map(([k, os]) => [k, os.map((o) => ({ ...o, restantes: null }))]));
-  } else if (bloquearCupon) {
-    const conTope = [...new Set([...ofertas.values()].flat().filter((o) => o.restantes != null).map((o) => o.id))];
-    if (await bloquearOfertasConTope(c, conTope)) ofertas = await ofertasPara(c, ctx.empresaId, ctx.sucursalId, nivelVenta, pres.rows);
-  }
 
   const prods = carrito.items.map((it, idx) => {
     const p = mapa.get(it.presentacionId);
@@ -161,7 +150,7 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
       }
       return { ...p, precio: v.toFixed(2) };
     }
-    // Precio libre (facturación de administración): reemplaza el precio de lista; no lleva ofertas ni descuento de nivel
+    // Precio libre (facturación de administración): reemplaza el precio de lista; no lleva descuento de nivel
     if (it.precioLibre) {
       if (new Decimal(it.precioLibre).lte(0)) throw new ErrorNegocio(`El precio de ${p.nombre} debe ser mayor que cero`);
       return { ...p, precio: new Decimal(it.precioLibre).toFixed(2), precioVariable: true };
@@ -215,10 +204,6 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
     }
   }
 
-  const cupon = carrito.cuponCodigo
-    ? await validarCupon(c, ctx.empresaId, ctx.sucursalId, carrito.cuponCodigo, carrito.clienteId, bloquearCupon)
-    : null;
-
   let r;
   try {
     r = cotizarCarrito(
@@ -229,12 +214,9 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
         precioIncluyeItbis: prods[i].precioIncluyeItbis,
         esPesable: prods[i].esPesable,
         nombre: prods[i].nombre,
-        ofertas: carrito.items[i].precioLibre ? [] : ofertas.get(prods[i].presentacionId) ?? [],
         descuentoManual: it.descuentoManual,
-        factor: prods[i].factor,
         descuentoNivelPct: prods[i].precioVariable ? undefined : descuentoNivelPct,
       })),
-      cupon,
     );
   } catch (e) {
     if (e instanceof ErrorCarrito) throw new ErrorNegocio(e.message);
@@ -242,23 +224,18 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
   }
 
   const lineas: LineaCotizada[] = r.lineas.map((l, i) => ({ ...l, linea: i + 1, prod: prods[i], cantidad: carrito.items[i].cantidad }));
-  return { lineas, totales: r.totales, cupon: r.cupon, cliente, nivelVenta, ofertasAgotadas: r.ofertasAgotadas };
+  return { lineas, totales: r.totales, cliente, nivelVenta };
 }
 
 export function resumen(q: Awaited<ReturnType<typeof cotizar>>) {
   return {
     ...q.totales,
-    cupon: q.cupon,
-    ofertasAgotadas: q.ofertasAgotadas,
     lineas: q.lineas.map((l) => ({
       linea: l.linea,
       presentacionId: l.prod.presentacionId,
       descripcion: `${l.prod.nombre} ${l.prod.presentacion}`.trim(),
       cantidad: l.cantidad,
       precio: l.prod.precio,
-      oferta: l.oferta?.nombre ?? null,
-      descuentoOferta: l.oferta?.descuento ?? "0.00",
-      descuentoCupon: l.descuentoCupon,
       ...l.calc,
     })),
   };
@@ -266,7 +243,7 @@ export function resumen(q: Awaited<ReturnType<typeof cotizar>>) {
 
 /**
  * Registra una venta completa dentro de la transacción `c`:
- * venta + líneas + pagos + kardex + crédito + cupón + e-CF pendiente + subida a la nube.
+ * venta + líneas + pagos + kardex + crédito + e-CF pendiente + subida a la nube.
  *
  * Rendimiento: el número de consultas es CONSTANTE (≈12) sin importar cuántas
  * líneas tenga la venta; las líneas, pagos y movimientos de kardex se insertan
@@ -358,7 +335,7 @@ export async function registrarVenta(
   if (cont) {
     if (body.tipoDocumento !== "E32") throw new ErrorNegocio("Sin servidor solo se emiten facturas de consumo (E32)");
     if (body.pagos.some((p) => p.formaPago === "CREDITO")) throw new ErrorNegocio("Sin servidor no se vende a crédito");
-    if (body.cuponCodigo || body.items.some((i) => i.descuentoManual)) throw new ErrorNegocio("Sin servidor no hay cupones ni descuentos");
+    if (body.items.some((i) => i.descuentoManual)) throw new ErrorNegocio("Sin servidor no hay descuentos");
   }
 
   // Descuentos manuales: solo con aprobación de un supervisor
@@ -440,19 +417,15 @@ export async function registrarVenta(
   const itemIds = L.map(() => uuidv7());
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, oferta_id, descuento_oferta,
-                              descuento_cupon, lista_precio_id, descuento_manual, unidades_oferta, descuento_nivel)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel)
      SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::smallint[], $4::uuid[], $5::text[], $6::numeric[], $7::numeric[],
                           $8::numeric[], $9::numeric[], $10::numeric[], $11::numeric[], $12::numeric[], $13::numeric[],
-                          $14::uuid[], $15::numeric[], $16::numeric[], $17::uuid[], $18::numeric[], $19::numeric[], $20::numeric[])`,
+                          $14::uuid[], $15::numeric[], $16::numeric[])`,
     [itemIds, L.map(() => ventaId), L.map((l) => l.linea), L.map((l) => l.prod.presentacionId),
      L.map((l) => `${l.prod.nombre} ${l.prod.presentacion}`.trim()), L.map((l) => l.cantidad), L.map((l) => l.prod.factor),
      L.map((l) => l.prod.precio), L.map((l) => l.calc.descuento), L.map((l) => l.prod.tasaItbis), L.map((l) => l.calc.itbis),
-     L.map((l) => l.calc.total), L.map((l) => l.prod.costoPromedio), L.map((l) => l.oferta?.ofertaId ?? null),
-     L.map((l) => l.oferta?.descuento ?? "0"), L.map((l) => l.descuentoCupon), L.map((l) => l.prod.listaPrecioId),
-     L.map((l) => l.descuentoManual),
-     L.map((l) => (l.oferta ? new Decimal(l.oferta.unidades).mul(l.prod.factor).toString() : "0")),
-     L.map((l) => l.descuentoNivel)],
+     L.map((l) => l.calc.total), L.map((l) => l.prod.costoPromedio), L.map((l) => l.prod.listaPrecioId),
+     L.map((l) => l.descuentoManual), L.map((l) => l.descuentoNivel)],
   );
 
   await guardarSeries(c, { ventaId, sucursalId: ctx.sucursalId, clienteId: body.clienteId ?? null, L, itemIds, items: body.items, exigir: !!opciones.exigirSeries });
@@ -498,12 +471,6 @@ export async function registrarVenta(
       [uuidv7(), ctx.sucursalId, body.clienteId, credito.toFixed(2), ventaId, turnoId, body.usuarioId],
     );
   }
-  if (q.cupon) {
-    await c.query(
-      "INSERT INTO cupon_usos (id, cupon_id, venta_id, sucursal_id, cliente_id, descuento) VALUES ($1,$2,$3,$4,$5,$6)",
-      [uuidv7(), q.cupon.id, ventaId, ctx.sucursalId, body.clienteId ?? null, q.cupon.total],
-    );
-  }
 
   if (aprobCredito) {
     await c.query(
@@ -538,7 +505,6 @@ export async function registrarVenta(
               'kardex', (SELECT jsonb_agg(to_jsonb(k)) FROM kardex_movimientos k WHERE k.documento_tipo = 'venta' AND k.documento_id = v.id),
               'cxc', (SELECT jsonb_agg(to_jsonb(m)) FROM cxc_movimientos m WHERE m.venta_id = v.id),
               'series', (SELECT jsonb_agg(to_jsonb(sp)) FROM series_producto sp WHERE sp.venta_id = v.id),
-              'cupon', (SELECT to_jsonb(u) FROM cupon_usos u WHERE u.venta_id = v.id),
               'ecf', (SELECT to_jsonb(d) - 'xml' - 'xml_envio' FROM ecf_documentos d WHERE d.venta_id = v.id),
               'auditoria', (SELECT jsonb_agg(to_jsonb(a)) FROM auditoria a WHERE a.entidad = 'venta' AND a.entidad_id = v.id))
        FROM ventas v WHERE v.id = $1`,
@@ -571,19 +537,7 @@ export async function rutasVentas(app: FastifyInstance) {
     return resumen(await cotizar(pool, ctx, body, false));
   });
 
-  /** Valida un cupón para que la terminal lo aplique con su motor local. */
-  app.get("/cajas/:cajaId/cupones/:codigo", async (req) => {
-    const { cajaId, codigo } = z.object({ cajaId: z.string().uuid(), codigo: z.string().trim().min(1).max(30) }).parse(req.params);
-    const { clienteId } = z.object({ clienteId: z.string().uuid().optional() }).parse(req.query);
-    const ctx = await contextoCaja(cajaId);
-    const cu = await validarCupon(pool, ctx.empresaId, ctx.sucursalId, codigo, clienteId);
-    return {
-      id: cu.id, codigo: cu.codigo, tipo: cu.tipo, valor: cu.valor, compraMinima: cu.compraMinima,
-      topeDescuento: cu.topeDescuento, acumulableConOfertas: cu.acumulableConOfertas,
-    };
-  });
-
-  /** Cobro: una sola ida y vuelta. Precios, ofertas e impuestos se recalculan aquí. */
+  /** Cobro: una sola ida y vuelta. Precios e impuestos se recalculan aquí. */
   app.post("/cajas/:cajaId/ventas", async (req, rep) => {
     const { cajaId } = z.object({ cajaId: z.string().uuid() }).parse(req.params);
     const body = VentaSchema.parse(req.body);

@@ -58,7 +58,6 @@ const Compras = lazy(() => import("./paginas/Compras").then((m) => ({ default: m
 const Ajustes = lazy(() => import("./paginas/Ajustes").then((m) => ({ default: m.Ajustes })));
 const Conteos = lazy(() => import("./paginas/Conteos").then((m) => ({ default: m.Conteos })));
 const Precios = lazy(() => import("./paginas/Precios").then((m) => ({ default: m.Precios })));
-const Ofertas = lazy(() => import("./paginas/Ofertas").then((m) => ({ default: m.Ofertas })));
 const Clientes = lazy(() => import("./paginas/Clientes").then((m) => ({ default: m.Clientes })));
 const Cierres = lazy(() => import("./paginas/Cierres").then((m) => ({ default: m.Cierres })));
 const Cotizaciones = lazy(() => import("./paginas/Cotizaciones").then((m) => ({ default: m.Cotizaciones })));
@@ -110,7 +109,6 @@ const SECCIONES = [
   { id: "ajustes", titulo: "Ajustes", grupo: "Inventario", C: Ajustes, i: "ajustes", p: ["admin.inventario"] },
   { id: "kardex", titulo: "Kardex", grupo: "Inventario", C: Kardex, i: "kardex", p: ["admin.inventario"] },
   { id: "precios", titulo: "Precios", grupo: "Precios", C: Precios, i: "precios", p: ["admin.precios"] },
-  { id: "ofertas", titulo: "Ofertas", grupo: "Precios", C: Ofertas, i: "ofertas", p: ["admin.precios"] },
   { id: "verificador", titulo: "Verificador de precios", grupo: "Precios", C: Verificador, i: "precios", p: ["admin.precios"] },
   { id: "cxc", titulo: "Cuentas por cobrar", grupo: "Finanzas", C: Cxc, i: "cxc", p: ["admin.cxc", "admin.cobros", "admin.reportes"] },
   { id: "planes", titulo: "Planes de financiamiento", grupo: "Finanzas", C: PlanesFinanciamiento, i: "cxc", p: ["admin.cxc"] },
@@ -152,7 +150,7 @@ const SECCIONES = [
   { id: "incidentes", titulo: "Incidentes y soporte", grupo: "Sistema", C: Incidentes, i: "incidentes", p: ["admin.config"] },
 ] as const;
 /** Versión celular (pantalla angosta): solo lo que el dueño necesita en el día a día. */
-const SECCIONES_MOVIL_BASE = ["vender", "consultaexistencias", "resumen", "productos", "compras", "inventario", "ajustes", "conteos", "traspasos", "kardex", "precios", "ofertas", "clientela", "cotizaciones", "facturas", "pedidos", "cxc", "cierres", "caja", "estadisticas", "reportes"];
+const SECCIONES_MOVIL_BASE = ["vender", "consultaexistencias", "resumen", "productos", "compras", "inventario", "ajustes", "conteos", "traspasos", "kardex", "precios", "clientela", "cotizaciones", "facturas", "pedidos", "cxc", "cierres", "caja", "estadisticas", "reportes"];
 interface CfgMovil { habilitada: boolean; secciones: string[]; aplica: boolean }
 const lee = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guarda = (k: string, v: string | null) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
@@ -193,7 +191,7 @@ const DESCRIPCION: Record<string, string> = {
   ubicaciones: "Estantes, niveles y posiciones de cada almacén: dónde se guarda cada artículo al recibir la compra",
   puesta: "Lo que falta para empezar a vender: empresa, comprobantes, productos, cajas y usuarios",
   ecfplanes: "Rango de e-CF por cliente, uso del mes, costo y margen",
-  pantallacliente: "Segunda pantalla de la caja: productos, total y ofertas del negocio",
+  pantallacliente: "Segunda pantalla de la caja: productos, total y anuncios del negocio",
   mseller: "Clientes que facturan con MSeller: plan, conexión y comprobantes del mes",
   certificacion: "Avance de la certificación de FactHome como software ante la DGII",
   facturas: "Buscar facturas, reimprimir, modificar y anular (con permiso de supervisor)",
@@ -213,7 +211,6 @@ const DESCRIPCION: Record<string, string> = {
   kardex: "Historial de entradas y salidas de un producto",
   precios: "Cambiar precios por nivel y por sucursal",
   verificador: "Dirección y pasos para los verificadores Android y Windows",
-  ofertas: "Promociones, combos y descuentos con tope",
   clientela: "Clientes y el nivel de precio de cada uno",
   cotizaciones: "Preparar cotizaciones y enviarlas por correo",
   cxc: "Clientes a crédito, abonos y estados de cuenta",
@@ -248,7 +245,7 @@ const GRUPOS: Record<string, { slug: string; i: NombreIcono; color: string; d: s
   "General": { slug: "general", i: "resumen", color: "#1d4ed8", d: "Cómo va el día en todas las sucursales" },
   "Ventas": { slug: "ventas", i: "venta", color: "#d97706", d: "Facturas, cotizaciones, pedidos y clientes" },
   "Inventario": { slug: "inventario", i: "productos", color: "#2563eb", d: "Productos, existencias, compras y traspasos" },
-  "Precios": { slug: "precios", i: "precios", color: "#db2777", d: "Precios por nivel, ofertas y verificadores" },
+  "Precios": { slug: "precios", i: "precios", color: "#db2777", d: "Precios por nivel y verificadores" },
   "Finanzas": { slug: "finanzas", i: "cxc", color: "#16a34a", d: "Cuentas por cobrar, cierres, retiros y gastos" },
   "Fiscal": { slug: "fiscal", i: "fiscal", color: "#7c3aed", d: "Facturación electrónica, NCF, impuestos y padrón de la DGII" },
   "Reportes": { slug: "reportes", i: "reportes", color: "#0891b2", d: "Todos los informes del negocio" },

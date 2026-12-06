@@ -90,7 +90,7 @@ function ConsultaInternet({ sucursalId }: { sucursalId: string }) {
       <h3 style={{ marginTop: 0 }}>Consulta de precios por internet (QR)</h3>
       <p className="suave pequeno">
         El cliente escanea el QR con la cámara del celular y ve el precio de cualquier producto, sin WiFi y solo estando dentro de la tienda.
-        Solo se muestra nombre, precio y oferta: nunca costos ni existencias. Elige la sucursal arriba, ajusta y pulsa <b>Guardar</b>: todo queda guardado.
+        Solo se muestra nombre y precio: nunca costos ni existencias. Elige la sucursal arriba, ajusta y pulsa <b>Guardar</b>: todo queda guardado.
       </p>
       {!sucursalId ? <Aviso tipo="info" texto="Elige la sucursal en «Dirección del verificador» para configurar su consulta por internet." /> : (
         <>
@@ -182,11 +182,11 @@ function coordenadasDeTexto(texto: string): { lat: number; lng: number } | null 
   return null;
 }
 
-/** Interruptor general: mostrar u ocultar las ofertas en la pantalla del verificador. */
+/** Ajustes generales del verificador. */
 function AjustesVerificador() {
-  const { datos, recargar, error } = useDatos<{ mostrarOfertas: boolean; mostrarQr: boolean; consultaWeb?: boolean; wifi?: string; autoActualizar: boolean; segundosOferta?: number; radioM?: number; ubicaciones?: Record<string, { lat: number; lng: number }> }>("/central/verificador/ajustes");
+  const { datos, recargar, error } = useDatos<{ mostrarQr: boolean; consultaWeb?: boolean; wifi?: string; autoActualizar: boolean; radioM?: number; ubicaciones?: Record<string, { lat: number; lng: number }> }>("/central/verificador/ajustes");
   const [msg, setMsg] = useState("");
-  const cambiar = async (cambio: { mostrarOfertas?: boolean; mostrarQr?: boolean; consultaWeb?: boolean; wifi?: string; autoActualizar?: boolean; segundosOferta?: number; radioM?: number }) => {
+  const cambiar = async (cambio: { mostrarQr?: boolean; consultaWeb?: boolean; wifi?: string; autoActualizar?: boolean; radioM?: number }) => {
     setMsg("");
     try { await api("/central/verificador/ajustes", { metodo: "PUT", cuerpo: cambio }); recargar(); }
     catch (e) { setMsg((e as Error).message); }
@@ -204,20 +204,7 @@ function AjustesVerificador() {
   return (
     <div className="panel" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Configuración del verificador</h3>
-      <label className="check" style={{ fontSize: 16 }}>
-        <input type="checkbox" disabled={!datos} checked={datos?.mostrarOfertas ?? true} onChange={(e) => cambiar({ mostrarOfertas: e.target.checked })} />
-        {" "}Mostrar las ofertas en la pantalla del verificador
-      </label>
-      <p className="suave pequeno" style={{ marginBottom: 0 }}>
-        Apagado: la pantalla solo dice «Consulta de precios» y el producto que se pase por el lector. Encendido: además muestra las ofertas vigentes
-        (en Precios › Ofertas se elige cuáles). Las ofertas se siguen aplicando en la caja en ambos casos.
-      </p>
-      <label className="campo" style={{ marginTop: 14, maxWidth: 260 }}>
-        <span>Segundos que se ve cada oferta (si hay varias)</span>
-        <input type="number" min={3} max={120} disabled={!datos} defaultValue={datos?.segundosOferta ?? 7} key={datos?.segundosOferta ?? 7}
-          onBlur={(e) => { const v = Math.min(120, Math.max(3, Math.round(Number(e.target.value) || 7))); if (v !== (datos?.segundosOferta ?? 7)) cambiar({ segundosOferta: v }); }} />
-      </label>
-      <label className="check" style={{ fontSize: 16, marginTop: 14, display: "block" }}>
+      <label className="check" style={{ fontSize: 16, display: "block" }}>
         <input type="checkbox" disabled={!datos} checked={datos?.mostrarQr ?? true} onChange={(e) => cambiar({ mostrarQr: e.target.checked })} />
         {" "}Mostrar el QR para consultar desde el celular
       </label>
@@ -326,7 +313,7 @@ export function Verificador() {
 
   return (
     <>
-      <Encabezado titulo="Verificador de precios" descripcion="El cliente pasa el producto por el lector del equipo y ve su precio, la oferta vigente y si el precio incluye ITBIS. Funciona desde el servidor de la sucursal, también sin internet." />
+      <Encabezado titulo="Verificador de precios" descripcion="El cliente pasa el producto por el lector del equipo y ve su precio y si incluye ITBIS. Funciona desde el servidor de la sucursal, también sin internet." />
       <AjustesVerificador />
       {ajEnlace?.empresaEnPortal === false && <Aviso texto={`El nombre «${ajEnlace.empresaCorta}» (FACTHOME_EMPRESA) no existe en el portal, por eso el QR dice «No encontramos esa administración». Corríjalo en el .env del servidor y reinícielo.`} />}
       {!esLocal() && <Aviso tipo="info" texto="Esta dirección es la del servidor donde está abierta la administración. Los verificadores se conectan al servidor de la sucursal (en su red local): abra esta pantalla desde allí, o use la dirección IP de ese servidor en lugar de la que aparece abajo." />}

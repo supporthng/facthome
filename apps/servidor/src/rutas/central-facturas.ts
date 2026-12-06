@@ -429,12 +429,12 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
   };
   for (const u of ["/central/facturas/cajas-abiertas", "/central/ventas/cajas-abiertas"]) app.get(u, cajasAbiertas);
 
-  /** Precios, ofertas e ITBIS de lo que se va a facturar (con los precios del nivel del cliente) */
+  /** Precios e ITBIS de lo que se va a facturar (con los precios del nivel del cliente) */
   const cotizarFactura = async (req: any) => {
-    const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), cuponCodigo: z.string().trim().min(1).max(30).optional(), items: ItemsSchema }).parse(req.body);
+    const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema }).parse(req.body);
     const ctx = await cajaPermitida(req, b.cajaId);
     if (b.items.some((i) => i.precioLibre) && !tienePermiso(permisos(req), "venta.precio_libre")) throw new ErrorNegocio("Cambiar el precio de una línea requiere el permiso «Facturar con precio libre».", 403);
-    return resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, cuponCodigo: b.cuponCodigo, items: b.items }, false));
+    return resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items }, false));
   };
   for (const u of ["/central/facturas/cotizar", "/central/ventas/cotizar"]) app.post(u, cotizarFactura);
 
@@ -443,7 +443,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     const b = z.object({
       cajaId: uuid, clienteId: uuid.optional(), tipoDocumento: z.enum(["E32", "E31", "B01", "B02", "B14", "B15", "B16", "SIN"]),
       notas: z.string().trim().max(300).optional(), ventaId: uuid.optional(), items: ItemsSchema, motivoPrecio: z.string().trim().max(200).optional(),
-      cuponCodigo: z.string().trim().min(1).max(30).optional(), motivoDescuento: z.string().trim().max(200).optional(),
+      motivoDescuento: z.string().trim().max(200).optional(),
       /** Venta a plazos en una sola operación (modo «una sola persona»): `pagos` es solo la inicial; el resto queda a crédito con su plan de cuotas */
       financiamiento: FinanciamientoSchema.optional(),
       pagos: z.array(z.object({
@@ -461,7 +461,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const modo = (await pool.query<{ u: boolean }>("SELECT una_sola_persona AS u FROM empresas WHERE id = $1", [empresaDe(req)])).rows[0]?.u;
       if (!modo) throw new ErrorNegocio("La venta a plazos desde la administración requiere el modo «una sola persona factura y cobra»");
       if (b.pagos.some((p) => p.formaPago === "CREDITO")) throw new ErrorNegocio("En una venta a plazos se cobra solo la inicial; el resto queda a crédito solo");
-      const tot = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, cuponCodigo: b.cuponCodigo, items: b.items }, false)).total;
+      const tot = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, items: b.items }, false)).total;
       const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: tot, f: b.financiamiento });
       if (!b.pagos.reduce((a, x) => a.plus(x.monto), new Decimal(0)).eq(ev.inicial)) throw new ErrorNegocio(`La inicial acordada es RD$ ${new Decimal(ev.inicial).toFixed(2)}: cobre exactamente ese monto`);
       let motivo: string | null = null, por: string | null = null;
@@ -502,7 +502,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const venta = await registrarVenta(c, b.cajaId, {
       usuarioId, ventaId: b.ventaId, clienteId: b.clienteId, tipoDocumento: b.tipoDocumento, notas: b.notas, items: b.items, pagos: pagosVenta,
       ...(plazos ? { autorizacionCredito: autorizacionDirecta(plazos.por ?? usuarioId, "Administración", "venta.credito", b.cajaId) } : {}),
-      cuponCodigo: b.cuponCodigo, ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: b.motivoDescuento } : {}),
+      ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: b.motivoDescuento } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!plazos?.por });
       if (!plazos) return venta;
       const ventaId = (venta as { id: string }).id;

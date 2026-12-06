@@ -342,7 +342,7 @@ function NuevaCompra({ onCerrar, onRegistrada, borrador }: { onCerrar: () => voi
     });
     // Referencia de compras anteriores (para comparar el costo), sin frenar la pantalla
     setTimeout(() => nuevas.forEach(async (l) => {
-      try { const ref = await api<Referencia>(`/central/ofertas/referencia/${l.presentacionId}`); setLineas((ls) => ls.map((x) => {
+      try { const ref = await api<Referencia>(`/central/compras/referencia/${l.presentacionId}`); setLineas((ls) => ls.map((x) => {
         if (x.clave !== l.clave) return x;
         // Si la factura no trajo costo, se propone el de la última compra o el registrado en el sistema
         const porUnidad = n(ref.ultimaCompraNormal?.costoUnidad) || n(ref.ultimaCompraOferta?.costoRegularUnidad) || n(ref.ultimaCompraOferta?.costoUnidad) || n(ref.costoPromedioUnidad);
@@ -427,7 +427,7 @@ function NuevaCompra({ onCerrar, onRegistrada, borrador }: { onCerrar: () => voi
     setLineas((ls) => [...ls, { clave, presentacionId, nombre: p.nombre, presentacion: pr.nombre, factor: pr.factor, cantidad: "", costo: "", enOferta: false, costoRegular: "", ref: null, lote: "", vence: "" }]);
     setFoco(clave);
     try {
-      const ref = await api<Referencia>(`/central/ofertas/referencia/${presentacionId}`);
+      const ref = await api<Referencia>(`/central/compras/referencia/${presentacionId}`);
       // Se propone el último costo normal (por presentación) como punto de partida
       // Última compra a precio normal; si no hay, el costo normal de la última en oferta; si tampoco, el costo registrado en el sistema (promedio)
       const porUnidad = n(ref.ultimaCompraNormal?.costoUnidad) || n(ref.ultimaCompraOferta?.costoRegularUnidad) || n(ref.ultimaCompraOferta?.costoUnidad) || n(ref.costoPromedioUnidad);
@@ -501,7 +501,7 @@ function NuevaCompra({ onCerrar, onRegistrada, borrador }: { onCerrar: () => voi
   useEffect(() => {
     if (!borrador) return;
     for (const l of lineas) {
-      api<Referencia>(`/central/ofertas/referencia/${l.presentacionId}`)
+      api<Referencia>(`/central/compras/referencia/${l.presentacionId}`)
         .then((ref) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, ref } : x)))).catch(() => {});
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

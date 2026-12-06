@@ -33,17 +33,14 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
   .marca span { color:var(--tinta-suave); font-size:clamp(13px,1.6vw,18px); }
   .cab time { margin-left:auto; font-size:clamp(18px,2.4vw,28px); font-weight:300; color:var(--tinta-suave); font-variant-numeric:tabular-nums; }
 
-  /* Espera: mensaje a un lado, ofertas al otro */
+  /* Espera */
   .cuerpo { flex:1; display:grid; align-items:center; justify-items:center; gap:clamp(18px,4vw,64px); padding:clamp(10px,2vh,24px) clamp(18px,4vw,64px) clamp(110px,16vh,150px); }
-  .cuerpo.con-ofertas { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); }
-  @media (max-width:860px), (max-aspect-ratio:1/1) { .cuerpo.con-ofertas { grid-template-columns:1fr; } }
   .hero { text-align:center; max-width:640px; width:100%; }
   .hero h1 { margin:clamp(14px,3vh,34px) 0 8px; font-size:clamp(30px,4.6vw,68px); font-weight:700; line-height:1.05; letter-spacing:-.02em; }
   .hero p { margin:0; font-size:clamp(16px,2.2vw,28px); font-weight:300; color:var(--tinta-suave); }
 
   /* Ventana de lectura con el láser */
   .visor { position:relative; width:min(380px,62%); aspect-ratio:3/2; margin:0 auto; padding:9% 11%; display:flex; align-items:center; }
-  .cuerpo.con-ofertas .visor { width:min(300px,56%); }
   .visor .codigo { width:100%; height:100%; opacity:.92; }
   .visor .codigo svg { width:100%; height:100%; display:block; fill:var(--tinta); }
   .visor i { position:absolute; width:12%; height:18%; border:0 solid var(--destello); }
@@ -55,34 +52,6 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
            box-shadow:0 0 14px 3px var(--destello), 0 0 40px 8px var(--brillo); animation:barrido 2.6s ease-in-out infinite alternate; }
   @keyframes barrido { from { top:12%; } to { top:86%; } }
 
-  /* Ofertas */
-  .ofertas { width:100%; max-width:780px; min-width:0; text-align:center; }
-  .ofertas h2 { margin:0 0 clamp(8px,1.6vh,16px); font-size:clamp(18px,2.4vw,30px); font-weight:600; }
-  .carrusel { position:relative; touch-action:pan-y; user-select:none; }
-  .slide { display:none; flex-direction:column; align-items:center; justify-content:center; gap:clamp(6px,1.2vh,12px); text-align:center; cursor:pointer;
-           background:var(--vidrio); border:1px solid var(--borde); border-radius:28px; padding:clamp(18px,3.4vh,40px) clamp(48px,6vw,76px);
-           -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:0 20px 60px rgba(0,0,0,.28); min-height:clamp(220px,40vh,420px); }
-  .slide.on { display:flex; animation:entra .45s cubic-bezier(.2,.8,.2,1); }
-  @keyframes entra { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:none; } }
-  .fotos { display:flex; gap:10px; justify-content:center; }
-  .fotos img { width:clamp(60px,11vw,130px); height:clamp(60px,11vw,130px); object-fit:cover; border-radius:20px; background:#fff; box-shadow:0 6px 18px rgba(0,0,0,.25); }
-  .s-nombre { font-size:clamp(34px,6.4vw,84px); font-weight:800; line-height:1; letter-spacing:-.025em; }
-  .slide .t { display:inline-block; background:var(--tinta); color:var(--hondo); border-radius:999px; padding:.3em 1em; font-weight:700; font-size:clamp(16px,2.4vw,30px); }
-  .ahorra { color:var(--destello); font-weight:800; font-size:clamp(20px,3.2vw,40px); }
-  .s-prods { color:var(--tinta); font-weight:800; font-size:clamp(18px,2.6vw,32px); line-height:1.15; max-width:26em; text-wrap:balance; }
-  .s-prods small { display:block; margin-top:4px; font-weight:500; font-size:.6em; color:var(--tinta-suave); }
-  .s-fin { font-weight:600; font-size:clamp(14px,1.8vw,20px); }
-  .s-ver { color:var(--tinta-suave); font-size:clamp(12px,1.5vw,17px); }
-  .flecha { position:absolute; top:50%; transform:translateY(-50%); width:48px; height:48px; border-radius:50%; border:1px solid var(--borde); background:rgba(0,0,0,.28); font-size:28px; line-height:1; cursor:pointer; z-index:2; padding:0 0 4px; }
-  .flecha.ant { left:10px; } .flecha.sig { right:10px; }
-  .tabs { display:flex; gap:8px; margin-top:14px; overflow-x:auto; scrollbar-width:none; justify-content:center; padding:2px; }
-  .tabs::-webkit-scrollbar { display:none; }
-  .punto { position:relative; flex:0 1 auto; min-width:76px; max-width:210px; min-height:44px; padding:8px 16px; border-radius:999px; border:1px solid var(--borde); background:transparent; color:var(--tinta-suave); cursor:pointer; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:clamp(13px,1.6vw,17px); font-weight:600; }
-  .punto.on { background:var(--vidrio); color:var(--tinta); border-color:var(--tinta); }
-  .punto i { position:absolute; left:0; bottom:0; height:3px; width:0; background:var(--destello); }
-  .punto.on i { animation:llenar 7s linear forwards; }
-  @keyframes llenar { from { width:0; } to { width:100%; } }
-
   /* QR para consultar desde el celular */
   .qrmovil { position:fixed; left:50%; bottom:clamp(10px,2vh,22px); transform:translateX(-50%); display:flex; align-items:center; gap:14px; background:#fff; color:#10202e;
              border-radius:20px; padding:10px 20px 10px 10px; box-shadow:0 10px 34px rgba(0,0,0,.4); z-index:5; max-width:calc(100vw - 150px); }
@@ -93,10 +62,6 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
 
   /* Resultado del precio */
   .res .centro { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:clamp(64px,11vh,100px) clamp(18px,5vw,80px) clamp(24px,4vh,44px); }
-  .res .centro.con-oferta h1 { font-size:clamp(24px,min(3.8vw,6.2vh),54px); }
-  .res .centro.con-oferta .ent { font-size:clamp(84px,min(17vw,25vh),210px); }
-  .res .centro.con-oferta .antes { font-size:clamp(18px,min(2.8vw,4.6vh),38px); }
-  .res .centro.con-oferta .cts { font-size:clamp(30px,min(6.4vw,10vh),80px); }
   .res h1 { margin:0; max-width:18em; font-size:clamp(26px,4.4vw,62px); font-weight:600; line-height:1.1; letter-spacing:-.015em; }
   .res .cod { margin-top:8px; color:var(--tinta-suave); font-size:clamp(14px,1.8vw,22px); font-variant-numeric:tabular-nums; }
   .caja-precio { padding:0 clamp(10px,2vw,30px); margin:clamp(6px,2vh,22px) 0; max-width:100%; animation:aparece .5s cubic-bezier(.2,.9,.2,1) both; }
@@ -106,10 +71,6 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
   .etiqueta .ent { font-size:clamp(96px,min(21vw,38vh),270px); letter-spacing:-.045em; }
   .etiqueta .cts { font-size:clamp(34px,min(7.4vw,13vh),96px); font-weight:300; margin-top:.2em; }
   .etiqueta .un { font-size:clamp(16px,3vw,34px); align-self:flex-end; color:var(--tinta-suave); font-weight:500; margin-left:.4em; }
-  .antes { color:var(--tinta-suave); font-size:clamp(20px,3.4vw,44px); font-weight:500; text-decoration:line-through; text-decoration-thickness:2px; }
-  .promo { display:inline-flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px 16px; margin-top:8px; }
-  .promo .chip { background:var(--tinta); color:var(--hondo); border-radius:999px; padding:.3em 1.1em; font-weight:700; font-size:clamp(16px,2.4vw,30px); }
-  .promo .gana { color:var(--destello); font-weight:800; font-size:clamp(18px,2.8vw,36px); }
   .nota { margin-top:clamp(10px,2vh,22px); color:var(--tinta-suave); font-size:clamp(14px,1.9vw,24px); }
   .peso { margin-top:8px; font-size:clamp(16px,2.2vw,28px); }
   .niveles { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:20px; }
@@ -121,18 +82,6 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
   .aviso h1 { font-size:clamp(30px,5.4vw,76px); font-weight:700; }
   .aviso .nota { font-size:clamp(18px,2.6vw,34px); }
 
-  /* Detalle de una oferta */
-  .det .centro { flex:1; display:flex; flex-direction:column; align-items:center; padding:clamp(14px,3vh,30px) clamp(18px,4vw,64px) clamp(24px,4vh,44px); min-height:0; }
-  .det h1 { margin:0; font-size:clamp(32px,5.6vw,76px); font-weight:800; letter-spacing:-.025em; text-align:center; line-height:1; }
-  .det .chip { display:inline-block; margin-top:12px; background:var(--tinta); color:var(--hondo); border-radius:999px; padding:.3em 1em; font-weight:700; font-size:clamp(16px,2.4vw,30px); }
-  .lista { width:min(860px,100%); margin-top:clamp(14px,2.6vh,28px); display:grid; gap:10px; overflow:auto; max-height:56vh; padding:2px; }
-  .prod { display:flex; align-items:center; gap:16px; background:var(--vidrio); border:1px solid var(--borde); border-radius:20px; padding:10px 18px 10px 10px; text-align:left; }
-  .prod img { width:clamp(52px,8vw,84px); height:clamp(52px,8vw,84px); object-fit:cover; border-radius:14px; background:#fff; flex:none; }
-  .prod .n { flex:1; font-size:clamp(16px,2.2vw,26px); font-weight:600; }
-  .prod .p { font-weight:800; font-size:clamp(20px,2.8vw,36px); text-align:right; font-variant-numeric:tabular-nums; }
-  .prod .p s { display:block; color:var(--tinta-suave); font-weight:500; font-size:.55em; }
-  .prod .ah { display:block; color:var(--destello); font-size:.5em; font-weight:700; }
-  .volver { margin-top:clamp(14px,2.6vh,26px); min-height:52px; padding:12px 34px; border-radius:999px; border:1px solid var(--tinta); background:transparent; font-size:clamp(16px,2vw,22px); font-weight:600; cursor:pointer; }
 
   #actualiza { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(8,16,24,.92); padding:20px; }
   #actualiza .caja { background:#fff; color:#10202e; border-radius:18px; padding:28px 30px; max-width:520px; width:100%; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.5); }
@@ -211,14 +160,14 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
     e.textContent = "Sin conexión con el servidor" + (c ? " · precios guardados el " + fechaCopia(c) : "");
     e.style.display = "block";
   }
-  /** undefined = no hay copia; {r, d, local} = respuesta equivalente a la del servidor (sin existencia ni ofertas) */
+  /** undefined = no hay copia; {r, d, local} = respuesta equivalente a la del servidor (sin existencia) */
   async function buscarLocal(codigo) {
     const c = await leerCopia();
     if (!c) return undefined;
     avisoSinConexion(c);
     const it = c.mapa.get(String(codigo)) || c.mapa.get(sinZeros(codigo));
     if (!it) return { r: { ok: false }, d: { error: "Producto no encontrado" }, local: true };
-    return { r: { ok: true }, local: true, d: { codigo, descripcion: it.d, precio: it.p, itbisIncluido: it.i === 1, pesable: it.z === 1, peso: null, importe: null, promocion: null, niveles: [], copiaDe: fechaCopia(c) } };
+    return { r: { ok: true }, local: true, d: { codigo, descripcion: it.d, precio: it.p, itbisIncluido: it.i === 1, pesable: it.z === 1, peso: null, importe: null, niveles: [], copiaDe: fechaCopia(c) } };
   }
   async function consultar(codigo) {
     if (!sinRed) {
@@ -294,37 +243,6 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
       im.src = src;
     });
   }
-  let ofertas = [];
-  let inactivo, rot, idx = 0, ultimoDeslizar = 0;
-  const ahorro = (o) => { let m = 0; o.productos.forEach((p) => { if (p.precio && p.precioOferta) m = Math.max(m, Number(p.precio) - Number(p.precioOferta)); }); return m; };
-  const finDe = (o) => {
-    const ms = new Date(o.hasta) - Date.now();
-    if (ms <= 0) return "";
-    const h = Math.floor(ms / 3600000);
-    if (h < 24) return h < 1 ? "Termina en " + Math.max(1, Math.round(ms / 60000)) + " min" : "Termina en " + h + " h";
-    return "Hasta el " + new Date(o.hasta).toLocaleDateString("es-DO", { day: "numeric", month: "short" });
-  };
-  function slide(o, i) {
-    const imgs = o.productos.filter((p) => p.imagen).slice(0, 3);
-    const a = ahorro(o);
-    return '<div class="slide' + (i === idx ? " on" : "") + '" data-oferta="' + i + '">' +
-      (imgs.length ? '<div class="fotos">' + imgs.map((p) => '<img src="' + esc(p.imagen) + '" alt="">').join("") + '</div>' : "") +
-      '<div class="s-nombre">' + esc(o.nombre) + '</div><span class="t">' + esc(o.texto) + '</span>' +
-      (a > 0 ? '<div class="ahorra">Ahorra hasta ' + rd(a) + '</div>' : "") +
-      '<div class="s-prods">' + esc(o.productos.slice(0, 3).map((p) => p.nombre).join(" · ")) + (o.productos.length > 3 ? '<small>y ' + (o.productos.length - 3) + ' más</small>' : "") + '</div>' +
-      '<div class="s-fin">' + esc(finDe(o)) + '</div><div class="s-ver">Toca para ver los productos</div></div>';
-  }
-  function mostrarSlide(n) {
-    if (!ofertas.length) return;
-    idx = (n + ofertas.length) % ofertas.length;
-    document.querySelectorAll(".slide").forEach((el, i) => el.classList.toggle("on", i === idx));
-    document.querySelectorAll(".punto").forEach((el, i) => el.classList.toggle("on", i === idx));
-  }
-  let segOferta = 7;
-  function girar() {
-    clearTimeout(rot);
-    if (ofertas.length > 1) rot = setTimeout(() => { if (vista.className === "espera") { mostrarSlide(idx + 1); girar(); } }, segOferta * 1000);
-  }
   // Cuadro con el avance cuando el servidor se está actualizando (el mismo estado que muestran la administración y la caja)
   let vioActualizar = false;
   function versionCliente(v) { var m = /^(\\d+)(?:[.](\\d))?(?:[.]|$)/.exec(String(v)); if (!m || m[1].length < 2) return String(v); var e = Number(m[1]); return Math.floor(e / 10) + "." + (e % 10) + (m[2] && m[2] !== "0" ? "." + m[2] : ""); }
@@ -355,75 +273,25 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
     return '<div class="qrmovil"><img src="/verificador/movil/qr.svg' + (sucursal ? "?sucursal=" + encodeURIComponent(sucursal) : "") + '" alt=""><div><b>Consulta desde tu celular</b><small>Escanea este código<br>con la cámara de tu celular</small></div></div>';
   }
   function espera() {
-    clearTimeout(inactivo); clearTimeout(temporizador);
-    cargarOfertas();
+    clearTimeout(temporizador);
     vista.className = "espera";
     const hero = '<section class="hero">' + visor() + '<h1>Pasa el producto por el lector</h1><p>Verás su precio al instante</p></section>';
-    if (!ofertas.length) { clearTimeout(rot); vista.innerHTML = cabecera(true) + '<main class="cuerpo">' + hero + '</main>' + qrMovil(); return; }
-    if (idx >= ofertas.length) idx = 0;
-    vista.innerHTML = cabecera(true) + '<main class="cuerpo con-ofertas">' + hero +
-      '<section class="ofertas"><h2>Ofertas de hoy</h2><div class="carrusel">' + ofertas.map(slide).join("") +
-        (ofertas.length > 1 ? '<button class="flecha ant" data-paso="-1" aria-label="Anterior">&#8249;</button><button class="flecha sig" data-paso="1" aria-label="Siguiente">&#8250;</button>' : "") + '</div>' +
-      (ofertas.length > 1 ? '<div class="tabs">' + ofertas.map((o, i) => '<button class="punto' + (i === idx ? " on" : "") + '" data-ir="' + i + '">' + esc(o.nombre) + '<i></i></button>').join("") + '</div>' : "") +
-      '</section></main>' + qrMovil();
-    girar();
+    vista.innerHTML = cabecera(true) + '<main class="cuerpo">' + hero + '</main>' + qrMovil();
   }
-  function detalleOferta(i) {
-    const o = ofertas[i]; if (!o) return;
-    clearTimeout(temporizador); clearTimeout(inactivo); clearTimeout(rot);
-    vista.className = "det";
-    vista.innerHTML = cabecera(false) + '<main class="centro"><h1>' + esc(o.nombre) + '</h1><span class="chip">' + esc(o.texto) + '</span><div class="lista">' +
-      o.productos.map((p) => '<div class="prod">' + (p.imagen ? '<img src="' + esc(p.imagen) + '" alt="">' : "") + '<div class="n">' + esc(p.nombre) + '</div><div class="p">' +
-        (p.precioOferta ? '<s>' + rd(p.precio) + '</s>' + rd(p.precioOferta) + '<span class="ah">Ahorras ' + rd(Number(p.precio) - Number(p.precioOferta)) + '</span>' : (p.precio ? rd(p.precio) : "")) + '</div></div>').join("") +
-      '</div><button class="volver" data-volver="1">Volver</button></main>';
-    inactivo = setTimeout(espera, 45000); // si nadie lo toca, vuelve solo
-  }
-  vista.addEventListener("click", (e) => {
-    if (Date.now() - ultimoDeslizar < 400) return;   // fue un deslizamiento, no un toque
-    if (vista.className === "res") { espera(); return; }   // tocar el resultado vuelve a la pantalla de espera
-    const t = e.target.closest("[data-oferta],[data-volver],[data-ir],[data-paso]");
-    if (!t) return;
-    if (t.dataset.volver) espera();
-    else if (t.dataset.ir !== undefined) { mostrarSlide(Number(t.dataset.ir)); girar(); }
-    else if (t.dataset.paso !== undefined) { mostrarSlide(idx + Number(t.dataset.paso)); girar(); }
-    else detalleOferta(Number(t.dataset.oferta));
-  });
-  // Deslizar el carrusel con el dedo (o el mouse)
-  let x0 = null;
-  vista.addEventListener("pointerdown", (e) => { x0 = e.target.closest(".carrusel") ? e.clientX : null; });
-  vista.addEventListener("pointerup", (e) => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0; x0 = null;
-    if (Math.abs(dx) > 50) { ultimoDeslizar = Date.now(); mostrarSlide(idx + (dx < 0 ? 1 : -1)); girar(); }
-  });
-  async function cargarOfertas() {
-    if (!sucursal) return;
-    try {
-      const r = await fetch("/verificador/ofertas?sucursal=" + encodeURIComponent(sucursal));
-      if (r.ok) {
-        const nuevas = await r.json();
-        const cambio = JSON.stringify(nuevas) !== JSON.stringify(ofertas);
-        ofertas = nuevas;
-        if (cambio && vista.className === "espera") espera();   // solo se redibuja si cambió algo
-      }
-    } catch {}
-  }
+  vista.addEventListener("click", () => { if (vista.className === "res") espera(); });   // tocar el resultado vuelve a la pantalla de espera
   setInterval(async function () {   // el interruptor del QR también se aplica sin reiniciar
     try {
       const r = await fetch("/verificador/config" + (sucursal ? "?sucursal=" + encodeURIComponent(sucursal) : ""));
       if (!r.ok) return;
       const c = await r.json();
       if (arranque && c.arranque && c.arranque !== arranque) { location.reload(); return; }
-      const seg = c.segundosOferta || 7;
-      if (seg !== segOferta) { segOferta = seg; girar(); }
       const nuevo = c.mostrarQr !== false;
       if (nuevo !== qrActivo) { qrActivo = nuevo; if (vista.className === "espera") espera(); }
     } catch {}
   }, 30 * 1000);
-  setInterval(cargarOfertas, 30 * 1000); // las ofertas nuevas aparecen en menos de 30 segundos
   // Sin ?sucursal=: el servidor dice cuál es (un servidor de sucursal atiende una sola) y entrega la marca de la empresa
   async function cargarConfig() {
-    if (sinRed) {   // abierta desde la copia guardada: sin marca ni ofertas, solo la espera y la consulta de precios
+    if (sinRed) {   // abierta desde la copia guardada: sin marca, solo la espera y la consulta de precios
       const c = await leerCopia();
       sucursal = sucursal || (c && c.sucursalId) || null;
       qrActivo = false;
@@ -437,13 +305,11 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
       const c = await r.json();
       sucursal = sucursal || c.sucursalId;
       qrActivo = c.mostrarQr !== false;
-      segOferta = c.segundosOferta || 7;
       arranque = c.arranque;
       wifiTienda = c.wifi || "";
       logo = c.logo ? await quitarFondo(c.logo) : null;
       nombreEmpresa = c.empresa || ""; nombreSucursal = c.nombre || "";
       aplicarMarca(c.secundario, c.primario);
-      await cargarOfertas();
       espera();
       document.getElementById("sinconexion").style.display = "none";
     } catch { document.getElementById("sinconexion").style.display = "block"; setTimeout(cargarConfig, 5000); }
@@ -469,12 +335,9 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
       const { r, d, local } = await consultar(codigo);
       if (!local) document.getElementById("sinconexion").style.display = "none";
       if (!r.ok) throw new Error(d.error || "Producto no encontrado");
-      const oferta = d.promocion && d.promocion.precioOferta ? d.promocion : null;
-      let html = cabecera(false) + '<main class="centro' + (oferta ? ' con-oferta' : '') + '"><h1>' + esc(d.descripcion) + '</h1><div class="cod">Código ' + esc(codigo) + '</div><div class="caja-precio">';
-      if (oferta) html += '<div class="antes">' + rd(d.precio) + '</div>' + etiqueta(oferta.precioOferta, false);
-      else html += etiqueta(d.precio, d.pesable);
+      let html = cabecera(false) + '<main class="centro"><h1>' + esc(d.descripcion) + '</h1><div class="cod">Código ' + esc(codigo) + '</div><div class="caja-precio">';
+      html += etiqueta(d.precio, d.pesable);
       html += '</div>';
-      if (d.promocion) html += '<div class="promo"><span class="chip">' + esc(d.promocion.nombre) + '</span>' + (oferta && Number(d.precio) > Number(oferta.precioOferta) ? '<span class="gana">Ahorras ' + rd(Number(d.precio) - Number(oferta.precioOferta)) + '</span>' : "") + '</div>';
       if (d.peso !== null) html += '<div class="peso">Peso ' + d.peso.toFixed(3) + ' · Importe ' + esc(d.importe) + '</div>';
       html += '<div class="nota">' + (d.itbisIncluido ? 'ITBIS incluido' : 'Precio sin ITBIS') + (d.copiaDe ? ' · precio guardado el ' + esc(d.copiaDe) : '') + '</div>';
       if (mostrarNiveles && d.niveles.length > 1) {

@@ -47,9 +47,6 @@ export const TABLAS_BAJADA: [string, string][] = [
   ["producto_sucursal", "sucursal_id = $2"],
   ["producto_proveedores", "producto_id IN (SELECT id FROM productos WHERE empresa_id = $1)"],
   ["clientes", "empresa_id = $1"],
-  ["ofertas", "empresa_id = $1"],
-  ["oferta_alcance", "oferta_id IN (SELECT id FROM ofertas WHERE empresa_id = $1)"],
-  ["cupones", "empresa_id = $1"],
   ["configuracion_fiscal", "empresa_id = $1"],
   ["configuracion_marca", "empresa_id = $1"],
   ["configuracion_sucursal", "sucursal_id = $2"],
@@ -404,7 +401,6 @@ async function aplicarSubida(c: Pg, sucursalId: string, tabla: string, p: Payloa
       await aplicarFilas(c, "venta_pagos", p.pagos, "insertar");
       await aplicarKardex(c, p.kardex);
       await aplicarFilas(c, "cxc_movimientos", p.cxc, "insertar");
-      if (p.cupon) await aplicarFilas(c, "cupon_usos", [p.cupon], "insertar");
       if (p.ecf) {
         await aplicarFilas(c, "ecf_documentos", [p.ecf], "insertar");
         // La central lleva la cuenta de cuántos números usó cada sucursal

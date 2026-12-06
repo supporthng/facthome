@@ -1,7 +1,6 @@
 import { SelectorComprobante, ClienteFiscalRapido, requiereDocumento, tieneDocumentoFiscal, type TipoComprobante } from "./Comprobante";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Decimal } from "decimal.js";
-import type { Cupon } from "@facthome/compartido";
 import { api, rd, ErrorApi, type Ajustes } from "./api";
 import { uuidv7 } from "@facthome/compartido";
 import { useConexion, venderSinServidor } from "./contingencia";
@@ -29,16 +28,14 @@ export interface CobroLocal {
 
 export type MetodoPago = "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | "MIXTO";
 
-export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, items, aprobacionDescuento, motivoDescuento, local, onCerrar, onVendido, permitirSin = false, alFallar, metodo = "EFECTIVO", notas, tipo, onTipo, onCliente, onBuscarCliente, onMetodo, pedirClienteAlAbrir = true }: {
-  ajustes: Ajustes; usuario: Usuario; cliente: Cliente | null; cupon: Cupon | null; total: string;
+export function Cobro({ ajustes, usuario, cliente, total: totalVenta, items, aprobacionDescuento, motivoDescuento, local, onCerrar, onVendido, permitirSin = false, metodo = "EFECTIVO", notas, tipo, onTipo, onCliente, onBuscarCliente, onMetodo, pedirClienteAlAbrir = true }: {
+  ajustes: Ajustes; usuario: Usuario; cliente: Cliente | null; total: string;
   items: { presentacionId: string; cantidad: string; descuentoManual?: string; precioVariable?: string; precioNuevo?: string }[];
   aprobacionDescuento?: string; motivoDescuento?: string;
   local?: CobroLocal;
   onCerrar: () => void; onVendido: (r: ResultadoVenta, opciones?: { sinImprimir: boolean }) => void;
   /** «Sin comprobante» solo si está activado en Seguridad */
   permitirSin?: boolean;
-  /** Se llama si el cobro falla (p. ej. para refrescar ofertas con tope) */
-  alFallar?: () => void;
   /** Forma de pago elegida en la pantalla de venta (la ventana abre lista para esa forma) */
   metodo?: MetodoPago;
   /** Observaciones de la venta */
@@ -101,8 +98,7 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, ite
   const sinLimiteCredito = !!cliente && n(cliente.limiteCredito).lte(0);
   const disponibleCredito = cliente ? n(cliente.limiteCredito).minus(cliente.saldo) : new Decimal(0);
 
-  const motivoNoContingencia = cupon ? "Sin servidor no se aplican cupones: quite el cupón" :
-    local?.hayDescuentos ? "Sin servidor no se aplican descuentos: quítelos" :
+  const motivoNoContingencia = local?.hayDescuentos ? "Sin servidor no se aplican descuentos: quítelos" :
     n(credito).gt(0) ? "Sin servidor no se vende a crédito" :
     tipoFactura !== "E32" ? "Sin servidor solo se permite factura electrónica de consumo E32" : "";
   const error = useMemo(() => {
@@ -145,7 +141,7 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, ite
         pagos, clienteId: cliente?.id, total, notas: notas || undefined,
         ticket: {
           notas: notas || null,
-          id: ventaId, tipoDocumento: "E32", ...local.totales, cambio: cambioTotal.toFixed(2), cupon: null, lineas: local.lineas,
+          id: ventaId, tipoDocumento: "E32", ...local.totales, cambio: cambioTotal.toFixed(2), lineas: local.lineas,
           pagos, cliente: cliente ? { nombre: cliente.nombre, documento: cliente.documento } : null,
         },
       });
@@ -155,7 +151,7 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, ite
       if (sinServidor) return await contingencia();
       const r = await api<ResultadoVenta>(ajustes.servidor, `/cajas/${ajustes.cajaId}/ventas`, {
         cuerpo: {
-          ventaId, usuarioId: usuario.id, clienteId: cliente?.id, cuponCodigo: cupon?.codigo,
+          ventaId, usuarioId: usuario.id, clienteId: cliente?.id,
           tipoDocumento: tipoFactura, items, pagos,
           autorizacionDescuento: aprobacionDescuento, autorizacionCredito: n(credito).gt(0) ? aprobCredito?.token : undefined, motivoDescuento, notas: notas || undefined,
         },
@@ -166,12 +162,7 @@ export function Cobro({ ajustes, usuario, cliente, cupon, total: totalVenta, ite
       if (e instanceof ErrorApi && e.estado === 0 && !motivoNoContingencia && local) {
         try { await contingencia(); return; } catch (e2) { setMsg((e2 as Error).message); setEnviando(false); return; }
       }
-      const m = (e as Error).message;
-      // Si otra caja vendió las últimas unidades en oferta, el total cambió: se recalcula
-      if (alFallar && /no coinciden con el total/.test(m)) {
-        alFallar();
-        setMsg("Otra caja vendió las últimas unidades en oferta y el total cambió. Revise el nuevo total y cobre de nuevo.");
-      } else setMsg(m);
+      setMsg((e as Error).message);
       setEnviando(false);
     }
   };

@@ -10,7 +10,6 @@ const TRAZOS = {
   traspasos: <><path d="M4 7.5h15M15.5 4l3.5 3.5-3.5 3.5" /><path d="M20 16.5H5M8.5 13 5 16.5 8.5 20" /></>,
   kardex: <><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1.1" /><circle cx="4.5" cy="12" r="1.1" /><circle cx="4.5" cy="18" r="1.1" /></>,
   precios: <><path d="M3 3h8.2l9.3 9.3a1.7 1.7 0 0 1 0 2.4l-5.8 5.8a1.7 1.7 0 0 1-2.4 0L3 11.2V3Z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
-  ofertas: <><path d="M18.5 5.5 5.5 18.5" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></>,
   cxc: <><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H5" /><circle cx="16.5" cy="14" r="1.3" /></>,
   caja: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 12h.01M18 12h.01" /></>,
   fiscal: <><path d="M5 2.5h14v19l-3-2-2 2-2-2-2 2-2-2-3 2v-19Z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,

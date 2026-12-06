@@ -11,7 +11,7 @@ import { registrarLote, revisarLoteEntrada } from "../lotes.js";
  *
  * Cada línea puede marcarse "comprada en oferta del proveedor" con su costo
  * normal. Así el sistema sabe a cuánto se compró en oferta y lo muestra al
- * comprar de nuevo y al crear ofertas de venta ("¿hasta dónde puedo bajar?").
+ * comprar de nuevo.
  *
  * Al registrar: entra al inventario de la sucursal por el kardex (el trigger
  * recalcula el costo promedio) y se actualiza el último costo del proveedor.

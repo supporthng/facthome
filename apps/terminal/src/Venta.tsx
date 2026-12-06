@@ -4,8 +4,8 @@ import { versionCliente } from "./version";
 import { modoInicial } from "./vista";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  cotizarCarrito, marcaEfectiva, indexarCatalogo, precioPara, ofertasPara, leerCodigoBalanza, ErrorCarrito,
-  type Catalogo, type ProductoCatalogo, type Cupon, type Cotizacion,
+  cotizarCarrito, marcaEfectiva, indexarCatalogo, precioPara, leerCodigoBalanza, ErrorCarrito,
+  type Catalogo, type ProductoCatalogo, type Cotizacion,
 } from "@facthome/compartido";
 import { Decimal } from "decimal.js";
 import { api, rd, leerAjustes, type Ajustes } from "./api";
@@ -64,13 +64,13 @@ interface Linea {
   precioCambiado?: string;
 }
 
-type Modal = null | "precio" | "buscar" | "cliente" | "cupon" | "cobro" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
+type Modal = null | "precio" | "buscar" | "cliente" | "cobro" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
   | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura";
 
 /**
  * Pantalla de venta. Todo lo que pasa mientras se escanea ocurre en memoria:
- * búsqueda por código, precio del nivel del cliente, ofertas e impuestos.
- * El servidor solo se usa al cobrar (y para validar cupones y buscar clientes).
+ * búsqueda por código, precio del nivel del cliente e impuestos.
+ * El servidor solo se usa al cobrar (y para buscar clientes).
  */
 export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   ajustes: Ajustes; config: ConfigCaja; usuario: Usuario; turno: Turno; onSalir: () => void;
@@ -103,7 +103,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   /** El cajero cerró la búsqueda de cliente sin elegir: al volver al cobro no se abre otra vez sola (sería imposible cerrarla) */
   const clienteOmitido = useRef(false);
   const [pedidoActivo, setPedidoActivo] = useState<{ id: string; numero: string } | null>(null);
-  const [cupon, setCupon] = useState<Cupon | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [aviso, setAviso] = useState<{ texto: string; tipo: "error" | "ok" } | null>(null);
   const [ultima, setUltima] = useState<ResultadoVenta | null>(null);
@@ -116,37 +115,16 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   const idx = useMemo(() => (catalogo ? indexarCatalogo(catalogo) : null), [catalogo]);
 
   // Catálogo en memoria: se descarga al iniciar y se refresca solo si cambió
-  // Ofertas con tope que se acabaron: aviso grande en el centro, en TODAS las cajas
-  const [ofertasAcabadas, setOfertasAcabadas] = useState<{ id: string; nombre: string }[]>([]);
-  const anunciadas = useRef(new Set<string>());
-  const anunciar = useCallback((o: { id: string; nombre: string }) => {
-    if (anunciadas.current.has(o.id)) return;
-    anunciadas.current.add(o.id);
-    setOfertasAcabadas((xs) => [...xs, o]);
-  }, []);
-  const restantesPrevias = useRef<Map<string, number> | null>(null);
   const existenciasRef = useRef<() => Promise<void>>(async () => {});
   const cargarCatalogo = useCallback(async () => {
     const c = await api<Catalogo>(ajustes.servidor, `/cajas/${ajustes.cajaId}/catalogo`);
-    const ahora = new Map(c.ofertas.filter((o) => o.restantes != null).map((o) => [o.id, Number(o.restantes)]));
-    if (restantesPrevias.current) {
-      // Se acabó desde la última vez que se revisó (la vendió esta u otra caja)
-      for (const o of c.ofertas) {
-        const antes = restantesPrevias.current.get(o.id);
-        if (antes !== undefined && antes > 0 && (ahora.get(o.id) ?? 1) <= 0) anunciar({ id: o.id, nombre: o.nombre });
-      }
-    } else {
-      // Al abrir la caja, las que ya estaban agotadas no se anuncian
-      for (const [id, n] of ahora) if (n <= 0) anunciadas.current.add(id);
-    }
-    restantesPrevias.current = ahora;
     versionCatalogo.current = c.version;
     catalogoDescargadoEn.current = Date.now();
     setCatalogoHora(new Date());
     setCatalogoFallo(false);
     setCatalogo(c);
     guardarCache(ajustes, "catalogo", c); // para poder vender si se cae el servidor
-  }, [ajustes, anunciar]);
+  }, [ajustes]);
   /** Pone al día solo las existencias (unos KB), sin bajar de nuevo el catálogo completo. */
   const refrescarExistencias = useCallback(async () => {
     const m = await api<Record<string, string>>(ajustes.servidor, `/cajas/${ajustes.cajaId}/existencias`);
@@ -177,7 +155,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           await cargarCatalogo().catch(() => setCatalogoFallo(true));
         }
       } catch { /* sin conexión: se sigue vendiendo con el catálogo actual */ }
-    }, 10000); // cada 10 s: así las demás cajas ven pronto una oferta agotada
+    }, 10000); // cada 10 s: así los cambios de precio llegan pronto
     return () => clearInterval(t);
   }, [ajustes, cargarCatalogo, refrescarExistencias, cargarColecciones]);
 
@@ -204,23 +182,16 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
       precioIncluyeItbis: l.prod.precioIncluyeItbis,
       esPesable: l.prod.esPesable,
       nombre: l.prod.nombre,
-      ofertas: ofertasPara(catalogo, l.prod, nivelCliente),
-      factor: l.prod.factor,
       descuentoManual: l.descuentoManual,
       descuentoNivelPct: descNivelPct && !l.precioVariable ? descNivelPct : undefined,
     }));
     try {
-      return { r: cotizarCarrito(motor, cupon), error: "" };
+      return { r: cotizarCarrito(motor), error: "" };
     } catch (e) {
       if (!(e instanceof ErrorCarrito)) throw e;
-      // Si el cupón deja de cumplir (ej. se quitó un producto), se muestra el total sin cupón y el motivo
-      try {
-        return { r: cotizarCarrito(motor, null), error: cupon ? `Cupón ${cupon.codigo}: ${e.message}` : e.message };
-      } catch (e2) {
-        return { r: null, error: (e2 as Error).message };
-      }
+      return { r: null, error: e.message };
     }
-  }, [catalogo, lineas, cupon, nivelCliente, nivelPrecio, descNivelPct]);
+  }, [catalogo, lineas, nivelPrecio, descNivelPct]);
 
   // Confirmación de venta: grande y al centro; se quita sola a los 10 s o al tocar la pantalla
   const [confirmacion, setConfirmacion] = useState<{ titulo: string; cambio: string | null; nota: string | null } | null>(null);
@@ -234,7 +205,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     setTimeout(() => setAviso((a) => (a?.texto === texto ? null : a)), 5000);
   };
 
-  // Pantalla del cliente (segunda ventana): marca y ofertas, carrito en vivo y el «gracias» al terminar
+  // Pantalla del cliente (segunda ventana): marca y anuncios, carrito en vivo y el «gracias» al terminar
   useEffect(() => {
     const ef = marcaEfectiva(config.marca); // sin «usar los colores del logo», la segunda pantalla también usa los de FactHome
     publicarMarca({ empresa: config.empresa, logo: config.marca.logo, primario: ef.primario, secundario: ef.secundario ?? null, pantalla: config.marca.pantallaCliente ?? {} });
@@ -258,24 +229,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     if (ultima) publicarGracias({ total: ultima.total, cambio: ultima.cambio, en: Date.now() });
   }, [ultima]);
 
-  // Ofertas con tope: avisar una vez por venta cuando se acaban
-  const avisadas = useRef(new Set<string>());
-  useEffect(() => {
-    for (const o of cot.r?.ofertasAgotadas ?? []) {
-      if (avisadas.current.has(o.ofertaId)) continue;
-      avisadas.current.add(o.ofertaId);
-      anunciar({ id: o.ofertaId, nombre: o.nombre });
-    }
-  }, [cot.r]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /** ¿Alguna línea depende de una oferta con tope? (otra caja pudo vender las últimas) */
-  const conTope = !!catalogo && lineas.some((l) => ofertasPara(catalogo, l.prod, nivelCliente).some((o) => o.restantes != null));
   const abrirCobro = async () => {
     if (!lineas.length || cot.error) return;
-    if (conTope) {
-      // Se actualiza el catálogo para cobrar con las unidades que de verdad quedan
-      try { await cargarCatalogo(); } catch { /* sin conexión: el servidor valida al cobrar */ }
-    }
     setModal("cobro");
   };
 
@@ -430,7 +385,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   };
   const nuevaVenta = () => {
     setPedidoActivo(null); setTipoComp(config.funciones?.sinComprobante ? "SIN" : "E32");
-    setLineas([]); setSel(-1); setCliente(null); setCupon(null); setAprobacion(null); setNotas(""); setMetodo("EFECTIVO"); avisadas.current = new Set();
+    setLineas([]); setSel(-1); setCliente(null); setAprobacion(null); setNotas(""); setMetodo("EFECTIVO");
   };
 
   // Aprobación del supervisor para los descuentos de esta venta
@@ -467,7 +422,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     if (!lineas.length) return;
     setPausadas((ps) => [...ps, {
       id: crypto.randomUUID(), hora: new Date().toLocaleTimeString("es-DO", { hour: "2-digit", minute: "2-digit" }),
-      lineas, cliente, cupon, total: cot.r?.totales.total ?? "0", descuentos: aprobacion, notas,
+      lineas, cliente, total: cot.r?.totales.total ?? "0", descuentos: aprobacion, notas,
     }]);
     nuevaVenta();
     avisar("Venta en pausa. F5 para retomarla.", "ok");
@@ -495,7 +450,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     setPausadas((ps) => ps.filter((x) => x.id !== p.id));
     // El catálogo pudo cambiar: se toman los datos vigentes del producto
     setLineas(p.lineas.map((l) => ({ ...l, prod: idx?.porId.get(l.prod.presentacionId) ?? l.prod })));
-    setCliente(p.cliente); setCupon(p.cupon); setAprobacion(p.descuentos ?? null); setNotas(p.notas ?? ""); setSel(p.lineas.length - 1);
+    setCliente(p.cliente); setAprobacion(p.descuentos ?? null); setNotas(p.notas ?? ""); setSel(p.lineas.length - 1);
     setModal(null);
   };
   const reimprimirUltima = async () => {
@@ -550,7 +505,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         F3: () => pausar(),
         F4: () => setModal("cliente"),
         F5: () => setModal("pausadas"),
-        F6: () => setModal("cupon"),
         F7: () => abrirDescuento("linea"),
         F9: () => setModal("facturasPin"),
         F10: () => setModal("turno"),
@@ -573,11 +527,10 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [modal, lineas, sel, cot.error, codigo, config, cliente, cupon, aprobacion, pausadas, modo, notas, catalogo]);
+  }, [modal, lineas, sel, cot.error, codigo, config, cliente, aprobacion, pausadas, modo, notas, catalogo]);
 
   // El campo de código siempre recupera el foco: en la Caja clásica es la barra de arriba; en la táctil, la búsqueda del catálogo (ahí escanea el lector)
   const [masAbierto, setMasAbierto] = useState(false);
-  const [cdAbierto, setCdAbierto] = useState(false);
   // Doble clic / doble toque sobre el precio de una línea: abre los 3 precios definidos (el cambio pide autorización)
   const abrirPrecio = (e: React.SyntheticEvent, i: number) => {
     e.stopPropagation();
@@ -753,11 +706,9 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
                     <span className="pv-etiquetas">
                       {l.prod.codigos[0] && <span className="pv-codigo" title="Código de barras">{l.prod.codigos[0]}</span>}
                       <span className="pv-precio-mini pv-precio-editable" title="Doble toque: cambiar precio" onDoubleClick={(e) => abrirPrecio(e, i)}>{rd(precio)}{l.prod.esPesable ? "/lb" : " c/u"}</span>
-                      {c?.oferta && <em className="t-oferta">{c.oferta.nombre}{c.oferta.agotada && ` · solo ${Number(c.oferta.unidades)} en oferta`}</em>}
                       {l.precioCambiado && <em className="t-desc">Precio cambiado a {rd(l.precioCambiado)}</em>}
                       {l.descuentoManual && !l.precioCambiado && <em className="t-desc">Descuento aprobado</em>}
                       {c && Number(c.descuentoNivel) > 0 && <em className="t-desc">Precio {nivelCliente} · −{Number(descNivelPct)} % ({rd(c.descuentoNivel)})</em>}
-                      {c && Number(c.descuentoCupon) > 0 && <em className="t-cupon">Cupón</em>}
                       {(l.descuentoManual || l.precioCambiado) && (
                         <button className="mini-x" title="Quitar descuento o cambio de precio" onClick={(e) => { e.stopPropagation(); setLineas((ls) => ls.map((x, j) => j === i ? { ...x, descuentoManual: undefined, motivoDescuento: undefined, precioCambiado: undefined } : x)); }}>×</button>
                       )}
@@ -807,7 +758,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
               {([
                 ["Suspender", pausar, !lineas.length],
                 [`Retomar${pausadas.length ? ` (${pausadas.length})` : ""}`, () => setModal("pausadas"), false],
-                [cupon ? `Quitar cupón ${cupon.codigo}` : "Cupón", () => (cupon ? setCupon(null) : setModal("cupon")), false],
                 ["Cotización", () => setModal("cotizacion"), !lineas.length || !cot.r],
                 [notas ? "Nota ✓" : "Nota", () => setModal("nota"), false],
                 ["Facturas y devolución", () => setModal("facturasPin"), false],
@@ -823,17 +773,11 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
               <button disabled={!lineas.length} onClick={pausar}>Suspender</button>
               <button onClick={() => setModal("pausadas")}>Retomar{pausadas.length ? ` (${pausadas.length})` : ""}</button>
               {verCatalogo
-                ? <button className={cdAbierto ? "activo" : cupon ? "con-cupon" : ""} onClick={() => { setMasAbierto(false); setCdAbierto((v) => !v); }} aria-expanded={cdAbierto}>Cupón / Desc.</button>
+                ? <button disabled={!lineas.length} onClick={() => { setMasAbierto(false); abrirDescuento("linea"); }}>Descuento</button>
                 : <button onClick={() => setModal("turno")}>Cerrar turno</button>}
-              <button className={masAbierto ? "activo" : ""} onClick={() => { setCdAbierto(false); setMasAbierto((v) => !v); }} aria-expanded={masAbierto}>
+              <button className={masAbierto ? "activo" : ""} onClick={() => setMasAbierto((v) => !v)} aria-expanded={masAbierto}>
                 Más {masAbierto ? "▴" : "▾"}
               </button>
-            </div>
-          )}
-          {verCatalogo && cdAbierto && (
-            <div className="pv-mas pv-cd" role="menu">
-              <button role="menuitem" onClick={() => { setCdAbierto(false); if (cupon) setCupon(null); else setModal("cupon"); }}>{cupon ? `Quitar cupón ${cupon.codigo}` : "Cupón"}</button>
-              <button role="menuitem" disabled={!lineas.length} onClick={() => { setCdAbierto(false); abrirDescuento("linea"); }}>Descuento</button>
             </div>
           )}
           {verCatalogo && masAbierto && (
@@ -843,7 +787,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
                   ["Cambiar precio", () => setModal("cambiarPrecio"), !hayLinea || !!lineas[sel]?.prod.precioVariable] as const,
                 ] : []),
                 ["Cotización", () => setModal("cotizacion"), !lineas.length || !cot.r],
-                ...(!verCatalogo ? [[cupon ? `Quitar cupón ${cupon.codigo}` : "Cupón", () => (cupon ? setCupon(null) : setModal("cupon")), false] as const] : []),
                 [notas ? "Nota ✓" : "Nota", () => setModal("nota"), false],
                 ["Facturas y devolución", () => setModal("facturasPin"), false],
                 ...(verCatalogo ? [
@@ -889,9 +832,6 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           </div>
         </div>
       )}
-      {ofertasAcabadas.length > 0 && (
-        <AvisoOfertaAgotada ofertas={ofertasAcabadas} onCerrar={() => setOfertasAcabadas([])} />
-      )}
 
       {modal === "buscar" && catalogo && (
         <Buscar catalogo={catalogo} inicial={busqueda} nivel={nivelPrecio}
@@ -910,13 +850,9 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
       {modal === "cliente" && (
         <ClientesCaja ajustes={ajustes} usuario={usuario} config={config} fiscal={volverACobro.current && requiereDocumento(tipoComp)} onElegir={(c) => { clienteOmitido.current = false; setCliente(c); if (c.nuevoParaFiscal && tipoComp === "E32") setTipoComp("E31"); setModal(volverACobro.current ? "cobro" : null); volverACobro.current = false; }} onCerrar={() => { clienteOmitido.current = volverACobro.current; setModal(volverACobro.current ? "cobro" : null); volverACobro.current = false; }} />
       )}
-      {modal === "cupon" && (
-        <PedirCupon ajustes={ajustes} clienteId={cliente?.id}
-          onAplicar={(c) => { setCupon(c); setModal(null); avisar(`Cupón ${c.codigo} aplicado`, "ok"); }} onCerrar={() => setModal(null)} />
-      )}
       {modal === "cobro" && cot.r && (
         <Cobro
-          ajustes={ajustes} usuario={usuario} cliente={cliente} cupon={cupon} total={cot.r.totales.total}
+          ajustes={ajustes} usuario={usuario} cliente={cliente} total={cot.r.totales.total}
           items={lineas.map((l) => ({ presentacionId: l.prod.presentacionId, cantidad: l.cantidad, descuentoManual: l.descuentoManual, precioVariable: l.precioVariable, precioNuevo: l.precioCambiado }))}
           aprobacionDescuento={lineas.some((l) => l.descuentoManual) ? aprobacion?.token : undefined}
           motivoDescuento={lineas.filter((l) => l.motivoDescuento).map((l) => `${l.prod.nombre}: ${l.motivoDescuento}`).join("; ") || undefined}
@@ -928,12 +864,11 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           onMetodo={setMetodo}
           pedirClienteAlAbrir={!clienteOmitido.current}
           onCerrar={() => { clienteOmitido.current = false; setModal(null); }}
-          alFallar={conTope ? () => { cargarCatalogo().catch(() => {}); } : undefined}
           local={{
             lineas: cot.r.lineas.map((c, i) => ({
               descripcion: `${lineas[i].prod.nombre} ${lineas[i].prod.presentacion}`.trim(), cantidad: lineas[i].cantidad,
               precio: lineas[i].precioVariable ?? precioPara(lineas[i].prod, nivelPrecio, catalogo!.nivelPredeterminado).precio ?? "0",
-              total: c.calc.total, oferta: c.oferta?.nombre ?? null, descuentoOferta: c.oferta?.descuento ?? "0.00", descuentoCupon: c.descuentoCupon,
+              total: c.calc.total,
               descuentoNivel: c.descuentoNivel, nombreNivel: `Precio ${nivelCliente} (−${Number(descNivelPct ?? 0)} %)`,
             })),
             totales: cot.r.totales,
@@ -1010,7 +945,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           lineas={cot.r.lineas.map((c, i) => ({
             descripcion: `${lineas[i].prod.nombre} ${lineas[i].prod.presentacion}`.trim(), cantidad: lineas[i].cantidad,
             precio: precioDe(lineas[i]), total: c.calc.total,
-            nota: c.oferta?.nombre ?? (lineas[i].precioCambiado ? `Precio especial ${rd(lineas[i].precioCambiado!)}` : lineas[i].descuentoManual ? "Descuento aplicado" : null),
+            nota: (lineas[i].precioCambiado ? `Precio especial ${rd(lineas[i].precioCambiado!)}` : lineas[i].descuentoManual ? "Descuento aplicado" : null),
           }))}
           onCerrar={() => setModal(null)} />
       )}
@@ -1163,53 +1098,6 @@ function Buscar({ catalogo, inicial, nivel, onElegir, onCerrar, consulta = false
   );
 }
 
-function PedirCupon({ ajustes, clienteId, onAplicar, onCerrar }: {
-  ajustes: Ajustes; clienteId?: string; onAplicar: (c: Cupon) => void; onCerrar: () => void;
-}) {
-  const [codigo, setCodigo] = useState("");
-  const [msg, setMsg] = useState("");
-  const validar = async () => {
-    try {
-      const q = clienteId ? `?clienteId=${clienteId}` : "";
-      onAplicar(await api<Cupon>(ajustes.servidor, `/cajas/${ajustes.cajaId}/cupones/${encodeURIComponent(codigo.trim())}${q}`));
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
-  };
-  return (
-    <Modal titulo="Aplicar cupón" onCerrar={onCerrar}>
-      <input autoFocus className="entrada-grande entrada-texto mayusculas" value={codigo} placeholder="Código del cupón"
-        onChange={(e) => setCodigo(e.target.value)} onKeyDown={(e) => e.key === "Enter" && validar()} />
-      {msg && <p className="error">{msg}</p>}
-      <button className="boton primario ancho" onClick={validar}>Aplicar</button>
-    </Modal>
-  );
-}
-
-/**
- * Aviso grande y centrado cuando una oferta con tope se acaba (en esta o en
- * otra caja). No bloquea el escáner: se cierra solo a los 8 s o con el botón.
- */
-function AvisoOfertaAgotada({ ofertas, onCerrar }: { ofertas: { id: string; nombre: string }[]; onCerrar: () => void }) {
-  useEffect(() => {
-    const t = setTimeout(onCerrar, 8000);
-    return () => clearTimeout(t);
-  }, [ofertas, onCerrar]);
-  return (
-    <div className="aviso-oferta-agotada" role="alert" aria-live="assertive">
-      <div className="aoa-tarjeta">
-        <span className="aoa-icono" aria-hidden="true">!</span>
-        <div className="aoa-texto">
-          <b>{ofertas.length === 1 ? "Se acabó la oferta" : "Se acabaron estas ofertas"}</b>
-          {ofertas.map((o) => <span key={o.id} className="aoa-nombre">{o.nombre}</span>)}
-          <span className="aoa-nota">Desde ahora se cobra a precio normal.</span>
-        </div>
-        <button className="boton" onClick={onCerrar}>Entendido</button>
-      </div>
-    </div>
-  );
-}
-
 /** Descarga las ventas guardadas en esta caja (hoja de cálculo) para tener una copia a mano. */
 function GuardarCopia() {
   const a = leerAjustes();
@@ -1319,7 +1207,6 @@ function Icono({ n }: { n: string }) {
     etiqueta: <><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
     porciento: <><path d="M19 5 5 19" /><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="17.5" cy="17.5" r="2.5" /></>,
     nota: <><path d="M4 4h16v12l-4 4H4z" /><path d="M16 20v-4h4M8 9h8M8 13h5" /></>,
-    cupon: <><path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z" transform="translate(0 2)" /><path d="M13 6v14" strokeDasharray="2 2" /></>,
     billete: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></>,
     tarjeta: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
     banco: <><path d="M3 10 12 4l9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18" /></>,

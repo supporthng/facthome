@@ -1,12 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { leerCodigoBalanza, mejorOferta, formatoRD, variantesCodigoBarra } from "@facthome/compartido";
+import { leerCodigoBalanza, formatoRD, variantesCodigoBarra } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { SQL_PRESENTACION, sucursalPropia, type PresentacionVenta } from "../contexto.js";
 import { tienePermiso, type SesionAdmin } from "../sesion.js";
 import { PORTAL_URL } from "../licencia/cliente.js";
 import { supervisorPorPin } from "../autorizacion.js";
-import { ofertasPara } from "../promociones.js";
 import QRCode from "qrcode";
 import { createHash, randomBytes } from "node:crypto";
 import { PAGINA_CONSULTA_MOVIL } from "../consulta-movil-pagina.js";
@@ -17,7 +16,7 @@ import { config } from "../config.js";
 /** Rutas de la consulta de precios desde el celular del cliente (la página, su configuración y la consulta de un código). */
 export function rutaConsultaMovil(url: string) {
   const [ruta, consulta = ""] = url.split("?");
-  if (ruta === "/verificador/movil" || ruta === "/verificador/config" || ruta === "/verificador/ofertas" || ruta === "/verificador/ubicacion") return true;
+  if (ruta === "/verificador/movil" || ruta === "/verificador/config" || ruta === "/verificador/ubicacion") return true;
   return /^\/verificador\/[0-9a-f-]{36}\/[^/]+$/i.test(ruta) && /(^|&)canal=movil(&|$)/.test(consulta);
 }
 const visitas = new Map<string, { n: number; hasta: number }>();
@@ -50,8 +49,7 @@ export function nuevoCodigoConsulta() {
  *
  * - GET /verificador?sucursal=<id>  → página lista para una tablet o kiosco.
  * - GET /verificador/:sucursalId/:codigo → JSON para cualquier otra app
- *   (por ejemplo tu verificador hecho en Streamlit), con el precio al detalle
- *   y la oferta vigente ya calculada.
+ *   (por ejemplo tu verificador hecho en Streamlit), con el precio al detalle.
  *
  * Funciona desde el servidor local, así sigue funcionando sin internet.
  */
@@ -85,7 +83,7 @@ export async function rutasVerificador(app: FastifyInstance) {
     if (!v || v.hasta < ahora) visitas.set(ip, { n: 1, hasta: ahora + 60_000 });
     else if (++v.n > 40) return rep.code(429).send({ error: "Demasiadas consultas: espere un minuto" });
     if (visitas.size > 5000) for (const [k, x] of visitas) if (x.hasta < ahora) visitas.delete(k);
-    // Cada sucursal tiene sus precios y sus ofertas: por internet el enlace SIEMPRE lleva la sucursal, y la activación es la de su empresa
+    // Cada sucursal tiene sus precios: por internet el enlace SIEMPRE lleva la sucursal, y la activación es la de su empresa
     const id = /^\/verificador\/([0-9a-f-]{36})\//i.exec(req.url)?.[1] ?? /[?&]sucursal=([0-9a-f-]{36})/i.exec(req.url)?.[1];
     if (!id) return rep.code(400).send({ error: "Falta la sucursal en el enlace: genere el enlace desde Verificador eligiendo la sucursal" });
     const r = await pool.query<{ ok: boolean; lat: string | null; lng: string | null; radio: string | null; codigo: string | null }>(
@@ -179,64 +177,6 @@ export async function rutasVerificador(app: FastifyInstance) {
   });
 
   /**
-   * Ofertas vigentes ahora mismo en la sucursal (fecha, día y hora de RD) con los productos que abarcan,
-   * para la pantalla de espera interactiva del verificador.
-   */
-  app.get("/verificador/ofertas", async (req) => {
-    const { sucursal } = z.object({ sucursal: z.string().uuid() }).parse(req.query);
-    const s = await pool.query<{ empresa_id: string }>("SELECT empresa_id FROM sucursales WHERE id = $1 AND activo", [sucursal]);
-    if (!s.rowCount) throw new ErrorNegocio("Sucursal no encontrada", 404);
-    const empresaId = s.rows[0].empresa_id;
-    // Interruptor general (Administración › Verificador): apagado = la pantalla de espera no muestra ofertas
-    const ajuste = await pool.query<{ v: unknown }>("SELECT verificador->'mostrarOfertas' AS v FROM configuracion_marca WHERE empresa_id = $1", [empresaId]);
-    if (ajuste.rows[0]?.v === false) return [];
-    const of = await pool.query(
-      `SELECT o.id, o.nombre, o.tipo, o.valor::text, o.lleva, o.paga, o.cantidad_minima::text AS "cantidadMinima", o.termina_en AS "terminaEn", o.prioridad
-         FROM ofertas o
-        WHERE o.empresa_id = $1 AND o.activo AND o.mostrar_en_verificador AND now() >= o.inicia_en AND now() < o.termina_en
-          AND (o.sucursales IS NULL OR $2::uuid = ANY(o.sucursales))
-          AND (o.lista_precio_id IS NULL OR o.lista_precio_id = (SELECT lp.id FROM listas_precio lp WHERE lp.empresa_id = $1 AND lp.es_predeterminada))
-          AND (o.dias_semana IS NULL OR extract(dow FROM now() AT TIME ZONE 'America/Santo_Domingo')::int = ANY(o.dias_semana))
-          AND (o.hora_desde IS NULL OR o.hora_hasta IS NULL OR date_trunc('minute', o.hora_desde) = date_trunc('minute', o.hora_hasta) OR (CASE WHEN o.hora_desde <= o.hora_hasta
-                 THEN (now() AT TIME ZONE 'America/Santo_Domingo')::time >= o.hora_desde AND (now() AT TIME ZONE 'America/Santo_Domingo')::time < o.hora_hasta
-                 ELSE (now() AT TIME ZONE 'America/Santo_Domingo')::time >= o.hora_desde OR (now() AT TIME ZONE 'America/Santo_Domingo')::time < o.hora_hasta END))
-          AND (o.unidades_maximas IS NULL OR o.unidades_maximas > COALESCE((SELECT vv.unidades FROM v_oferta_vendidas vv WHERE vv.oferta_id = o.id AND vv.sucursal_id = $2), 0))
-        ORDER BY o.prioridad DESC, o.termina_en LIMIT 20`, [empresaId, sucursal]);
-    if (!of.rowCount) return [];
-    const pr = await pool.query(
-      `SELECT DISTINCT ON (a.oferta_id, pr.id) a.oferta_id AS "ofertaId", pr.id AS "presentacionId", p.id AS "productoId",
-              TRIM(p.nombre || ' ' || pr.nombre) AS nombre,
-              CASE WHEN p.imagen LIKE 'data:%' THEN '/imagenes/' || p.id::text || '?v=' || p.version::text ELSE p.imagen END AS imagen,
-              (SELECT x.precio::text FROM precios x JOIN listas_precio lp ON lp.id = x.lista_precio_id AND lp.es_predeterminada
-                WHERE x.presentacion_id = pr.id AND x.activo
-                  AND (x.sucursal_id IS NULL OR (x.sucursal_id = $2 AND (SELECT precios_por_sucursal FROM empresas WHERE id = $3)))
-                ORDER BY x.sucursal_id NULLS LAST LIMIT 1) AS precio
-         FROM oferta_alcance a
-         JOIN presentaciones pr ON pr.id = a.presentacion_id OR pr.producto_id = a.producto_id
-              OR pr.producto_id IN (SELECT id FROM productos WHERE categoria_id = a.categoria_id AND a.categoria_id IS NOT NULL)
-         JOIN productos p ON p.id = pr.producto_id AND p.activo AND p.empresa_id = $3
-        WHERE a.oferta_id = ANY($1::uuid[]) AND a.activo
-        ORDER BY a.oferta_id, pr.id`, [of.rows.map((o) => o.id), sucursal, empresaId]);
-    const texto = (o: any) =>
-      o.tipo === "PORCENTAJE" ? `${Number(o.valor)}% de descuento`
-      : o.tipo === "PRECIO_ESPECIAL" ? `Precio especial ${formatoRD(o.valor)}`
-      : o.tipo === "LLEVA_PAGA" ? `Lleve ${o.lleva}, pague ${o.paga}`
-      : o.tipo === "PAQUETE" ? `${o.lleva} por ${formatoRD(o.valor)}`
-      : `Desde ${Number(o.cantidadMinima)} unidades a ${formatoRD(o.valor)} c/u`;
-    const precioOferta = (o: any, precio: string | null) => {
-      if (precio === null) return null;
-      if (o.tipo === "PORCENTAJE") return (Number(precio) * (1 - Number(o.valor) / 100)).toFixed(2);
-      if (o.tipo === "PRECIO_ESPECIAL" || o.tipo === "POR_VOLUMEN") return Number(o.valor).toFixed(2);
-      return null; // lleve/pague: el precio unitario no cambia
-    };
-    return of.rows.map((o) => ({
-      id: o.id, nombre: o.nombre, tipo: o.tipo, texto: texto(o), hasta: o.terminaEn,
-      productos: pr.rows.filter((x) => x.ofertaId === o.id).slice(0, 30)
-        .map((x) => ({ nombre: x.nombre, imagen: x.imagen, precio: x.precio, precioOferta: precioOferta(o, x.precio) })),
-    })).filter((o) => o.productos.length);
-  });
-
-  /**
    * Las apps del verificador (Android y Windows) piden el PIN de un supervisor o administrador para cerrarse
    * o cambiar de servidor. La comprobación es aquí: la clave es la misma de FactHome, no una aparte.
    * Máximo 10 PIN equivocados cada 10 minutos por equipo.
@@ -306,7 +246,7 @@ export async function rutasVerificador(app: FastifyInstance) {
     const r = await pool.query(
       `SELECT s.id AS "sucursalId", s.nombre, COALESCE(e.nombre_comercial, e.razon_social) AS empresa, m.logo,
               COALESCE(m.color_primario, '#c0362c') AS primario, CASE WHEN m.empresa_id IS NULL THEN '#10202e' ELSE m.color_secundario END AS secundario,
-              COALESCE(m.verificador->'mostrarQr', 'true'::jsonb) <> 'false'::jsonb AS "mostrarQr", COALESCE(m.verificador->>'wifi', '') AS wifi, COALESCE((m.verificador->>'segundosOferta')::int, 7) AS "segundosOferta", $2::text AS arranque,
+              COALESCE(m.verificador->'mostrarQr', 'true'::jsonb) <> 'false'::jsonb AS "mostrarQr", COALESCE(m.verificador->>'wifi', '') AS wifi, $2::text AS arranque,
               (CASE WHEN cs.ubicacion_tienda IS NOT NULL THEN cs.ubicacion_tienda->>'lat' ELSE m.verificador->'ubicaciones'->(s.id::text)->>'lat' END) IS NOT NULL AND (CASE WHEN cs.ubicacion_tienda IS NOT NULL THEN cs.ubicacion_tienda->>'lng' ELSE m.verificador->'ubicaciones'->(s.id::text)->>'lng' END) IS NOT NULL AS "ubicacionLista"
          FROM sucursales s JOIN empresas e ON e.id = s.empresa_id LEFT JOIN configuracion_marca m ON m.empresa_id = e.id
          LEFT JOIN configuracion_sucursal cs ON cs.sucursal_id = s.id
@@ -321,7 +261,7 @@ export async function rutasVerificador(app: FastifyInstance) {
 
   /**
    * Copia del catálogo para que las apps del verificador sigan consultando precios sin conexión con el servidor:
-   * solo códigos, nombre y precio al detalle (sin existencia ni ofertas). Las apps la piden de vez en cuando.
+   * solo códigos, nombre y precio al detalle (sin existencia). Las apps la piden de vez en cuando.
    */
   app.get("/verificador/catalogo", async (req) => {
     const { sucursal } = z.object({ sucursal: z.string().uuid().optional() }).parse(req.query);
@@ -348,7 +288,7 @@ export async function rutasVerificador(app: FastifyInstance) {
     };
   });
 
-  /** Ajustes del verificador de la empresa (hoy: mostrar u ocultar las ofertas). */
+  /** Ajustes del verificador de la empresa. */
   const permisoPrecios = (req: unknown) => {
     const sesion = (req as { sesion?: SesionAdmin }).sesion;
     if (!sesion || !tienePermiso(sesion.p, "admin.precios")) throw new ErrorNegocio("Sin permiso", 403);
@@ -356,7 +296,7 @@ export async function rutasVerificador(app: FastifyInstance) {
   app.get("/central/verificador/ajustes", async (req) => {
     permisoPrecios(req);
     const empresaId = z.string().uuid().parse(req.headers["x-empresa-id"]);
-    const r = await pool.query<{ o: unknown; q: unknown; cw: unknown; w: string | null; a: unknown; s: unknown; u: unknown; rm: unknown }>("SELECT verificador->'mostrarOfertas' AS o, verificador->'mostrarQr' AS q, verificador->>'wifi' AS w, verificador->'consultaWeb' AS cw, verificador->'autoActualizar' AS a, verificador->'segundosOferta' AS s, verificador->'ubicaciones' AS u, verificador->'radioM' AS rm FROM configuracion_marca WHERE empresa_id = $1", [empresaId]);
+    const r = await pool.query<{ q: unknown; cw: unknown; w: string | null; a: unknown; u: unknown; rm: unknown }>("SELECT verificador->'mostrarQr' AS q, verificador->>'wifi' AS w, verificador->'consultaWeb' AS cw, verificador->'autoActualizar' AS a, verificador->'ubicaciones' AS u, verificador->'radioM' AS rm FROM configuracion_marca WHERE empresa_id = $1", [empresaId]);
     const empresaCorta = (process.env.FACTHOME_EMPRESA ?? "").trim().toLowerCase();
     const ubicaciones = { ...(r.rows[0]?.u && typeof r.rows[0].u === "object" ? r.rows[0].u : {}) } as Record<string, { lat: number; lng: number }>;
     const propias = await pool.query<{ id: string; u: { lat: number; lng: number } }>(
@@ -374,12 +314,12 @@ export async function rutasVerificador(app: FastifyInstance) {
         empresaEnPortal = rp.ok ? true : rp.status === 404 ? false : null;
       } catch { empresaEnPortal = null; }
     }
-    return { empresaEnPortal, empresaCorta, enlaceInternet: empresaCorta ? `${PORTAL_URL()}/${empresaCorta}/precios` : null, ubicaciones, codigos, radioM: typeof r.rows[0]?.rm === "number" ? r.rows[0].rm : RADIO_CONSULTA_M, consultaWeb: r.rows[0]?.cw === true, mostrarOfertas: r.rows[0]?.o !== false, mostrarQr: r.rows[0]?.q !== false, wifi: (r.rows[0] as { w?: string | null } | undefined)?.w ?? "", autoActualizar: r.rows[0]?.a !== false, segundosOferta: typeof r.rows[0]?.s === "number" ? r.rows[0].s : 7 };
+    return { empresaEnPortal, empresaCorta, enlaceInternet: empresaCorta ? `${PORTAL_URL()}/${empresaCorta}/precios` : null, ubicaciones, codigos, radioM: typeof r.rows[0]?.rm === "number" ? r.rows[0].rm : RADIO_CONSULTA_M, consultaWeb: r.rows[0]?.cw === true, mostrarQr: r.rows[0]?.q !== false, wifi: (r.rows[0] as { w?: string | null } | undefined)?.w ?? "", autoActualizar: r.rows[0]?.a !== false };
   });
   app.put("/central/verificador/ajustes", async (req) => {
     permisoPrecios(req);
     const empresaId = z.string().uuid().parse(req.headers["x-empresa-id"]);
-    const b = z.object({ mostrarOfertas: z.boolean().optional(), mostrarQr: z.boolean().optional(), wifi: z.string().trim().max(40).optional(), autoActualizar: z.boolean().optional(), consultaWeb: z.boolean().optional(), segundosOferta: z.number().int().min(3).max(120).optional(), radioM: z.number().int().min(30).max(1000).optional() }).refine((x) => Object.values(x).some((v) => v !== undefined), "Nada que cambiar").parse(req.body);
+    const b = z.object({ mostrarQr: z.boolean().optional(), wifi: z.string().trim().max(40).optional(), autoActualizar: z.boolean().optional(), consultaWeb: z.boolean().optional(), radioM: z.number().int().min(30).max(1000).optional() }).refine((x) => Object.values(x).some((v) => v !== undefined), "Nada que cambiar").parse(req.body);
     await pool.query(
       `INSERT INTO configuracion_marca (empresa_id, verificador) VALUES ($1, $2::jsonb)
        ON CONFLICT (empresa_id) DO UPDATE SET verificador = configuracion_marca.verificador || $2::jsonb`,
@@ -521,16 +461,6 @@ export async function rutasVerificador(app: FastifyInstance) {
     const porNivel = new Map<number, { lista: string; precio: string }>();
     for (const n of niveles.rows) if (!porNivel.has(n.nivel)) porNivel.set(n.nivel, n);
 
-    const ofertas = (await ofertasPara(pool, empresaId, sucursalId, p.listaPrecioId, [p])).get(p.presentacionId) ?? [];
-    const cantidadPrueba = peso ?? 1;
-    const oferta = mejorOferta(ofertas, { cantidad: cantidadPrueba, precioUnitario: p.precio });
-    // Para 2x1, 3x2 y por volumen, se informa aunque con 1 unidad no aplique
-    const promocion = oferta
-      ? { nombre: oferta.nombre, precioOferta: oferta.precioEfectivo }
-      : ofertas.length
-        ? { nombre: ofertas.sort((a, b) => b.prioridad - a.prioridad)[0].nombre, precioOferta: null }
-        : null;
-
     return {
       codigo,
       descripcion: `${p.nombre} ${p.presentacion}`.trim(),
@@ -541,7 +471,6 @@ export async function rutasVerificador(app: FastifyInstance) {
       pesable: p.esPesable,
       peso,
       importe: peso !== null ? formatoRD(Number(p.precio) * peso) : null,
-      promocion,
       // Al celular del cliente nunca van los precios por nivel (mayoristas) ni la existencia
       niveles: canal === "movil" ? [] : [...porNivel.entries()].map(([nivel, v]) => ({ nivel, lista: v.lista, precio: v.precio })),
       disponible: canal === "movil" ? true : Number(p.existencia) > 0,

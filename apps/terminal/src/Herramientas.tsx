@@ -318,7 +318,7 @@ export function AjustesTerminal({ config, onCerrar }: { config: ConfigCaja; onCe
       <div className="campo">
         <span>Pantalla del cliente</span>
         <div><button className="boton" onClick={abrirPantallaCliente}>Abrir pantalla del cliente</button></div>
-        <small className="suave">Segunda pantalla que muestra al cliente los productos y el total, y las ofertas del negocio mientras no se cobra. Las ofertas se arman en Administración › Cajas y equipos › Pantalla del cliente.</small>
+        <small className="suave">Segunda pantalla que muestra al cliente los productos y el total, y los anuncios del negocio mientras no se cobra. Los anuncios se arman en Administración › Cajas y equipos › Pantalla del cliente.</small>
       </div>
       {principal && (
         <label className="campo">
@@ -332,7 +332,7 @@ export function AjustesTerminal({ config, onCerrar }: { config: ConfigCaja; onCe
           </small>
         </label>
       )}
-      <p className="nota">Atajos: F1 catálogo · F2 buscar · F3 suspender · F4 cliente · F5 en pausa · F6 cupón · F7 descuento ·
+      <p className="nota">Atajos: F1 catálogo · F2 buscar · F3 suspender · F4 cliente · F5 en pausa · F7 descuento ·
         F9 facturas y devoluciones · F10 turno y cierre · F12 cobrar · Alt+P precio · Alt+N nota · Alt+Q cotización · Alt+E existencias · Alt+G gaveta · Esc cancelar.</p>
     </Modal>
   );

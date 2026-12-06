@@ -465,7 +465,7 @@ function DetalleCliente({ c, planes, onCambio, onClave }: { c: Cliente; planes: 
 const CATALOGO_FUNCIONES: { grupo: string; items: string[] }[] = [
   { grupo: "Venta", items: [
     "Caja rápida con escaneo y búsqueda por nombre", "Pago mixto (efectivo, tarjeta y transferencia)", "Ventas en pausa", "Descuentos con aprobación del supervisor",
-    "Ofertas y cupones", "Terminal de ventas para vendedores (Windows y Android)", "Funciona sin internet y sincroniza al volver" ] },
+    "Terminal de ventas para vendedores (Windows y Android)", "Funciona sin internet y sincroniza al volver" ] },
   { grupo: "Facturación", items: [
     "Ticket de 58 mm y 80 mm", "Factura en media carta y carta (8½ × 11)", "Facturación electrónica e-CF (DGII)", "NCF serie B", "Notas de crédito y anulación con PIN", "Ayuda para la certificación ante la DGII" ] },
   { grupo: "Inventario y clientes", items: [

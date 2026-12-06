@@ -11,7 +11,6 @@ import { pool, enTransaccion, ErrorNegocio } from "../db.js";
  *  - Resumen del día por sucursal
  *  - Inventario consolidado: existencia y valor de cada producto en cada sucursal
  *  - Precios por sucursal y por nivel (Precio 1, 2 y 3)
- *  - Ofertas por sucursal
  *  - Mínimos, máximos y productos habilitados por sucursal
  *  - (La sincronización con los servidores locales está en central-sync.ts)
  *
@@ -352,100 +351,11 @@ export async function rutasCentral(app: FastifyInstance) {
     return { actualizados: cambios.length };
   });
 
-  // -------------------------------------------------------------------
-  // Ofertas por sucursal
-  // -------------------------------------------------------------------
-  const OfertaSchema = z.object({
-    // El nombre de una oferta siempre se guarda en mayúsculas (sale así en el ticket, el verificador y la caja)
-    nombre: z.string().trim().min(3).max(80).transform((s) => s.toLocaleUpperCase("es")),
-    tipo: z.enum(["PORCENTAJE", "PRECIO_ESPECIAL", "LLEVA_PAGA", "POR_VOLUMEN", "PAQUETE"]),
-    valor: z.string().regex(/^\d+(\.\d{1,4})?$/).optional(),
-    lleva: z.number().int().min(2).optional(),
-    paga: z.number().int().min(1).optional(),
-    cantidadMinima: cant.default("1"),
-    iniciaEn: z.string().datetime({ offset: true }),
-    terminaEn: z.string().datetime({ offset: true }),
-    diasSemana: z.array(z.number().int().min(0).max(6)).optional(),
-    horaDesde: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-    horaHasta: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-    sucursales: z.array(uuid).min(1).nullable().default(null), // null = todas
-    nivelPrecio: z.number().int().min(1).max(3).optional(),     // solo para clientes de ese nivel
-    prioridad: z.number().int().default(0),
-    /** Tope de unidades por sucursal ("20 whiskies a 800"); null = sin tope */
-    unidadesMaximas: cant.refine((v) => Number(v) > 0, "El tope debe ser mayor que cero").nullable().default(null),
-    /** Se muestra en la pantalla de espera del verificador de precios */
-    mostrarEnVerificador: z.boolean().default(true),
-    alcance: z
-      .array(z.object({ productoId: uuid.optional(), presentacionId: uuid.optional(), categoriaId: uuid.optional() })
-        .refine((a) => [a.productoId, a.presentacionId, a.categoriaId].filter(Boolean).length === 1, "Indique un producto, una presentación o una categoría"))
-      .min(1),
-  }).refine((o) => o.tipo !== "PAQUETE" || (o.lleva !== undefined && o.valor !== undefined && Number(o.valor) > 0), "En un paquete indique cuántas unidades lleva y el precio total del paquete");
-
-  app.post("/central/ofertas", async (req, rep) => {
-    const o = OfertaSchema.parse(req.body);
-    const empresaId = empresaDe(req);
-    const id = await enTransaccion(async (c) => {
-      const lista = o.nivelPrecio
-        ? (await c.query("SELECT id FROM listas_precio WHERE empresa_id = $1 AND nivel = $2", [empresaId, o.nivelPrecio])).rows[0]?.id
-        : null;
-      const id = uuidv7();
-      try {
-        await c.query(
-          `INSERT INTO ofertas (id, empresa_id, nombre, tipo, valor, lleva, paga, cantidad_minima, inicia_en, termina_en,
-                                dias_semana, hora_desde, hora_hasta, sucursales, lista_precio_id, prioridad, unidades_maximas, mostrar_en_verificador)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
-          [id, empresaId, o.nombre, o.tipo, o.valor ?? null, o.lleva ?? null, o.paga ?? null, o.cantidadMinima,
-           o.iniciaEn, o.terminaEn, o.diasSemana ?? null, o.horaDesde ?? null, o.horaHasta ?? null,
-           o.sucursales, lista, o.prioridad, o.unidadesMaximas, o.mostrarEnVerificador],
-        );
-      } catch (e: any) {
-        if (e.code === "23514") throw new ErrorNegocio("Datos de la oferta inválidos para su tipo (revise valor, lleva/paga o fechas)");
-        throw e;
-      }
-      for (const a of o.alcance) {
-        await c.query(
-          "INSERT INTO oferta_alcance (id, oferta_id, producto_id, presentacion_id, categoria_id) VALUES ($1,$2,$3,$4,$5)",
-          [uuidv7(), id, a.productoId ?? null, a.presentacionId ?? null, a.categoriaId ?? null],
-        );
-      }
-      return id;
-    });
-    rep.code(201);
-    return { id };
-  });
-
-  app.get("/central/ofertas", async (req) => {
-    const f = z.object({ sucursalId: uuid.optional(), vigentes: z.enum(["1"]).optional() }).parse(req.query);
-    const r = await pool.query(
-      `SELECT o.id, o.nombre, o.tipo, o.valor, o.lleva, o.paga, o.cantidad_minima AS "cantidadMinima",
-              o.inicia_en AS "iniciaEn", o.termina_en AS "terminaEn", o.dias_semana AS "diasSemana",
-              o.hora_desde AS "horaDesde", o.hora_hasta AS "horaHasta", o.activo,
-              CASE WHEN o.sucursales IS NULL THEN '{Todas}'::text[]
-                   ELSE (SELECT array_agg(s.nombre ORDER BY s.nombre) FROM sucursales s WHERE s.id = ANY(o.sucursales)) END AS sucursales,
-              lp.nombre AS "nivelPrecio", lp.nivel AS "nivel", o.unidades_maximas AS "unidadesMaximas",
-              o.mostrar_en_verificador AS "mostrarEnVerificador", o.prioridad, o.sucursales AS "sucursalesIds",
-              (SELECT COALESCE(jsonb_agg(jsonb_build_object('productoId', COALESCE(a.producto_id, (SELECT pr.producto_id FROM presentaciones pr WHERE pr.id = a.presentacion_id)),
-                                                            'presentacionId', a.presentacion_id, 'categoriaId', a.categoria_id)), '[]')
-                 FROM oferta_alcance a WHERE a.oferta_id = o.id AND a.activo) AS alcance,
-              (SELECT COALESCE(SUM(d.descuento_otorgado), 0) FROM rpt_ofertas d WHERE d.oferta_id = o.id) AS "descuentoOtorgado",
-              (SELECT COALESCE(jsonb_agg(jsonb_build_object('sucursal', s.nombre, 'vendidas', vv.unidades::text) ORDER BY s.nombre), '[]')
-                 FROM v_oferta_vendidas vv JOIN sucursales s ON s.id = vv.sucursal_id WHERE vv.oferta_id = o.id) AS "vendidasPorSucursal"
-         FROM ofertas o LEFT JOIN listas_precio lp ON lp.id = o.lista_precio_id
-        WHERE o.empresa_id = $1 AND NOT o.eliminada
-          AND ($2::uuid IS NULL OR o.sucursales IS NULL OR $2 = ANY(o.sucursales))
-          AND ($3::boolean IS NOT TRUE OR (o.activo AND now() BETWEEN o.inicia_en AND o.termina_en))
-        ORDER BY o.inicia_en DESC`,
-      [empresaDe(req), f.sucursalId ?? null, f.vigentes === "1"],
-    );
-    return r.rows;
-  });
-
   /**
-   * Datos para decidir el precio de una oferta: precio normal, costo promedio
-   * y lo que costó en la última compra normal y en la última compra en oferta
-   * del proveedor (por presentación, sin ITBIS). Sirve para "ponlo al costo".
+   * Referencia al comprar: precio normal, costo promedio y lo que costó en la última compra normal y en la
+   * última compra en oferta del proveedor (por presentación, sin ITBIS).
    */
-  app.get("/central/ofertas/referencia/:presentacionId", async (req) => {
+  app.get("/central/compras/referencia/:presentacionId", async (req) => {
     const { presentacionId } = z.object({ presentacionId: uuid }).parse(req.params);
     const e = empresaDe(req);
     const p = (await pool.query(
@@ -467,59 +377,5 @@ export async function rutasCentral(app: FastifyInstance) {
       [p.productoId, enOferta],
     )).rows[0] ?? null;
     return { ...p, ultimaCompraNormal: await ultima(false), ultimaCompraOferta: await ultima(true) };
-  });
-
-  /** Editar una oferta completa (mismos datos que al crearla). Lo ya vendido en oferta no cambia. */
-  app.put("/central/ofertas/:id", async (req) => {
-    const { id } = z.object({ id: uuid }).parse(req.params);
-    const o = OfertaSchema.parse(req.body);
-    const empresaId = empresaDe(req);
-    await enTransaccion(async (c) => {
-      const ex = await c.query("SELECT 1 FROM ofertas WHERE id = $1 AND empresa_id = $2 FOR UPDATE", [id, empresaId]);
-      if (!ex.rowCount) throw new ErrorNegocio("Oferta no encontrada", 404);
-      const lista = o.nivelPrecio
-        ? (await c.query("SELECT id FROM listas_precio WHERE empresa_id = $1 AND nivel = $2", [empresaId, o.nivelPrecio])).rows[0]?.id
-        : null;
-      try {
-        await c.query(
-          `UPDATE ofertas SET nombre = $3, tipo = $4, valor = $5, lleva = $6, paga = $7, cantidad_minima = $8, inicia_en = $9, termina_en = $10,
-                  dias_semana = $11, hora_desde = $12, hora_hasta = $13, sucursales = $14, lista_precio_id = $15, prioridad = $16,
-                  unidades_maximas = $17, mostrar_en_verificador = $18
-            WHERE id = $1 AND empresa_id = $2`,
-          [id, empresaId, o.nombre, o.tipo, o.valor ?? null, o.lleva ?? null, o.paga ?? null, o.cantidadMinima,
-           o.iniciaEn, o.terminaEn, o.diasSemana ?? null, o.horaDesde ?? null, o.horaHasta ?? null,
-           o.sucursales, lista, o.prioridad, o.unidadesMaximas, o.mostrarEnVerificador],
-        );
-      } catch (e: any) {
-        if (e.code === "23514") throw new ErrorNegocio("Datos de la oferta inválidos para su tipo (revise valor, lleva/paga o fechas)");
-        throw e;
-      }
-      // El alcance se reemplaza: lo anterior se desactiva (así también baja a las sucursales)
-      await c.query("UPDATE oferta_alcance SET activo = false WHERE oferta_id = $1 AND activo", [id]);
-      for (const a of o.alcance) {
-        await c.query(
-          "INSERT INTO oferta_alcance (id, oferta_id, producto_id, presentacion_id, categoria_id) VALUES ($1,$2,$3,$4,$5)",
-          [uuidv7(), id, a.productoId ?? null, a.presentacionId ?? null, a.categoriaId ?? null],
-        );
-      }
-    });
-    return { id };
-  });
-
-  /** Activar/desactivar una oferta, mostrarla u ocultarla en el verificador o cambiar sus sucursales. */
-  app.patch("/central/ofertas/:id", async (req) => {
-    const { id } = z.object({ id: uuid }).parse(req.params);
-    const b = z.object({ activo: z.boolean().optional(), mostrarEnVerificador: z.boolean().optional(), sucursales: z.array(uuid).min(1).nullable().optional(), eliminar: z.literal(true).optional() }).parse(req.body);
-    // Eliminar = dejar de aplicarla y de mostrarla (la fila se conserva por las ventas y reportes que la usan; así también baja a las sucursales)
-    const r = await pool.query(
-      `UPDATE ofertas SET activo = CASE WHEN $7 THEN false ELSE COALESCE($2, activo) END,
-              mostrar_en_verificador = CASE WHEN $7 THEN false ELSE COALESCE($6, mostrar_en_verificador) END,
-              eliminada = eliminada OR $7,
-              sucursales = CASE WHEN $4 THEN $3::uuid[] ELSE sucursales END
-        WHERE id = $1 AND empresa_id = $5 RETURNING id, activo, sucursales, mostrar_en_verificador AS "mostrarEnVerificador"`,
-      [id, b.activo ?? null, b.sucursales ?? null, b.sucursales !== undefined, empresaDe(req), b.mostrarEnVerificador ?? null, b.eliminar === true],
-    );
-    if (!r.rowCount) throw new ErrorNegocio("Oferta no encontrada", 404);
-    return r.rows[0];
   });
 }
