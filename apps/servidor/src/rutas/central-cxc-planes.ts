@@ -28,8 +28,9 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     return r.rows[0] as { id: string; nombre: string };
   };
   const config = async (c: Pick<PoolClient, "query">, empresaId: string) => {
-    const r = await c.query<{ mora_pct: string; dias_gracia: number }>("SELECT mora_pct::text, dias_gracia FROM credito_config WHERE empresa_id = $1", [empresaId]);
-    return { moraPct: r.rows[0]?.mora_pct ?? "0.00", diasGracia: r.rows[0]?.dias_gracia ?? 0 };
+    const r = await c.query<{ mora_pct: string; dias_gracia: number; abono_capital_modo: "PLAZO" | "CUOTA" | "ELEGIR" }>(
+      "SELECT mora_pct::text, dias_gracia, abono_capital_modo FROM credito_config WHERE empresa_id = $1", [empresaId]);
+    return { moraPct: r.rows[0]?.mora_pct ?? "0.00", diasGracia: r.rows[0]?.dias_gracia ?? 0, abonoCapitalModo: r.rows[0]?.abono_capital_modo ?? "PLAZO" };
   };
   const sucursalDe = async (c: Pick<PoolClient, "query">, empresaId: string): Promise<string> =>
     (await c.query("SELECT id FROM sucursales WHERE empresa_id = $1 AND activo ORDER BY tipo = 'ALMACEN', codigo LIMIT 1", [empresaId])).rows[0].id;
@@ -37,10 +38,11 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
   // ---------------------------------------------------------- Configuración y catálogo
   app.get("/central/cxc/config/credito", async (req) => config(pool, empresaDe(req)));
   app.put("/central/cxc/config/credito", async (req) => {
-    const b = z.object({ moraPct: z.number().min(0).max(100), diasGracia: z.number().int().min(0).max(60) }).parse(req.body);
+    const b = z.object({ moraPct: z.number().min(0).max(100), diasGracia: z.number().int().min(0).max(60), abonoCapitalModo: z.enum(["PLAZO", "CUOTA", "ELEGIR"]).optional() }).parse(req.body);
     await pool.query(
-      `INSERT INTO credito_config (empresa_id, mora_pct, dias_gracia) VALUES ($1,$2,$3)
-       ON CONFLICT (empresa_id) DO UPDATE SET mora_pct = EXCLUDED.mora_pct, dias_gracia = EXCLUDED.dias_gracia`, [empresaDe(req), b.moraPct, b.diasGracia]);
+      `INSERT INTO credito_config (empresa_id, mora_pct, dias_gracia, abono_capital_modo) VALUES ($1,$2,$3,COALESCE($4,'PLAZO'))
+       ON CONFLICT (empresa_id) DO UPDATE SET mora_pct = EXCLUDED.mora_pct, dias_gracia = EXCLUDED.dias_gracia,
+              abono_capital_modo = COALESCE($4, credito_config.abono_capital_modo)`, [empresaDe(req), b.moraPct, b.diasGracia, b.abonoCapitalModo ?? null]);
     return { ok: true };
   });
 
@@ -236,9 +238,12 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
    */
   app.post("/central/cxc/:clienteId/planes/:id/abono-capital", async (req, rep) => {
     const { clienteId, id } = z.object({ clienteId: uuid, id: uuid }).parse(req.params);
-    const b = Pago.extend({ monto: z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido"), modo: z.enum(["PLAZO", "CUOTA"]) }).parse(req.body);
+    const b = Pago.extend({ monto: z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido"), modo: z.enum(["PLAZO", "CUOTA"]).optional() }).parse(req.body);
     const empresaId = empresaDe(req);
     await clienteDe(empresaId, clienteId);
+    // La empresa decide cómo se aplica (lo normal: cuota fija y se acorta el plazo); solo con «ELEGIR» vale lo que se pida en el abono
+    const cfgModo = (await config(pool, empresaId)).abonoCapitalModo;
+    b.modo = cfgModo === "ELEGIR" ? (b.modo ?? "PLAZO") : cfgModo;
     const r = await enTransaccion(async (c) => {
       await c.query("SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 FOR UPDATE", [clienteId, empresaId]);
       const p = await contratoActivo(c, id, clienteId);
@@ -247,18 +252,19 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
       const libres = e.calendario.filter((x) => new Decimal(x.pagado).isZero());
       if (!libres.length) throw new ErrorNegocio("No quedan cuotas sin pagar: lo que falta se paga como abono normal");
       let nuevas: { numero: number; monto: string }[];
-      try { nuevas = rebajarCuotas(libres, b.monto, b.modo); } catch (err) { throw new ErrorNegocio((err as Error).message); }
+      const modo = b.modo!;
+      try { nuevas = rebajarCuotas(libres, b.monto, modo); } catch (err) { throw new ErrorNegocio((err as Error).message); }
       for (const q of nuevas) {
         if (new Decimal(q.monto).isZero()) await c.query("DELETE FROM cxc_cuotas WHERE plan_id = $1 AND numero = $2", [id, q.numero]);
         else await c.query("UPDATE cxc_cuotas SET monto = $3 WHERE plan_id = $1 AND numero = $2", [id, q.numero, q.monto]);
       }
       const quedan = (await c.query<{ n: number }>("SELECT count(*)::int AS n FROM cxc_cuotas WHERE plan_id = $1", [id])).rows[0].n;
       const monto = new Decimal(b.monto);
-      const nota = `Abono a capital ${codigoContrato(p.numero)} (${b.modo === "PLAZO" ? "acorta el plazo" : "baja la cuota"})`;
+      const nota = `Abono a capital ${codigoContrato(p.numero)} (${modo === "PLAZO" ? "acorta el plazo" : "baja la cuota"})`;
       await c.query("UPDATE cxc_planes SET cuotas = $2, notas = COALESCE(notas || ' · ', '') || $3 WHERE id = $1", [id, quedan, `${nota}: RD$ ${monto.toFixed(2)} el ${hoyRD()}`]);
       const pago = await pagarFactura(c, p, empresaId, usuarioDe(req), monto, b, nota, true);
       if (quedan === 0 || (await estadoContrato(c, p, hoyRD(), false)).pagadoCompleto) await c.query("UPDATE cxc_planes SET estado = 'PAGADO', cerrado_en = now() WHERE id = $1", [id]);
-      return { ...pago, cuotasQuedan: quedan };
+      return { ...pago, cuotasQuedan: quedan, modo };
     });
     rep.code(201);
     return r;
