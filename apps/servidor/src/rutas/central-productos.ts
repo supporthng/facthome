@@ -569,7 +569,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     const r = await pool.query<{ t: string }>("SELECT tipo_negocio AS t FROM empresas WHERE id = $1", [empresaDe(req)]);
     return { tipoNegocio: r.rows[0]?.t ?? "TIENDA" };
   });
-  /** Módulos que la empresa enciende además de los de su tipo (hoy: SALON y BOUTIQUE). */
+  /** Módulos que la empresa enciende además de los de su tipo (hoy: BOUTIQUE). */
   app.get("/central/empresa/modulos", async (req) => {
     const r = await pool.query<{ t: string; m: string[] }>("SELECT tipo_negocio AS t, modulos_extra AS m FROM empresas WHERE id = $1", [empresaDe(req)]);
     const t = r.rows[0]?.t ?? "TIENDA";

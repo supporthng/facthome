@@ -163,7 +163,7 @@ async function aplicarEdicion(edicion: string | undefined) {
   const ed = edicionPorId(edicion);
   if (!ed) return;
   await pool.query("UPDATE empresas SET tipo_negocio = $1 WHERE tipo_negocio <> $1", [ed.tipoNegocio]).catch(() => {});
-  // Módulos propios de la edición (p. ej. Peluquería trae SALON encendido); lo que la empresa ya había encendido se conserva
+  // Módulos propios de la edición (p. ej. Boutique trae BOUTIQUE encendido); lo que la empresa ya había encendido se conserva
   const modulos = [...(ed.modulos ?? [])];
   if (modulos.length) await pool.query("UPDATE empresas SET modulos_extra = ARRAY(SELECT DISTINCT unnest(modulos_extra || $1::text[]))", [modulos]).catch(() => {});
 }
