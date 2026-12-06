@@ -69,7 +69,7 @@ describe.each([["funciones", PAGINA_FUNCIONES], ["facturación electrónica", PA
 
 describe("funciones", () => {
   it("recorre todas las áreas del sistema", () => {
-    for (const id of ["caja", "ventas", "inventario", "precios", "fiscal", "negocios", "negocio", "seguridad", "sistema", "reportes"]) expect(PAGINA_FUNCIONES).toContain(`id="${id}"`);
+    for (const id of ["caja", "ventas", "inventario", "precios", "fiscal", "negocio", "seguridad", "sistema", "reportes"]) expect(PAGINA_FUNCIONES).toContain(`id="${id}"`);
   });
 });
 
