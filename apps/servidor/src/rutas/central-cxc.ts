@@ -179,9 +179,11 @@ export async function rutasCentralCxc(app: FastifyInstance) {
     await clienteDe(empresaId, clienteId);
     const r = await enTransaccion(async (c) => {
       await c.query("SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 FOR UPDATE", [clienteId, empresaId]);
-      const m = (await c.query<{ sucursal_id: string; tipo: string; monto: string; venta_id: string | null; turno_id: string | null }>(
-        "SELECT sucursal_id, tipo, monto, venta_id, turno_id FROM cxc_movimientos WHERE id = $1 AND cliente_id = $2", [id, clienteId])).rows[0];
+      const m = (await c.query<{ sucursal_id: string; tipo: string; monto: string; venta_id: string | null; turno_id: string | null; plan_id: string | null }>(
+        "SELECT sucursal_id, tipo, monto, venta_id, turno_id, plan_id FROM cxc_movimientos WHERE id = $1 AND cliente_id = $2", [id, clienteId])).rows[0];
       if (!m || m.tipo !== "ABONO") throw new ErrorNegocio("Ese movimiento no es un abono de este cliente", 404);
+      // Un abono a capital ya rebajó las cuotas del contrato: anularlo dejaría el calendario mal. Se corrige con un ajuste.
+      if (m.plan_id) throw new ErrorNegocio("Este abono fue a capital y cambió las cuotas del contrato: corríjalo con Ajuste › Aumentar la deuda");
       if (m.turno_id) throw new ErrorNegocio("Este abono se cobró en una caja y forma parte del cuadre de su turno: no se puede anular desde aquí");
       if (!m.venta_id) throw new ErrorNegocio("Este abono no está ligado a una factura: para corregirlo use Ajuste › Aumentar la deuda");
       const marca = `Anulación del abono ${id}`;
