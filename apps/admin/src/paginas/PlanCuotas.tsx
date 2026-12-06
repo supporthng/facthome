@@ -20,6 +20,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
   const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
   const [financiar, setFinanciar] = useState(false);
   const [imprimir, setImprimir] = useState<Plan | null>(null);
+  const [pago, setPago] = useState<{ plan: Plan; tipo: "capital" | "saldar" } | null>(null);
   const activos = (r.datos ?? []).filter((p) => p.estado === "ACTIVO");
   const historial = (r.datos ?? []).filter((p) => p.estado !== "ACTIVO");
   const conDeudaGeneral = activos.some((p) => !p.ventaId);
@@ -59,6 +60,8 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
           </table>
           <div className="fila-acciones no-imprimir">
             <button className="boton chico" onClick={() => setImprimir(activo)}>Tabla de amortización</button>
+            {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "capital" })}>Abono a capital</button>}
+            {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "saldar" })}>Saldar contrato</button>}
             {puede("admin.cxc") && Number(activo.moraPorCobrar) > 0 && <button className="boton primario chico" onClick={() => mora(activo)}>Cobrar mora ({rd(activo.moraPorCobrar)})</button>}
             {puede("admin.cxc") && <button className="boton chico" onClick={() => cancelar(activo)}>Cancelar contrato</button>}
           </div>
@@ -68,7 +71,76 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
       {puede("admin.cxc") && Number(saldo) > 0 && !conDeudaGeneral && !financiar && <button className="boton chico no-imprimir" onClick={() => setFinanciar(true)}>Financiar deuda en un contrato</button>}
       {financiar && <FormFinanciar clienteId={clienteId} saldo={saldo} onCerrar={() => setFinanciar(false)} onListo={() => { setFinanciar(false); setMsg({ t: "Contrato creado. El interés ya está en el estado de cuenta.", tipo: "ok" }); cambio(); }} />}
       {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : "cancelado"})`).join(", ")}</p>}
+      {pago && <PagoContrato clienteId={clienteId} plan={pago.plan} tipo={pago.tipo} onCerrar={() => setPago(null)}
+        onListo={(t) => { setPago(null); setMsg({ t, tipo: "ok" }); cambio(); }} />}
       {imprimir && <TablaAmortizacion plan={imprimir} empresa={empresa} cliente={cliente} onCerrar={() => setImprimir(null)} />}
+    </div>
+  );
+}
+
+/** Abono a capital (acorta el plazo o baja la cuota) o cancelación anticipada (salda todo, con el interés completo) */
+function PagoContrato({ clienteId, plan, tipo, onCerrar, onListo }: { clienteId: string; plan: Plan; tipo: "capital" | "saldar"; onCerrar: () => void; onListo: (t: string) => void }) {
+  const saldar = useDatos<{ cuotas: string; moraPorCargar: string; total: string }>(tipo === "saldar" ? `/central/cxc/${clienteId}/planes/${plan.id}/saldar` : null);
+  const [monto, setMonto] = useState("");
+  const [modo, setModo] = useState<"PLAZO" | "CUOTA">("PLAZO");
+  const cfg = useDatos<{ abonoCapitalModo: "PLAZO" | "CUOTA" | "ELEGIR" }>(tipo === "capital" ? "/central/cxc/config/credito" : null);
+  const modoCfg = cfg.datos?.abonoCapitalModo ?? "PLAZO";
+  const [formaPago, setFormaPago] = useState("EFECTIVO");
+  const [referencia, setReferencia] = useState("");
+  const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const libres = plan.calendario.filter((c) => Number(c.pagado) === 0);
+  const maximo = libres.reduce((a, c) => a + Number(c.monto), 0);
+  const alDia = plan.vencidas === 0 && Number(plan.moraPorCobrar) === 0;
+  const pagar = async () => {
+    setError(""); setEnviando(true);
+    try {
+      const cuerpo = { formaPago, ...(referencia.trim() ? { referencia: referencia.trim() } : {}) };
+      const r = tipo === "capital"
+        ? await api<{ recibo: string; cuotasQuedan: number; modo?: string }>(`/central/cxc/${clienteId}/planes/${plan.id}/abono-capital`, { cuerpo: { ...cuerpo, monto: Number(monto).toFixed(2), ...(modoCfg === "ELEGIR" ? { modo } : {}) } })
+        : await api<{ recibo: string; cuotasQuedan?: number; modo?: string }>(`/central/cxc/${clienteId}/planes/${plan.id}/saldar`, { cuerpo: { ...cuerpo, monto: saldar.datos!.total } });
+      onListo(tipo === "capital"
+        ? `Abono a capital registrado (recibo ${r.recibo}). ${(r.modo ?? modo) === "PLAZO" ? `La cuota sigue igual; quedan ${r.cuotasQuedan ?? 0} cuotas.` : "Las cuotas que faltan bajaron."}`
+        : `Contrato ${plan.contrato} saldado (recibo ${r.recibo}).`);
+    } catch (e) { setError((e as Error).message); setEnviando(false); }
+  };
+  return (
+    <div className="fondo-modal" onMouseDown={onCerrar}>
+      <div className="modal" style={{ maxWidth: 520 }} onMouseDown={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>{tipo === "capital" ? "Abono a capital" : "Saldar contrato"} · {plan.contrato}</h3>
+        {tipo === "capital" ? (
+          !alDia ? <Aviso texto="El contrato tiene cuotas vencidas o mora por cobrar: póngalo al día antes de abonar a capital." /> : (
+            <>
+              <p className="suave pequeno" style={{ marginTop: 0 }}>El interés se cobra completo: el abono rebaja las cuotas que todavía no tienen nada pagado (hasta {rd(maximo)}).</p>
+              <label className="campo"><span>Monto</span><input inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value.replace(/[^\d.]/g, ""))} /></label>
+              {modoCfg === "ELEGIR" ? (
+                <div className="fila-acciones" style={{ marginTop: 4 }}>
+                  <label className="interruptor"><input type="radio" checked={modo === "PLAZO"} onChange={() => setModo("PLAZO")} /><span>Cuota fija, acortar el plazo</span></label>
+                  <label className="interruptor"><input type="radio" checked={modo === "CUOTA"} onChange={() => setModo("CUOTA")} /><span>Bajar la cuota (mismo plazo)</span></label>
+                </div>
+              ) : <p className="suave pequeno">{modoCfg === "PLAZO" ? "La cuota sigue igual: el abono rebaja desde la última cuota y el contrato termina antes." : "El plazo sigue igual: el abono baja las cuotas que faltan."}</p>}
+            </>
+          )
+        ) : (
+          saldar.datos ? (
+            <p style={{ marginTop: 0 }}>Para saldar hoy: <b>{rd(saldar.datos.total)}</b>
+              <span className="suave pequeno"><br />Todas las cuotas que faltan ({plan.calendario.filter((c) => Number(c.pendiente) > 0).length}), completas con su interés: pagar antes no da descuento{Number(saldar.datos.moraPorCargar) > 0 ? `, y ${rd(saldar.datos.moraPorCargar)} de mora` : ""}.</span></p>
+          ) : <Aviso texto={saldar.error} />
+        )}
+        <div className="fila-acciones" style={{ flexWrap: "wrap", alignItems: "end" }}>
+          <label className="campo"><span>Forma de pago</span>
+            <select value={formaPago} onChange={(e) => setFormaPago(e.target.value)}>
+              <option value="EFECTIVO">Efectivo</option><option value="TARJETA">Tarjeta</option><option value="TRANSFERENCIA">Transferencia</option><option value="CHEQUE">Cheque</option>
+            </select></label>
+          {formaPago !== "EFECTIVO" && <label className="campo"><span>Referencia</span><input value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>}
+        </div>
+        <Aviso texto={error} />
+        <div className="fila-acciones">
+          <button className="boton primario" disabled={enviando || (tipo === "capital" ? !alDia || !(Number(monto) > 0) || Number(monto) > maximo : !saldar.datos)} onClick={pagar}>
+            {tipo === "capital" ? "Registrar abono" : "Saldar"}</button>
+          <button className="boton" onClick={onCerrar}>Cancelar</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -189,14 +261,15 @@ function FormFinanciar({ clienteId, saldo, onCerrar, onListo }: { clienteId: str
 
 /** Configuración de la empresa: mora y planes predefinidos */
 export function ConfigCredito({ onCerrar }: { onCerrar: () => void }) {
-  const cfg = useDatos<{ moraPct: string; diasGracia: number }>("/central/cxc/config/credito");
+  const cfg = useDatos<{ moraPct: string; diasGracia: number; abonoCapitalModo: "PLAZO" | "CUOTA" | "ELEGIR" }>("/central/cxc/config/credito");
   const cat = useDatos<Catalogo[]>("/central/cxc/config/planes");
   const [mora, setMora] = useState<string | null>(null);
   const [gracia, setGracia] = useState<string | null>(null);
+  const [modoCap, setModoCap] = useState<string | null>(null);
   const [nuevo, setNuevo] = useState({ nombre: "", cuotas: "", frecuencia: "MENSUAL" as Catalogo["frecuencia"], interesPct: "" });
   const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
   const guardarMora = async () => {
-    try { await api("/central/cxc/config/credito", { metodo: "PUT", cuerpo: { moraPct: Number(mora ?? cfg.datos?.moraPct ?? 0), diasGracia: Number(gracia ?? cfg.datos?.diasGracia ?? 0) } }); setMsg({ t: "Mora guardada. Aplica a los planes nuevos.", tipo: "ok" }); cfg.recargar(); }
+    try { await api("/central/cxc/config/credito", { metodo: "PUT", cuerpo: { moraPct: Number(mora ?? cfg.datos?.moraPct ?? 0), diasGracia: Number(gracia ?? cfg.datos?.diasGracia ?? 0), abonoCapitalModo: modoCap ?? cfg.datos?.abonoCapitalModo ?? "PLAZO" } }); setMsg({ t: "Guardado. La mora aplica a los contratos nuevos; el abono a capital, desde ya.", tipo: "ok" }); cfg.recargar(); }
     catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
   };
   const agregar = async () => {
@@ -216,6 +289,12 @@ export function ConfigCredito({ onCerrar }: { onCerrar: () => void }) {
         <div className="fila-acciones" style={{ alignItems: "end", flexWrap: "wrap" }}>
           <label className="campo"><span>% mensual sobre lo vencido</span><input inputMode="decimal" value={mora ?? cfg.datos?.moraPct ?? ""} onChange={(e) => setMora(e.target.value.replace(/[^\d.]/g, ""))} style={{ width: 120 }} /></label>
           <label className="campo"><span>Días de gracia</span><input inputMode="numeric" value={gracia ?? String(cfg.datos?.diasGracia ?? "")} onChange={(e) => setGracia(e.target.value.replace(/\D/g, ""))} style={{ width: 90 }} /></label>
+          <label className="campo"><span>Abono a capital</span>
+            <select value={modoCap ?? cfg.datos?.abonoCapitalModo ?? "PLAZO"} onChange={(e) => setModoCap(e.target.value)}>
+              <option value="PLAZO">Cuota fija, se acorta el plazo</option>
+              <option value="CUOTA">Mismo plazo, baja la cuota</option>
+              <option value="ELEGIR">Se elige en cada abono</option>
+            </select></label>
           <button className="boton primario" onClick={guardarMora}>Guardar</button>
         </div>
         <p className="suave pequeno">0 = no cobrar mora. Se calcula por día sobre la cuota vencida y se carga al estado de cuenta con «Cobrar mora». Aplica a los planes nuevos.</p>

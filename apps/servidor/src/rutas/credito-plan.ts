@@ -55,3 +55,31 @@ export function estadoCuotas(cuotas: (CuotaPlan & { moraCobrada?: string })[], p
     };
   });
 }
+
+/**
+ * Abono a capital: rebaja las cuotas que todavía no tienen nada pagado (el interés se cobra completo, solo cambia el calendario).
+ *  · PLAZO: rebaja desde la última hacia atrás; las que quedan en cero desaparecen (termina antes).
+ *  · CUOTA: reparte la rebaja por igual entre esas cuotas (mismo plazo, cuotas más bajas); el centavo que sobra va en la última.
+ * Devuelve el monto nuevo de cada cuota (0 = se elimina).
+ */
+export function rebajarCuotas(cuotas: { numero: number; monto: Decimal.Value }[], abono: Decimal.Value, modo: "PLAZO" | "CUOTA"): { numero: number; monto: string }[] {
+  const a = r2(dec(abono));
+  const total = cuotas.reduce((s, c) => s.plus(c.monto), dec(0));
+  if (a.lte(0)) throw new Error("El abono debe ser mayor que cero");
+  if (a.gt(total)) throw new Error(`Las cuotas sin pagar suman ${total.toFixed(2)}: el abono no puede ser mayor`);
+  if (modo === "PLAZO") {
+    let resto = a;
+    const out = cuotas.map((c) => ({ numero: c.numero, monto: dec(c.monto) }));
+    for (let i = out.length - 1; i >= 0 && resto.gt(0); i--) {
+      const quita = Decimal.min(resto, out[i]!.monto);
+      out[i]!.monto = out[i]!.monto.minus(quita);
+      resto = resto.minus(quita);
+    }
+    return out.map((c) => ({ numero: c.numero, monto: c.monto.toFixed(2) }));
+  }
+  const n = cuotas.length;
+  const parte = a.div(n).toDecimalPlaces(2, Decimal.ROUND_DOWN);
+  const out = cuotas.map((c, i) => ({ numero: c.numero, monto: dec(c.monto).minus(i === n - 1 ? a.minus(parte.mul(n - 1)) : parte) }));
+  if (out.some((c) => c.monto.lte(0))) throw new Error("El abono deja alguna cuota en cero: use «Acortar el plazo»");
+  return out.map((c) => ({ numero: c.numero, monto: c.monto.toFixed(2) }));
+}

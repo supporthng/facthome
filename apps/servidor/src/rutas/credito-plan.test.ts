@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarCuotas, estadoCuotas, sumarPeriodos } from "./credito-plan.js";
+import { armarCuotas, estadoCuotas, rebajarCuotas, sumarPeriodos } from "./credito-plan.js";
 
 describe("fechas de las cuotas", () => {
   it("mensual ajusta al último día del mes", () => {
@@ -51,5 +51,19 @@ describe("estado de las cuotas y mora", () => {
   });
   it("sin mora configurada no hay recargo", () => {
     expect(estadoCuotas(cuotas, "0", "2026-11-16", "0", 0)[0]!.moraDevengada).toBe("0.00");
+  });
+});
+
+describe("abono a capital", () => {
+  const cuotas = [{ numero: 3, monto: "3000.00" }, { numero: 4, monto: "3000.00" }, { numero: 5, monto: "3000.00" }];
+  it("acortar el plazo rebaja desde la última", () => {
+    expect(rebajarCuotas(cuotas, "4000", "PLAZO")).toEqual([{ numero: 3, monto: "3000.00" }, { numero: 4, monto: "2000.00" }, { numero: 5, monto: "0.00" }]);
+  });
+  it("bajar la cuota reparte por igual y el centavo va en la última", () => {
+    expect(rebajarCuotas(cuotas, "1000", "CUOTA")).toEqual([{ numero: 3, monto: "2666.67" }, { numero: 4, monto: "2666.67" }, { numero: 5, monto: "2666.66" }]);
+  });
+  it("no pasa de lo que falta ni deja cuotas en cero al bajar la cuota", () => {
+    expect(() => rebajarCuotas(cuotas, "9000.01", "PLAZO")).toThrow();
+    expect(() => rebajarCuotas(cuotas, "9000", "CUOTA")).toThrow();
   });
 });
