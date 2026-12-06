@@ -437,6 +437,19 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       WHERE u.empresa_id = $1 AND u.activo AND r.permisos && ARRAY['*','admin.vender','admin.facturas']::text[] ORDER BY u.nombre`, [empresaDe(req)])).rows;
   for (const u of ["/central/facturas/vendedores", "/central/ventas/vendedores"]) app.get(u, vendedores);
 
+  /** Cargos que se agregan a la factura con un botón (flete, armado): el servicio, su precio de lista y, si es de precio libre, su rango */
+  const cargos = async (req: any) => (await pool.query(
+    `SELECT c.tipo, pr.id AS "presentacionId", p.nombre, p.precio_variable AS "precioVariable",
+            p.precio_variable_min::text AS "precioMin", p.precio_variable_max::text AS "precioMax",
+            (SELECT x.precio::text FROM precios x JOIN listas_precio lp ON lp.id = x.lista_precio_id AND lp.es_predeterminada
+              WHERE x.presentacion_id = pr.id AND x.activo AND x.sucursal_id IS NULL LIMIT 1) AS precio
+       FROM empresas e
+       CROSS JOIN LATERAL (VALUES ('FLETE', e.cargo_flete_id), ('ARMADO', e.cargo_armado_id)) c(tipo, producto_id)
+       JOIN productos p ON p.id = c.producto_id AND p.activo
+       JOIN presentaciones pr ON pr.producto_id = p.id AND pr.es_principal
+      WHERE e.id = $1 ORDER BY c.tipo DESC`, [empresaDe(req)])).rows;
+  for (const u of ["/central/facturas/cargos", "/central/ventas/cargos"]) app.get(u, cargos);
+
   /** Precios e ITBIS de lo que se va a facturar (con los precios del nivel del cliente) */
   const cotizarFactura = async (req: any) => {
     const b = z.object({ cajaId: uuid, clienteId: uuid.optional(), items: ItemsSchema, descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional() }).parse(req.body);

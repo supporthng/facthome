@@ -15,7 +15,9 @@ interface Cotizacion {
   subtotal: string; descuento: string; itbis: string; total: string;
   lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; bruto?: string; descuento?: string; descuentoGeneral?: string; itbis?: string; total: string }[];
 }
-interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string }
+interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string;
+  /** producto de precio libre dentro de un rango (flete, armado…): el precio se escribe en la línea y es obligatorio */ precioVar?: { min: string | null; max: string | null };
+  /** la línea es un cargo de la factura */ cargo?: "FLETE" | "ARMADO" }
 interface PrevPlazos { plan: { nombre: string; cuotas: number; frecuencia: string; interesPct: string }; total: string; inicial: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string; excepciones: string[]; puedeAprobar: boolean }
 interface PagoF { id: string; forma: (typeof FORMAS)[number][0]; monto: string; recibido: string; referencia: string }
 
@@ -98,10 +100,21 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     setVendedor(v);
   };
   const variosVendedores = (vendedores.datos?.length ?? 0) > 1;
+  // Cargos de la factura (flete, armado): servicios que la empresa eligió en Datos de la empresa; se agregan con un botón
+  const cargos = useDatos<{ tipo: "FLETE" | "ARMADO"; presentacionId: string; nombre: string; precio: string | null; precioVariable: boolean; precioMin: string | null; precioMax: string | null }[]>(`${base}/cargos`);
+  const agregarCargo = (c: NonNullable<typeof cargos.datos>[number]) => {
+    if (lineas.some((l) => l.presentacionId === c.presentacionId)) return;
+    const clave = crypto.randomUUID();
+    setLineas((ls) => [...ls, { clave, presentacionId: c.presentacionId, nombre: c.nombre, cantidad: "1", descuento: "", usaSeries: false, series: "", vendedorId: vendedor, cargo: c.tipo,
+      precio: c.precioVariable && n(c.precio) > 0 ? String(n(c.precio)) : "", ...(c.precioVariable ? { precioVar: { min: c.precioMin, max: c.precioMax } } : {}) }]);
+  };
 
-  useEffect(() => { // las líneas copiadas no saben si su producto pide series: se completa cuando carga el catálogo
+  useEffect(() => { // las líneas copiadas no saben si su producto pide series o es de precio libre: se completa cuando carga el catálogo
     if (!duplicarDe || productos.length === 0) return;
-    setLineas((ls) => ls.map((l) => (l.usaSeries ? l : { ...l, usaSeries: !!productos.find((x) => x.presentaciones.some((pr) => pr.id === l.presentacionId))?.usaSeries })));
+    setLineas((ls) => ls.map((l) => {
+      const p = productos.find((x) => x.presentaciones.some((pr) => pr.id === l.presentacionId));
+      return { ...l, usaSeries: l.usaSeries || !!p?.usaSeries, ...(p?.precioVariable && !l.precioVar ? { precioVar: { min: p.precioMin ?? null, max: p.precioMax ?? null } } : {}) };
+    }));
   }, [productos, duplicarDe]);
   useEffect(() => { if (!cajaId && cajas.datos?.[0]) setCajaId(cajas.datos[0].cajaId); }, [cajas.datos, cajaId]);
 
@@ -116,7 +129,8 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const baseGeneral = (cot?.lineas ?? []).reduce((a, c) => a + n(c.bruto) - n(c.descuento) + n(c.descuentoGeneral), 0);
   const montoGeneral = puedeDescuento ? Math.round((descGenPct ? baseGeneral * Math.min(100, n(descGen)) / 100 : n(descGen)) * 100) / 100 : 0;
   const general = () => (montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {});
-  const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}), ...(puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
+  const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}),
+    ...(l.precioVar ? (n(l.precio) > 0 ? { precioVariable: n(l.precio).toFixed(2) } : {}) : puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
   // Precios del servidor: se recalculan al cambiar productos, cantidades o cliente
   useEffect(() => {
     if (!cajaId || !validas.length) { setCot(null); setErrCot(""); return; }
@@ -143,7 +157,8 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     const ya = lineas.find((l) => l.presentacionId === presentacionId);
     if (ya) { setLineas((ls) => ls.map((l) => (l.clave === ya.clave ? { ...l, cantidad: String(n(l.cantidad) + 1) } : l))); return; }
     const clave = crypto.randomUUID();
-    setLineas((ls) => [...ls, { clave, presentacionId, nombre: `${p.nombre}${pr.nombre !== "Unidad" ? ` · ${pr.nombre}` : ""}`, cantidad: "1", descuento: "", precio: "", usaSeries: !!p.usaSeries, series: "", vendedorId: vendedor }]);
+    setLineas((ls) => [...ls, { clave, presentacionId, nombre: `${p.nombre}${pr.nombre !== "Unidad" ? ` · ${pr.nombre}` : ""}`, cantidad: "1", descuento: "", precio: "", usaSeries: !!p.usaSeries, series: "", vendedorId: vendedor,
+      ...(p.precioVariable ? { precioVar: { min: p.precioMin ?? null, max: p.precioMax ?? null } } : {}) }]);
     setFoco(clave);
   };
 
@@ -156,7 +171,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const pagado = pagos.reduce((a, p) => a + montoDe(p), 0);
   const falta = Math.round((aCobrar - pagado) * 100) / 100;
   const hayDescuento = lineas.some((l) => n(l.descuento) > 0) || montoGeneral > 0;
-  const hayPrecioLibre = puedeLibre && lineas.some((l) => n(l.precio) > 0);
+  const hayPrecioLibre = puedeLibre && lineas.some((l) => !l.precioVar && n(l.precio) > 0);
   const cajaSel = cajas.datos?.find((c) => c.cajaId === cajaId);
   // Crédito a plazos: si parte del cobro queda a crédito, se puede financiar en cuotas con un plan predefinido
   const planes = useDatos<{ id: string; nombre: string; cuotas: number; frecuencia: string; interesPct: string; activo: boolean }[]>(puede("admin.cxc") ? "/central/cxc/config/planes" : null);
@@ -452,7 +467,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       {abriendoTurno && <div className="panel"><MiTurno onCambio={() => { void cajasTodas.recargar(); void miTurno.recargar(); }} /></div>}
 
       <section className="nv-lineas" aria-label="Productos de la venta">
-        <div className="nv-buscar"><BuscadorLinea inputRef={buscarRef} onElegir={agregar} /><span className="suave">{validas.length} {validas.length === 1 ? "línea" : "líneas"}</span></div>
+        <div className="nv-buscar"><BuscadorLinea inputRef={buscarRef} onElegir={agregar} />
+          {(cargos.datos ?? []).map((c) => (
+            <button key={c.tipo} className="boton chico" disabled={lineas.some((l) => l.presentacionId === c.presentacionId)} onClick={() => agregarCargo(c)}
+              title={c.precioVariable ? "El monto se escribe en la línea" : c.precio ? rd(c.precio) : undefined}>＋ {c.tipo === "FLETE" ? "Flete" : "Armado"}</button>
+          ))}
+          <span className="suave">{validas.length} {validas.length === 1 ? "línea" : "líneas"}</span></div>
         {!lineas.length ? <div className="nv-vacio"><b>Todavía no hay productos</b><span className="suave">Escriba el nombre, el código o la serie arriba y presione Enter para agregarlo.</span></div> : (
           <div className="tabla-contenedor"><table className="tabla nv-tabla">
             <thead><tr><th>#</th><th>Producto</th><th>Código</th><th className="der">Cant.</th><th className="der">Precio{puedeLibre ? " (editable)" : ""}</th>{puedeDescuento && <th className="der">Desc. RD$</th>}{variosVendedores && <th>Vendedor</th>}<th className="der">ITBIS</th><th className="der">Total</th><th /></tr></thead>
@@ -461,7 +481,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
               return (
                 <tr key={l.clave}>
                   <td className="suave">{i + 1}</td>
-                  <td><b>{l.nombre}</b>
+                  <td><b>{l.nombre}</b>{l.cargo && <span className="pastilla" style={{ marginLeft: 6 }}>Cargo</span>}
                     {l.usaSeries && <textarea rows={Math.min(4, Math.max(1, n(l.cantidad)))} value={l.series} placeholder={`Serie (${n(l.cantidad)}): una por renglón o separadas por coma`}
                       style={{ display: "block", width: "100%", marginTop: 4 }} aria-label="Series"
                       onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, series: e.target.value.toUpperCase() } : x)))} />}
@@ -471,7 +491,11 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                     ref={(el) => { if (el) cantRefs.current.set(l.clave, el); else cantRefs.current.delete(l.clave); }}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); buscarRef.current?.focus(); } }}
                     onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, cantidad: limpiar(e.target.value) } : x)))} /></td>
-                  {puedeLibre
+                  {l.precioVar
+                    ? <td className="der" style={{ width: 130 }}><input className="numero" inputMode="decimal" value={l.precio} placeholder="Escriba el precio" aria-label={`Precio de ${l.nombre}`}
+                        title={l.precioVar.min || l.precioVar.max ? `Entre ${rd(l.precioVar.min ?? 0)} y ${rd(l.precioVar.max ?? 0)}` : undefined}
+                        onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, precio: limpiar(e.target.value) } : x)))} /></td>
+                    : puedeLibre
                     ? <td className="der" style={{ width: 130 }}><input className="numero" inputMode="decimal" value={l.precio} placeholder={c?.precio ? n(c.precio).toFixed(2) : "…"} aria-label="Precio"
                         onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, precio: limpiar(e.target.value) } : x)))} /></td>
                     : <td className="der">{c?.precio ? rd(c.precio) : "…"}</td>}

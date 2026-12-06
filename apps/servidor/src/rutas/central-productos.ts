@@ -584,6 +584,21 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     await pool.query("UPDATE empresas SET una_sola_persona = $2 WHERE id = $1", [empresaDe(req), activo]);
     return { activo };
   });
+  /** Cargos de la factura: qué servicio del catálogo es el flete y cuál el armado (vacío = sin ese cargo) */
+  app.get("/central/empresa/cargos", async (req) => {
+    const r = await pool.query<{ f: string | null; a: string | null }>("SELECT cargo_flete_id AS f, cargo_armado_id AS a FROM empresas WHERE id = $1", [empresaDe(req)]);
+    return { fleteId: r.rows[0]?.f ?? null, armadoId: r.rows[0]?.a ?? null };
+  });
+  app.put("/central/empresa/cargos", async (req) => {
+    const b = z.object({ fleteId: uuid.nullable(), armadoId: uuid.nullable() }).parse(req.body);
+    for (const [id, que] of [[b.fleteId, "flete"], [b.armadoId, "armado"]] as const) {
+      if (!id) continue;
+      const ok = await pool.query("SELECT 1 FROM productos WHERE id = $1 AND empresa_id = $2 AND tipo = 'SERVICIO'", [id, empresaDe(req)]);
+      if (!ok.rowCount) throw new ErrorNegocio(`El ${que} debe ser un servicio del catálogo de esta empresa`);
+    }
+    await pool.query("UPDATE empresas SET cargo_flete_id = $2, cargo_armado_id = $3 WHERE id = $1", [empresaDe(req), b.fleteId, b.armadoId]);
+    return b;
+  });
   /** El tipo de negocio lo fijan el instalador y la licencia: el cliente no lo cambia. Soporte puede abrirlo con PERMITIR_CAMBIO_TIPO_NEGOCIO=1 en el .env. */
   app.put("/central/empresa/tipo-negocio", async (req) => {
     if (process.env.PERMITIR_CAMBIO_TIPO_NEGOCIO !== "1") throw new ErrorNegocio("El tipo de negocio lo define la instalación y su licencia: no se cambia desde aquí. Si necesita otro, comuníquese con FactHome.", 403);
