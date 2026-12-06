@@ -86,7 +86,6 @@ const AREAS: Area[] = [
       { i: "🍽️", t: "Cuentas abiertas y dividir la cuenta", d: "Una cuenta por mesa o por cliente; divida antes o después: en partes iguales, por montos o por producto." },
       { i: "🍸", t: "Comandas a la barra y la cocina", d: "Cada estación recibe solo lo suyo, en pantalla o impreso. El bartender marca «Listo»." },
       { i: "🧾", t: "Propina legal del 10 %", d: "Se calcula sobre el consumo sin ITBIS, se cobra aparte del comprobante y sale en el ticket y el cierre." },
-      { i: "🥃", t: "Botellas y tragos", d: "Venda la botella o por tragos y dobles; el inventario se descuenta solo." },
       { i: "🎟️", t: "Entradas, aforo y vales", d: "Cobre la entrada, sepa cuánta gente hay adentro y canjee vales de consumo en la barra." },
       { i: "🛡️", t: "Control de cortesías y anulaciones", d: "Piden PIN de supervisor y motivo, y quedan en un reporte por noche." },
     ],

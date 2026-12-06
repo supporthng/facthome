@@ -92,7 +92,6 @@ ${cabecera("inicio")}
     <div class="tarj"><div class="ic">🍽️</div><h3>Cuentas abiertas y dividir la cuenta</h3><p>Una cuenta por mesa o por cliente. Se divide antes de pedir (cada persona con lo suyo) o después: en partes iguales, por montos o por producto, y cada quien paga con su tarjeta.</p></div>
     <div class="tarj"><div class="ic">🍸</div><h3>Comandas a la barra y a la cocina</h3><p>Al enviar el pedido, cada estación recibe solo lo suyo: en una pantalla con la cola de pedidos o impreso. El bartender marca «Listo» y no se pierde nada.</p></div>
     <div class="tarj"><div class="ic">🧾</div><h3>Propina legal del 10 %</h3><p>Se calcula sobre el consumo sin ITBIS y se cobra aparte del comprobante, con su detalle en el ticket y en el cierre de caja.</p></div>
-    <div class="tarj"><div class="ic">🥃</div><h3>Botellas y tragos del mismo inventario</h3><p>Venda la botella cerrada o por tragos y dobles; el inventario se descuenta solo, sin llevar dos conteos.</p></div>
     <div class="tarj"><div class="ic">🎟️</div><h3>Entradas, aforo y vales</h3><p>Cobre la entrada, sepa cuánta gente hay adentro y entregue vales de consumo incluido que se canjean en la barra.</p></div>
     <div class="tarj"><div class="ic">🛡️</div><h3>Control de cortesías y anulaciones</h3><p>Las cortesías y lo anulado después de enviarlo a la barra piden PIN de supervisor y motivo, y quedan en un reporte por noche.</p></div>
   </div>
