@@ -18,11 +18,11 @@ export const PAGINA_WEB = /* html */ `<!doctype html>
 <meta property="og:site_name" content="FactHome">
 <meta property="og:locale" content="es_DO">
 <meta property="og:title" content="FactHome · Punto de venta y facturación electrónica e-CF">
-<meta property="og:description" content="Caja rápida, e-CF de la DGII, inventario y varias sucursales. Para tiendas, restaurantes, bares y discotecas. Sigue vendiendo aunque se caiga el internet.">
+<meta property="og:description" content="Caja rápida, e-CF de la DGII, inventario y varias sucursales. Para mueblerías, tiendas de electrodomésticos y tiendas en general. Sigue vendiendo aunque se caiga el internet.">
 <meta property="og:url" content="__BASE__/">
 <meta property="og:image" content="__BASE__/iconos/facthome-512.png">
 <meta name="twitter:card" content="summary">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FactHome","applicationCategory":"BusinessApplication","operatingSystem":"Windows, Android, Web","inLanguage":"es-DO","description":"Punto de venta con facturación electrónica e-CF de la DGII, inventario y varias sucursales para tiendas, restaurantes, bares y discotecas en República Dominicana.","url":"__BASE__/"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FactHome","applicationCategory":"BusinessApplication","operatingSystem":"Windows, Android, Web","inLanguage":"es-DO","description":"Punto de venta con facturación electrónica e-CF de la DGII, inventario y varias sucursales para mueblerías, tiendas de electrodomésticos y tiendas en general en República Dominicana.","url":"__BASE__/"}</script>
 <meta name="description" content="FactHome: caja rápida, facturación electrónica e-CF de la DGII, inventario y varias sucursales en un solo panel. Funciona también sin internet.">
 <meta name="theme-color" content="#0b1218">
 <link rel="icon" href="/favicon.ico">
@@ -86,17 +86,6 @@ ${cabecera("inicio")}
   <p style="margin-top:22px"><a class="btn o" href="/facturacion-electronica">Conocer la facturación electrónica</a></p>
 </div></section>
 
-<section id="negocios" style="padding-top:0"><div class="cont">
-  <div class="tit"><small>Restaurantes, bares y discotecas</small><h2>También para negocios de mesas y barras</h2><p>Todo lo de la tienda, más lo que se necesita cuando se atiende por mesa, por barra o en una noche de mucha gente. Se activa solo para los negocios que lo usan.</p></div>
-  <div class="rejilla tres">
-    <div class="tarj"><div class="ic">🍽️</div><h3>Cuentas abiertas y dividir la cuenta</h3><p>Una cuenta por mesa o por cliente. Se divide antes de pedir (cada persona con lo suyo) o después: en partes iguales, por montos o por producto, y cada quien paga con su tarjeta.</p></div>
-    <div class="tarj"><div class="ic">🍸</div><h3>Comandas a la barra y a la cocina</h3><p>Al enviar el pedido, cada estación recibe solo lo suyo: en una pantalla con la cola de pedidos o impreso. El bartender marca «Listo» y no se pierde nada.</p></div>
-    <div class="tarj"><div class="ic">🧾</div><h3>Propina legal del 10 %</h3><p>Se calcula sobre el consumo sin ITBIS y se cobra aparte del comprobante, con su detalle en el ticket y en el cierre de caja.</p></div>
-    <div class="tarj"><div class="ic">🎟️</div><h3>Entradas, aforo y vales</h3><p>Cobre la entrada, sepa cuánta gente hay adentro y entregue vales de consumo incluido que se canjean en la barra.</p></div>
-    <div class="tarj"><div class="ic">🛡️</div><h3>Control de cortesías y anulaciones</h3><p>Las cortesías y lo anulado después de enviarlo a la barra piden PIN de supervisor y motivo, y quedan en un reporte por noche.</p></div>
-  </div>
-</div></section>
-
 <section id="pantallas" style="padding-top:0"><div class="cont">
   <div class="tit"><small>El sistema por dentro</small><h2>Sus pantallas principales</h2><p>Así se ven los módulos que usará cada día. Con datos de ejemplo.</p></div>
   <div class="tabs" role="tablist"><button type="button" class=on data-t="caja">Caja</button><button type="button" data-t="panel">Panel</button><button type="button" data-t="inventario">Inventario</button><button type="button" data-t="ecf">Facturación electrónica</button><button type="button" data-t="clientes">Clientes y crédito</button><button type="button" data-t="precios">Verificador</button></div>
@@ -134,7 +123,6 @@ ${cabecera("inicio")}
   <div class="faq">
     <details><summary>¿Funciona si se cae el internet?</summary><p>Sí. Cada tienda trabaja con su propio servidor, así que las cajas siguen vendiendo sin internet. Cuando vuelve la conexión, las ventas y los comprobantes se sincronizan solos.</p></details>
     <details><summary>¿Qué necesito para facturar electrónicamente (e-CF)?</summary><p>Estar habilitado como emisor electrónico ante la DGII y tener el certificado digital (archivo .p12) de una entidad certificadora autorizada. Dentro de la administración hay una guía paso a paso de la certificación, y FactHome firma y envía los comprobantes por usted.</p></details>
-    <details><summary>¿Sirve para un restaurante, un bar o una discoteca?</summary><p>Sí. Además de lo de la tienda, tiene cuentas por mesa con división de cuenta, comandas a la barra y la cocina, propina legal, botellas y tragos, entradas con aforo y control de cortesías. Se activa solo para los negocios que lo necesitan, sin cambiar la caja de una tienda.</p></details>
     <details><summary>¿Qué impresoras puedo usar?</summary><p>Tickets en papel de 58 mm y de 80 mm, y facturas en hoja media carta o carta (8½ × 11). Pueden llevar el logo y los datos de su negocio.</p></details>
     <details><summary>¿Pueden vender mis vendedores desde su celular o su PC?</summary><p>Sí. Con FactHome Vendedor (Windows y Android) cada vendedor arma la venta con los precios del cliente y la envía a la caja, donde el cajero cobra y se emite el comprobante.</p></details>
     <details><summary>¿Puedo pasar mis productos desde otro sistema?</summary><p>Sí. Puede importar su inventario desde un archivo de Excel o CSV: usted indica qué columna es cada dato y el sistema revisa antes de cargarlo.</p></details>

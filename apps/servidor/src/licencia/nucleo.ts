@@ -39,7 +39,7 @@ export interface DatosLicencia {
   cajas?: number;            // máximo de cajas de venta por sucursal (según el plan); ausente = sin límite
   modulos: string[];
   plan?: string;             // nombre del plan contratado (informativo)
-  edicion?: string;          // edición por tipo de negocio (MUEBLERIA, BAR_RESTAURANTE…); ausente = FactHome estándar
+  edicion?: string;          // edición por tipo de negocio (MUEBLERIA…); ausente = FactHome estándar
   emitida: string;           // ISO
   vence: string;             // AAAA-MM-DD (incluido)
 }

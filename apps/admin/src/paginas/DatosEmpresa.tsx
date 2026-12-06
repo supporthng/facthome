@@ -56,11 +56,7 @@ export function DatosEmpresa() {
 }
 
 const TIPOS: [string, string][] = [
-  ["TIENDA", "Abarrotes, supermercados y licorerías (venta directa en caja)"],
-  ["RESTAURANTE", "Restaurante"],
-  ["BAR", "Bar"],
-  ["DISCOTECA", "Discoteca"],
-  ["COMIDA_RAPIDA", "Comida rápida"],
+  ["TIENDA", "Tienda general (supermercado, ferretería, ropa…; venta directa en caja)"],
   ["MUEBLERIA", "Mueblería y electrodomésticos (venta a plazos, apartados y entregas)"],
 ];
 
@@ -84,28 +80,17 @@ function ModulosExtra() {
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { api<{ tipoNegocio: string; extra: string[]; activos: string[] }>("/central/empresa/modulos").then(setD).catch(() => setD(null)); }, []);
   if (!d) return null;
-  const mesasDelTipo = ["RESTAURANTE", "BAR", "DISCOTECA", "COMIDA_RAPIDA"].includes(d.tipoNegocio);
   const cambiar = async (modulo: string, v: boolean) => {
     setMsg(null);
     const extra = v ? [...new Set([...d.extra, modulo])] : d.extra.filter((m) => m !== modulo);
     try {
       const r = await api<{ extra: string[] }>("/central/empresa/modulos", { metodo: "PUT", cuerpo: { extra } });
-      setD({ ...d, extra: r.extra, activos: v ? [...new Set([...d.activos, modulo])] : d.activos.filter((m) => m !== modulo || (modulo === "MESAS" && mesasDelTipo)) });
+      setD({ ...d, extra: r.extra, activos: v ? [...new Set([...d.activos, modulo])] : d.activos.filter((m) => m !== modulo) });
       window.dispatchEvent(new Event("facthome:modulos"));
     } catch (e) { setMsg((e as Error).message); }
   };
   return (
     <>
-      {!mesasDelTipo && (
-        <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
-          <h3 style={{ marginTop: 0 }}>Cafetería o lounge</h3>
-          <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input type="checkbox" checked={d.extra.includes("MESAS")} onChange={(e) => void cambiar("MESAS", e.target.checked)} />
-            <span>Este negocio también vende comida y bebida (cuentas abiertas, comandas a barra y cocina, pre-cuenta y propina)</span>
-          </label>
-          <p className="suave" style={{ margin: "6px 0 0" }}>Enciende en la caja «Mesas y cuentas» y «Barra». El resto del negocio sigue igual. La propina legal solo se aplica a lo que se consume en el local.</p>
-        </div>
-      )}
       <div className="tarjeta" style={{ maxWidth: 860, marginTop: 14 }}>
         <h3 style={{ marginTop: 0 }}>Peluquería, barbería, uñas o spa</h3>
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}>

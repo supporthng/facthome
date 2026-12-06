@@ -4,7 +4,6 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { contextoCaja } from "../contexto.js";
-import { esNegocioDeMesas } from "@facthome/compartido";
 import { leerToken } from "../sesion.js";
 import { usuarioVigente } from "./sesion.js";
 import { FORMAS_CONTADAS, diferenciaCierre, efectivoContado, efectivoEsperado, esperadoPorForma } from "./cuadre.js";
@@ -199,12 +198,8 @@ export async function rutasCierre(app: FastifyInstance) {
     const { fecha } = z.object({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).parse(req.query);
     const quien = await quienVe(req, cajaId);
     const soloMio = quien.todos ? null : quien.usuarioId;
-    // Bares y discotecas: la jornada (la noche) termina a las 6:00 a. m.; de madrugada, «hoy» sigue siendo la noche que empezó ayer.
-    // Las tiendas siguen con el día de calendario.
-    const ctxDia = await contextoCaja(cajaId);
-    const tn = (await pool.query<{ t: string }>("SELECT tipo_negocio AS t FROM empresas WHERE id = $1", [ctxDia.empresaId])).rows[0]?.t ?? "TIENDA";
-    const desfaseH = esNegocioDeMesas(tn) ? 6 : 0; // los negocios de noche cierran el día a las 6 a. m.
-    const hoy = (await pool.query<{ d: string }>("SELECT ((now() AT TIME ZONE 'America/Santo_Domingo') - make_interval(hours => $1))::date::text AS d", [desfaseH])).rows[0].d;
+    // El día es el de calendario en Santo Domingo
+    const hoy = (await pool.query<{ d: string }>("SELECT (now() AT TIME ZONE 'America/Santo_Domingo')::date::text AS d")).rows[0].d;
     const fechaDia = fecha ?? hoy;
     const r = await pool.query(
       `SELECT t.id, u.nombre AS cajero, t.estado, t.abierto_en AS "abiertoEn", t.cerrado_en AS "cerradoEn",

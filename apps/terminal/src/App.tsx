@@ -20,7 +20,7 @@ export interface ConfigCaja {
   empresa: string;
   rnc: string;
   modulos: { delivery: { activo: boolean } };
-  /** TIENDA (por defecto) o RESTAURANTE, BAR, DISCOTECA, COMIDA_RAPIDA: activa las cuentas abiertas */
+  /** TIENDA (por defecto) o MUEBLERIA */
   tipoNegocio?: string;
   modulosExtra?: string[];
   /** Funciones de Seguridad que cambian la pantalla de venta */

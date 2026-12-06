@@ -134,7 +134,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
   ];
   var CLIENTES = [
     { n: "Colmado Don Pepe", rnc: "131-45678-1", tel: "809-555-0101", lim: 50000, saldo: 18450, mov: [["02 nov", "Factura E320000014", 12300], ["28 oct", "Abono", -5000], ["20 oct", "Factura E320000009", 11150]] },
-    { n: "Restaurante La Esquina", rnc: "101-23456-7", tel: "809-555-0145", lim: 100000, saldo: 0, mov: [["30 oct", "Abono", -42000], ["15 oct", "Factura E320000006", 42000]] },
+    { n: "Ferretería La Esquina", rnc: "101-23456-7", tel: "809-555-0145", lim: 100000, saldo: 0, mov: [["30 oct", "Abono", -42000], ["15 oct", "Factura E320000006", 42000]] },
     { n: "Ferretería El Progreso", rnc: "130-98765-2", tel: "829-555-0188", lim: 30000, saldo: 27900, mov: [["05 nov", "Factura E320000016", 27900]] },
     { n: "Cliente de contado", rnc: "—", tel: "—", lim: 0, saldo: 0, mov: [] }
   ];
@@ -143,7 +143,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
     { num: "E320000015", cli: "Cliente de contado", tot: 1245.5, est: "Aceptado", hora: "05 nov 10:15" },
     { num: "E320000014", cli: "Colmado Don Pepe", tot: 12300, est: "Aceptado", hora: "02 nov 16:03" },
     { num: "E320000013", cli: "Cliente de contado", tot: 380, est: "Aceptado", hora: "02 nov 11:20" },
-    { num: "E320000012", cli: "Restaurante La Esquina", tot: 8620, est: "Aceptado", hora: "01 nov 18:47" }
+    { num: "E320000012", cli: "Ferretería La Esquina", tot: 8620, est: "Aceptado", hora: "01 nov 18:47" }
   ];
   var DIAS = [["Lun", 41200], ["Mar", 38900], ["Mié", 45600], ["Jue", 52100], ["Vie", 68400], ["Sáb", 79300], ["Dom", 57800]];
   var SUCURSALES = [{ n: "Sucursal Principal", cajas: ["Caja 1", "Caja 2"], est: "En línea" }, { n: "Sucursal Santiago", cajas: ["Caja 1"], est: "En línea" }, { n: "Almacén Norte", cajas: [], est: "Sin internet · trabajando solo" }];

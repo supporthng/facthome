@@ -9,7 +9,7 @@ describe("pantallas por tipo de negocio", () => {
   it("la mueblería ve su cobranza y entregas", () => {
     for (const id of ["planes", "cobranza", "mora", "entregas"]) {
       expect(seccionDisponible(id, "MUEBLERIA")).toBe(true);
-      for (const t of ["TIENDA", "RESTAURANTE"]) expect(seccionDisponible(id, t)).toBe(false);
+      expect(seccionDisponible(id, "TIENDA")).toBe(false);
     }
   });
   it("lo común (ventas, inventario, cuentas por cobrar…) lo ve todo tipo; sin tipo conocido no se esconde nada", () => {

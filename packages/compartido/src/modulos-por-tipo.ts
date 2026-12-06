@@ -3,8 +3,7 @@ import type { TipoNegocio } from "./tipo-negocio.js";
 /**
  * Qué pantallas de la administración son propias de un tipo de negocio. Una pantalla que no está aquí es de todos
  * (ventas, inventario, compras, precios, clientes, cuentas por cobrar, fiscal, reportes, configuración).
- * Cada tipo ve solo lo suyo: así la tienda no ve «Entregas» y el bar no ve «Series y garantías».
- * (Las mesas, cuentas, comandas y propina de bares y restaurantes ya se activan solas por el tipo, en la caja y en el servidor.)
+ * Cada tipo ve solo lo suyo: así la tienda no ve «Entregas».
  */
 export const SECCIONES_POR_TIPO: Readonly<Record<string, readonly TipoNegocio[]>> = {
   // Mueblería y electrodomésticos: venta a plazos, cobranza, mora y entregas

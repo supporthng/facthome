@@ -369,7 +369,7 @@ export async function rutasPortal(app: FastifyInstance) {
     if (ya) return { entrega: { tipo: "pendiente", mensaje: "Esta compra ya estaba activada. Si perdiste tu clave, escríbenos y te damos una nueva." } };
 
     // Edición de Onetech → edición de FactHome; el nivel (basico, pro, empresarial) → plan «nivel-…» del portal
-    const EDICION: Record<string, string | null> = { base: null, muebleria: "MUEBLERIA", "bar-restaurante": "BAR_RESTAURANTE" };
+    const EDICION: Record<string, string | null> = { base: null, muebleria: "MUEBLERIA" };
     const edicion = b.edicion && b.edicion in EDICION ? EDICION[b.edicion] : null;
     await preciosOnetech().catch(() => null);   // deja al día los planes «nivel-…» (precio y límite de cajas) antes de buscar el del comprador
     await preciosOnetech().catch(() => null);   // deja al día los planes «nivel-…» (precio y límite de cajas) antes de buscar el del comprador

@@ -3,14 +3,13 @@ import type { ModuloEmpresa } from "./modulos-empresa.js";
 
 /**
  * FactHome a secas es el producto base (los clientes que ya lo tienen siguen así). FactHome Comercio es su edición con nombre propio para abarrotes, minimarkets, supermercados y licorerías. Las EDICIONES son derivados
- * para negocios con un funcionamiento propio (hoy mueblería y bar/restaurante; después los que vengan). Es UN solo producto y UN
+ * para negocios con un funcionamiento propio (hoy mueblería; después, departamentos). Es UN solo producto y UN
  * solo instalador: la edición es el nombre comercial que el proveedor le da a cada cliente en el portal (y viaja en su licencia). Al activar, fija el tipo de negocio inicial
  * de la empresa; el cliente lo puede cambiar después en Datos de la empresa.
  */
 export const EDICIONES = [
   { id: "COMERCIO", nombre: "FactHome Comercio", slug: "comercio", tipoNegocio: "TIENDA", lema: "Punto de venta e inventario para minimarkets, colmados, licorerías y supermercados, con ofertas, precios por nivel y facturación electrónica" },
   { id: "MUEBLERIA", nombre: "FactHome Mueblería", slug: "muebleria", tipoNegocio: "MUEBLERIA", lema: "Venta a plazos, cobranza y entregas para mueblerías y tiendas de electrodomésticos" },
-  { id: "BAR_RESTAURANTE", nombre: "FactHome Bar y Restaurante", slug: "bar-restaurante", tipoNegocio: "RESTAURANTE", lema: "Mesas, comandas, cuentas abiertas y propina para bares, restaurantes y discotecas" },
   { id: "PELUQUERIA", nombre: "FactHome Peluquería", slug: "peluqueria", tipoNegocio: "TIENDA", modulos: ["SALON"], lema: "Citas por estilista, servicios con comisión y venta de productos para peluquerías, salones de belleza, uñas y spa" },
   { id: "BARBERIA", nombre: "FactHome Barbería", slug: "barberia", tipoNegocio: "TIENDA", modulos: ["SALON"], lema: "Turnos sin cita, citas por barbero y comisión por servicio para barberías" },
   { id: "BOUTIQUE", nombre: "FactHome Boutique", slug: "boutique", tipoNegocio: "TIENDA", modulos: ["BOUTIQUE"], lema: "Ropa, zapatos, carteras y accesorios por modelo, talla y color, con etiquetas de código de barras y existencias por sucursal" },
@@ -27,7 +26,6 @@ export const nombreEdicion = (id: string | null | undefined) => edicionPorId(id)
 
 /** Título de la ventana de la administración según el tipo de negocio: «FactHome Mueblería»…; la tienda es FactHome a secas. */
 const TITULO_POR_TIPO: Record<string, string> = {
-  MUEBLERIA: "FactHome Mueblería", RESTAURANTE: "FactHome Restaurante", BAR: "FactHome Bar",
-  DISCOTECA: "FactHome Discoteca", COMIDA_RAPIDA: "FactHome Comida rápida",
+  MUEBLERIA: "FactHome Mueblería",
 };
 export const tituloPorTipo = (tipo: string | null | undefined) => TITULO_POR_TIPO[tipo ?? ""] ?? "FactHome";
