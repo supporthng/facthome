@@ -12,7 +12,7 @@ const AREAS: Area[] = [
     id: "caja", nombre: "Caja", titulo: "La caja: rápida, clara y a prueba de errores",
     intro: "El cajero solo factura. La caja tiene el catálogo en memoria, así que escanear no espera al servidor.",
     tarjetas: [
-      { i: "⚡", t: "Escaneo instantáneo", d: "Lector de código de barras, cantidades con 3*código, etiquetas de balanza y búsqueda por nombre." },
+      { i: "⚡", t: "Escaneo instantáneo", d: "Lector de código de barras, cantidades con 3*código y búsqueda por nombre." },
       { i: "💳", t: "Pago mixto", d: "Efectivo, tarjeta, transferencia y crédito en la misma factura, con cambio. Sin el número de aprobación del voucher no se factura." },
       { i: "⏸️", t: "Ventas en pausa", d: "Pause una venta y retómela después; sobrevive aunque se reinicie la caja." },
       { i: "🔐", t: "Descuentos y cambios de precio con PIN", d: "Descuento a un artículo o a toda la factura, con motivo y PIN del supervisor. Todo queda auditado." },
@@ -83,7 +83,7 @@ const AREAS: Area[] = [
       { i: "🏬", t: "Sucursales y terminales", d: "Tiendas, cajas y servidores de cada local. Si tiene una sola tienda, la misma PC puede ser servidor principal y tienda." },
       { i: "🔄", t: "Sincronización automática", d: "Las sucursales se sincronizan solas, también después de un corte de luz o de internet." },
       { i: "🖨️", t: "Formatos de impresión", d: "Ticket de 58 y 80 mm, media carta y carta, con su logo, encabezado y pie." },
-      { i: "🔌", t: "Equipos de la caja", d: "Impresora, gaveta, báscula y datáfono de cada terminal." },
+      { i: "🔌", t: "Equipos de la caja", d: "Impresora, gaveta y datáfono de cada terminal." },
       { i: "🎨", t: "Apariencia de su marca", d: "Suba su logo y la plataforma (y el ticket) toma sus colores, con contraste legible garantizado." },
       { i: "✉️", t: "Correo y envíos", d: "Envíe reportes y facturas por correo desde el sistema." },
     ],

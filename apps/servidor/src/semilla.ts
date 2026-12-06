@@ -35,25 +35,24 @@ export const DEMO = {
 };
 
 const productos = [
-  // sku, nombre, impuesto, pesable, costo, stock inicial, mínimo,
+  // sku, nombre, impuesto, costo, stock inicial, mínimo,
   // [presentación, factor, código, Precio 1 (detalle), Precio 2 (mayorista), Precio 3 (distribuidor)]
-  ["RON001", "Ron añejo 700 ml", "itbis18", false, "520.00", 36, 12, [["Unidad", 1, "7460001000017", "750.00", "690.00", "650.00"], ["Caja x12", 12, "7460001000024", "8600.00", "8100.00", "7700.00"]]],
-  ["CER001", "Cerveza 650 ml", "itbis18", false, "105.00", 240, 120, [["Unidad", 1, "7460002000016", "150.00", "135.00", "125.00"], ["Caja x12", 12, "7460002000023", "1700.00", "1560.00", "1450.00"]]],
-  ["REF001", "Refresco cola 2 L", "itbis18", false, "68.00", 48, 24, [["Unidad", 1, "7460003000015", "95.00", "85.00", "80.00"]]],
-  ["ARR001", "Arroz selecto 1 lb", "exento", false, "32.00", 200, 50, [["Unidad", 1, "7460004000014", "40.00", "37.00", "35.00"]]],
-  ["HAB001", "Habichuelas rojas 15 oz", "exento", false, "48.00", 10, 24, [["Unidad", 1, "7460005000013", "65.00", null, null]]],
-  ["SAL001", "Salami (por libra)", "itbis18", true, "120.00", 40, 10, [["Libra", 1, "00123", "175.00", "160.00", null]]],
-  ["RON002", "Ron extra viejo 750 ml", "itbis18", false, "980.00", 18, 6, [["Unidad", 1, "7460001000031", "1450.00", "1350.00", "1290.00"]]],
-  ["RON003", "Ron blanco 1 L", "itbis18", false, "390.00", 4, 10, [["Unidad", 1, "7460001000048", "560.00", "520.00", "495.00"]]],
-  ["VIN001", "Vino tinto reserva 750 ml", "itbis18", false, "690.00", 27, 6, [["Unidad", 1, "7460006000011", "1050.00", "980.00", "940.00"]]],
-  ["VIN002", "Vino blanco 750 ml", "itbis18", false, "520.00", 1, 6, [["Unidad", 1, "7460006000028", "795.00", "750.00", "720.00"]]],
-  ["VIN003", "Vino espumoso brut 750 ml", "itbis18", false, "1150.00", 12, 4, [["Unidad", 1, "7460006000035", "1690.00", "1590.00", "1520.00"]]],
-  ["WHI001", "Whisky 12 años 750 ml", "itbis18", false, "1650.00", 10, 4, [["Unidad", 1, "7460007000010", "2420.00", "2290.00", "2190.00"]]],
-  ["CER002", "Cerveza light 355 ml lata", "itbis18", false, "62.00", 300, 120, [["Unidad", 1, "7460002000030", "90.00", "82.00", "78.00"], ["Six pack", 6, "7460002000047", "510.00", "470.00", "450.00"]]],
-  ["CER003", "Cerveza importada 330 ml", "itbis18", false, "115.00", 6, 24, [["Unidad", 1, "7460002000054", "170.00", "155.00", "148.00"]]],
-  ["REF002", "Refresco limón 2 L", "itbis18", false, "64.00", 30, 24, [["Unidad", 1, "7460003000022", "90.00", "82.00", "78.00"]]],
-  ["AGU001", "Agua purificada 1 galón", "exento", false, "38.00", 60, 20, [["Unidad", 1, "7460008000019", "55.00", "50.00", "48.00"]]],
-  ["JUG001", "Jugo de naranja 1 L", "itbis18", false, "85.00", 14, 10, [["Unidad", 1, "7460008000026", "125.00", "115.00", "110.00"]]],
+  ["RON001", "Ron añejo 700 ml", "itbis18", "520.00", 36, 12, [["Unidad", 1, "7460001000017", "750.00", "690.00", "650.00"], ["Caja x12", 12, "7460001000024", "8600.00", "8100.00", "7700.00"]]],
+  ["CER001", "Cerveza 650 ml", "itbis18", "105.00", 240, 120, [["Unidad", 1, "7460002000016", "150.00", "135.00", "125.00"], ["Caja x12", 12, "7460002000023", "1700.00", "1560.00", "1450.00"]]],
+  ["REF001", "Refresco cola 2 L", "itbis18", "68.00", 48, 24, [["Unidad", 1, "7460003000015", "95.00", "85.00", "80.00"]]],
+  ["ARR001", "Arroz selecto 1 lb", "exento", "32.00", 200, 50, [["Unidad", 1, "7460004000014", "40.00", "37.00", "35.00"]]],
+  ["HAB001", "Habichuelas rojas 15 oz", "exento", "48.00", 10, 24, [["Unidad", 1, "7460005000013", "65.00", null, null]]],
+  ["RON002", "Ron extra viejo 750 ml", "itbis18", "980.00", 18, 6, [["Unidad", 1, "7460001000031", "1450.00", "1350.00", "1290.00"]]],
+  ["RON003", "Ron blanco 1 L", "itbis18", "390.00", 4, 10, [["Unidad", 1, "7460001000048", "560.00", "520.00", "495.00"]]],
+  ["VIN001", "Vino tinto reserva 750 ml", "itbis18", "690.00", 27, 6, [["Unidad", 1, "7460006000011", "1050.00", "980.00", "940.00"]]],
+  ["VIN002", "Vino blanco 750 ml", "itbis18", "520.00", 1, 6, [["Unidad", 1, "7460006000028", "795.00", "750.00", "720.00"]]],
+  ["VIN003", "Vino espumoso brut 750 ml", "itbis18", "1150.00", 12, 4, [["Unidad", 1, "7460006000035", "1690.00", "1590.00", "1520.00"]]],
+  ["WHI001", "Whisky 12 años 750 ml", "itbis18", "1650.00", 10, 4, [["Unidad", 1, "7460007000010", "2420.00", "2290.00", "2190.00"]]],
+  ["CER002", "Cerveza light 355 ml lata", "itbis18", "62.00", 300, 120, [["Unidad", 1, "7460002000030", "90.00", "82.00", "78.00"], ["Six pack", 6, "7460002000047", "510.00", "470.00", "450.00"]]],
+  ["CER003", "Cerveza importada 330 ml", "itbis18", "115.00", 6, 24, [["Unidad", 1, "7460002000054", "170.00", "155.00", "148.00"]]],
+  ["REF002", "Refresco limón 2 L", "itbis18", "64.00", 30, 24, [["Unidad", 1, "7460003000022", "90.00", "82.00", "78.00"]]],
+  ["AGU001", "Agua purificada 1 galón", "exento", "38.00", 60, 20, [["Unidad", 1, "7460008000019", "55.00", "50.00", "48.00"]]],
+  ["JUG001", "Jugo de naranja 1 L", "itbis18", "85.00", 14, 10, [["Unidad", 1, "7460008000026", "125.00", "115.00", "110.00"]]],
 ] as const;
 
 export async function semilla() {
@@ -98,21 +97,21 @@ export async function semilla() {
     for (const [i, [nombre, color, icono]] of ([
       ["Rones", "#d97706", "botella"], ["Vinos", "#be123c", "vino"], ["Whisky", "#b45309", "botella"],
       ["Cervezas", "#ca8a04", "cerveza"], ["Refrescos", "#dc2626", "refresco"], ["Agua y jugos", "#0284c7", "lata"],
-      ["Granos", "#65a30d", "saco"], ["Embutidos", "#e11d48", "embutido"], ["Servicios", "#64748b", "servicio"],
+      ["Granos", "#65a30d", "saco"], ["Servicios", "#64748b", "servicio"],
     ] as const).entries()) {
       cats[nombre] = uuidv7();
       await q("INSERT INTO categorias (id, empresa_id, nombre, color, icono, orden) VALUES ($1,$2,$3,$4,$5,$6)", [cats[nombre], DEMO.empresa, nombre, color, icono, i]);
     }
     const categoriaDe: Record<string, string> = {
       RON: "Rones", VIN: "Vinos", WHI: "Whisky", CER: "Cervezas", REF: "Refrescos", AGU: "Agua y jugos", JUG: "Agua y jugos",
-      ARR: "Granos", HAB: "Granos", SAL: "Embutidos",
+      ARR: "Granos", HAB: "Granos",
     };
     const ids: Record<string, string> = {};
-    for (const [sku, nombre, imp, pesable, costo, stock, minimo, presentaciones] of productos) {
+    for (const [sku, nombre, imp, costo, stock, minimo, presentaciones] of productos) {
       const pid = uuidv7();
-      await q(`INSERT INTO productos (id, empresa_id, sku, nombre, unidad_base, es_pesable, impuesto_id, costo_promedio, categoria_id)
-               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [pid, DEMO.empresa, sku, nombre, pesable ? "LB" : "UND", pesable, DEMO[imp], costo, cats[categoriaDe[sku.slice(0, 3)]] ?? null]);
+      await q(`INSERT INTO productos (id, empresa_id, sku, nombre, unidad_base, impuesto_id, costo_promedio, categoria_id)
+               VALUES ($1,$2,$3,$4,'UND',$5,$6,$7)`,
+        [pid, DEMO.empresa, sku, nombre, DEMO[imp], costo, cats[categoriaDe[sku.slice(0, 3)]] ?? null]);
       for (const [i, [pnom, factor, codigo, ...niveles]] of presentaciones.entries()) {
         const prid = uuidv7();
         await q("INSERT INTO presentaciones (id, producto_id, nombre, factor, es_principal) VALUES ($1,$2,$3,$4,$5)", [prid, pid, pnom, factor, i === 0]);

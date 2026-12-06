@@ -13,7 +13,6 @@ export interface LineaCarrito {
   precio: string;               // precio del nivel que corresponde al cliente
   tasaItbis: string;
   precioIncluyeItbis: boolean;
-  esPesable: boolean;
   nombre: string;
   descuentoManual?: string;     // reemplaza al descuento del nivel
   /** % de descuento del nivel de precio del cliente sobre el precio 1 (precios 2 y 3). Solo aplica si la línea no tiene descuento manual. */
@@ -39,8 +38,8 @@ export const redondear5 = (d: Decimal) => d.div(5).toDecimalPlaces(0, Decimal.RO
 
 export function cotizarCarrito(lineas: LineaCarrito[]): Cotizacion {
   const cotizadas = lineas.map((l) => {
-    if (!l.esPesable && !Number.isInteger(Number(l.cantidad))) {
-      throw new ErrorCarrito(`${l.nombre} no se vende por peso: la cantidad debe ser entera`);
+    if (!Number.isInteger(Number(l.cantidad))) {
+      throw new ErrorCarrito(`${l.nombre}: la cantidad debe ser entera`);
     }
     const bruto = new Decimal(l.cantidad).mul(l.precio).toDecimalPlaces(2);
     const manual = new Decimal(l.descuentoManual ?? 0);
@@ -81,7 +80,6 @@ export interface ProductoCatalogo {
   nombre: string;
   presentacion: string;
   factor: string;
-  esPesable: boolean;
   precioIncluyeItbis: boolean;
   tasaItbis: string;
   codigos: string[];

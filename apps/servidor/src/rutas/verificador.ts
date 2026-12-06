@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { leerCodigoBalanza, formatoRD, variantesCodigoBarra } from "@facthome/compartido";
+import { formatoRD, variantesCodigoBarra } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { SQL_PRESENTACION, sucursalPropia, type PresentacionVenta } from "../contexto.js";
 import { tienePermiso, type SesionAdmin } from "../sesion.js";
@@ -283,7 +283,7 @@ export async function rutasVerificador(app: FastifyInstance) {
       generado: new Date().toISOString(), sucursalId,
       items: prod.rows.filter((p) => p.precio !== null && codigos.has(p.presentacionId)).map((p) => ({
         c: codigos.get(p.presentacionId), d: `${p.nombre} ${p.presentacion}`.trim(), p: p.precio,
-        i: p.precioIncluyeItbis ? 1 : 0, z: p.esPesable ? 1 : 0,
+        i: p.precioIncluyeItbis ? 1 : 0,
       })),
     };
   });
@@ -422,9 +422,9 @@ export async function rutasVerificador(app: FastifyInstance) {
     if (!s.rowCount) throw new ErrorNegocio("Sucursal no encontrada", 404);
     const { empresa_id: empresaId, almacen_id: almacenId } = s.rows[0];
 
-    const buscar = async (cod: string, soloPesables = false) =>
+    const buscar = async (cod: string) =>
       (await pool.query<PresentacionVenta>(
-        `${SQL_PRESENTACION} ${soloPesables ? "AND p.es_pesable" : ""}
+        `${SQL_PRESENTACION}
            AND pr.id = (SELECT presentacion_id FROM codigos_barra WHERE empresa_id = $1 AND codigo = ANY($5::text[]) AND activo
                          ORDER BY array_position($5::text[], codigo) LIMIT 1)`,
         [empresaId, sucursalId, almacenId, null, variantesCodigoBarra(cod)],
@@ -437,15 +437,7 @@ export async function rutasVerificador(app: FastifyInstance) {
       if (Math.random() < 0.005) pool.query("DELETE FROM verificador_consultas WHERE creado_en < now() - interval '13 months'").catch(() => {});
     };
 
-    let p = await buscar(codigo);
-    let peso: number | null = null;
-    if (!p) {
-      const b = leerCodigoBalanza(codigo);
-      if (b) {
-        p = await buscar(b.codigoProducto, true);
-        peso = b.valor;
-      }
-    }
+    const p = await buscar(codigo);
     if (!p || p.precio === null) { anotar(false, null); throw new ErrorNegocio("Producto no encontrado", 404); }
     anotar(true, `${p.nombre} ${p.presentacion}`.trim());
 
@@ -468,9 +460,6 @@ export async function rutasVerificador(app: FastifyInstance) {
       precio: p.precio,
       precioTexto: formatoRD(p.precio),
       itbisIncluido: p.precioIncluyeItbis,
-      pesable: p.esPesable,
-      peso,
-      importe: peso !== null ? formatoRD(Number(p.precio) * peso) : null,
       // Al celular del cliente nunca van los precios por nivel (mayoristas) ni la existencia
       niveles: canal === "movil" ? [] : [...porNivel.entries()].map(([nivel, v]) => ({ nivel, lista: v.lista, precio: v.precio })),
       disponible: canal === "movil" ? true : Number(p.existencia) > 0,

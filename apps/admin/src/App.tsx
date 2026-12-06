@@ -230,7 +230,7 @@ const DESCRIPCION: Record<string, string> = {
   sucursales: "Tiendas, cajas y servidores de cada local",
   incidentes: "Fallas, caídas de conexión y soporte",
   usuarios: "Cuentas, roles y permisos del personal",
-  equipos: "Impresora, gaveta, báscula y datáfono de cada terminal",
+  equipos: "Impresora, gaveta y datáfono de cada terminal",
   correo: "Envío de reportes y facturas por correo",
   empresa: "Nombre, RNC, dirección, teléfono y correo de la empresa",
   marca: "Logo de su empresa y colores: los de su logo o los de FactHome",

@@ -53,7 +53,7 @@ export const PROPUESTAS: PropuestaTipo[] = [
     ],
     areas: [
       { nombre: "Caja", titulo: "La caja: rápida, clara y a prueba de errores", intro: "El cajero solo factura. El catálogo vive en la caja, así que escanear no espera al servidor.", tarjetas: [
-        { i: "⚡", t: "Escaneo instantáneo", d: "Lector de código de barras, cantidades con 3*código, etiquetas de balanza y búsqueda por nombre." },
+        { i: "⚡", t: "Escaneo instantáneo", d: "Lector de código de barras, cantidades con 3*código y búsqueda por nombre." },
         { i: "💳", t: "Pago mixto", d: "Efectivo, tarjeta, transferencia y crédito en la misma factura, con cambio." },
         { i: "⏸️", t: "Ventas en pausa", d: "Pause una venta y retómela después; sobrevive aunque se reinicie la caja." },
         { i: "🖥️", t: "Pantalla del cliente", d: "Segunda pantalla con los productos, el total y los anuncios del negocio." },

@@ -3,14 +3,13 @@ import { api } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
 
 /**
- * Equipos de cada terminal: impresora de tickets, gaveta, báscula y datáfono.
+ * Equipos de cada terminal: impresora de tickets, gaveta y datáfono.
  * Aquí se guarda la configuración; la terminal la usa a medida que cada equipo se conecta
- * (la gaveta por impresora y la báscula etiquetadora ya funcionan sin esta pantalla).
+ * (la gaveta por impresora ya funciona sin esta pantalla).
  */
 interface Equipos {
   impresora: { modo: "DRIVER" | "ESCPOS_USB" | "ESCPOS_RED"; nombre: string; ip: string; puerto: number; papelMm: 58 | 80; cortar: boolean; copias: number };
   gaveta: { modo: "NINGUNA" | "POR_IMPRESORA" | "PULSO_DIRECTO"; abrirAlCobrarEfectivo: boolean };
-  bascula: { modo: "NINGUNA" | "ETIQUETADORA" | "SERIAL"; puerto: string; baudios: number; unidad: "kg" | "lb" };
   datafono: { modo: "MANUAL" | "INTEGRADO"; marca: string; modelo: string; procesador: string; ip: string; puerto: number; terminalId: string };
 }
 interface Terminal { id: string; nombre: string; sucursal: string; equipos: Partial<Equipos> }
@@ -18,12 +17,11 @@ interface Terminal { id: string; nombre: string; sucursal: string; equipos: Part
 const BASE: Equipos = {
   impresora: { modo: "DRIVER", nombre: "", ip: "", puerto: 9100, papelMm: 80, cortar: true, copias: 1 },
   gaveta: { modo: "POR_IMPRESORA", abrirAlCobrarEfectivo: true },
-  bascula: { modo: "ETIQUETADORA", puerto: "", baudios: 9600, unidad: "kg" },
   datafono: { modo: "MANUAL", marca: "Verifone", modelo: "", procesador: "", ip: "", puerto: 8080, terminalId: "" },
 };
 const completar = (e: Partial<Equipos> | undefined): Equipos => ({
   impresora: { ...BASE.impresora, ...e?.impresora }, gaveta: { ...BASE.gaveta, ...e?.gaveta },
-  bascula: { ...BASE.bascula, ...e?.bascula }, datafono: { ...BASE.datafono, ...e?.datafono },
+  datafono: { ...BASE.datafono, ...e?.datafono },
 });
 
 export function EquiposCaja() {
@@ -54,7 +52,7 @@ export function EquiposCaja() {
 
   return (
     <>
-      <Encabezado titulo="Equipos de la caja" descripcion="Impresora de tickets, gaveta, báscula y datáfono de cada terminal.">
+      <Encabezado titulo="Equipos de la caja" descripcion="Impresora de tickets, gaveta y datáfono de cada terminal.">
         <select aria-label="Terminal" value={id} onChange={(e) => setId(e.target.value)}>
           {terminales.datos.map((t) => <option key={t.id} value={t.id}>{t.sucursal} · {t.nombre}</option>)}
         </select>
@@ -94,26 +92,6 @@ export function EquiposCaja() {
           {f.gaveta.modo !== "NINGUNA" && <label className="casilla-permiso"><input type="checkbox" checked={f.gaveta.abrirAlCobrarEfectivo} onChange={(e) => set("gaveta", { abrirAlCobrarEfectivo: e.target.checked })} /><span>Abrir al cobrar en efectivo</span></label>}
         </div>
         {f.gaveta.modo === "POR_IMPRESORA" && <p className="suave pequeno">Hoy la gaveta abre porque el driver de la impresora tiene activada la opción «abrir gaveta al imprimir».</p>}
-      </div>
-
-      <div className="panel equipos-panel">
-        <h3>Báscula</h3>
-        <div className="equipos-campos">
-          <label className="campo"><span>Tipo</span>
-            <select value={f.bascula.modo} onChange={(e) => set("bascula", { modo: e.target.value as Equipos["bascula"]["modo"] })}>
-              <option value="ETIQUETADORA">Etiquetadora (código con peso)</option>
-              <option value="SERIAL">De mostrador (serial/USB)</option>
-              <option value="NINGUNA">No usa báscula</option>
-            </select></label>
-          {f.bascula.modo === "SERIAL" && <>
-            <label className="campo"><span>Puerto</span><input value={f.bascula.puerto} placeholder="COM3" onChange={(e) => set("bascula", { puerto: e.target.value.toUpperCase() })} /></label>
-            <label className="campo"><span>Velocidad (baudios)</span>
-              <select value={f.bascula.baudios} onChange={(e) => set("bascula", { baudios: Number(e.target.value) })}>{[1200, 2400, 4800, 9600, 19200, 38400, 115200].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
-            <label className="campo"><span>Unidad</span>
-              <select value={f.bascula.unidad} onChange={(e) => set("bascula", { unidad: e.target.value as "kg" | "lb" })}><option value="kg">Kilos</option><option value="lb">Libras</option></select></label>
-          </>}
-        </div>
-        {f.bascula.modo === "ETIQUETADORA" && <p className="suave pequeno">Las etiquetas de balanza (código que empieza con 2) ya se leen en la caja.</p>}
       </div>
 
       <div className="panel equipos-panel">

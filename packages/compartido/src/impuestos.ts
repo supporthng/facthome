@@ -14,7 +14,7 @@ Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
 export type Monto = string; // siempre "123.45", para viajar en JSON sin perder precisión
 
 export interface LineaEntrada {
-  cantidad: Decimal.Value;          // 2, 1.235 (pesables)
+  cantidad: Decimal.Value;          // 2, 1.235
   precioUnitario: Decimal.Value;    // precio de la presentación
   tasaItbis: Decimal.Value;         // 0.18, 0.16, 0
   precioIncluyeItbis: boolean;      // en el detalle casi siempre true

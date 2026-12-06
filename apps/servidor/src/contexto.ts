@@ -70,7 +70,6 @@ export interface PresentacionVenta {
   nombre: string;
   presentacion: string;
   factor: string;
-  esPesable: boolean;
   controlaStock: boolean;
   precioIncluyeItbis: boolean;
   tasaItbis: string;
@@ -100,7 +99,7 @@ export const SQL_PRESENTACION = `
            COALESCE($4::uuid, (SELECT lp.id FROM listas_precio lp WHERE lp.empresa_id = $1 AND lp.es_predeterminada)) AS cliente
   )
   SELECT pr.id AS "presentacionId", p.id AS "productoId", p.sku, p.nombre, p.categoria_id AS "categoriaId",
-         pr.nombre AS presentacion, pr.factor, p.es_pesable AS "esPesable",
+         pr.nombre AS presentacion, pr.factor,
          p.controla_stock AS "controlaStock", p.precio_incluye_impuesto AS "precioIncluyeItbis",
          p.tipo, p.permite_sin_existencia AS "permiteSinExistencia",
          p.precio_variable AS "precioVariable", p.precio_variable_min AS "precioVariableMin", p.precio_variable_max AS "precioVariableMax",

@@ -103,7 +103,7 @@ El servidor lee el archivo `.env` de la carpeta del proyecto; ahí se cambia el 
 
 PIN de demostración: **4321** (supervisor Carlos) · **1234** (administrador).
 
-Códigos para probar: cerveza `7460002000016`, refresco `7460003000015`, ron `7460001000017`, arroz `7460004000014`, salami por peso `2001230012359`.
+Códigos para probar: cerveza `7460002000016`, refresco `7460003000015`, ron `7460001000017` y arroz `7460004000014`.
 
 ```bash
 npm test         # pruebas del motor de precios, impuestos y colores

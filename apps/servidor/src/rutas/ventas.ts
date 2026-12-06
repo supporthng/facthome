@@ -212,7 +212,6 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
         precio: prods[i].precio!,
         tasaItbis: prods[i].tasaItbis,
         precioIncluyeItbis: prods[i].precioIncluyeItbis,
-        esPesable: prods[i].esPesable,
         nombre: prods[i].nombre,
         descuentoManual: it.descuentoManual,
         descuentoNivelPct: prods[i].precioVariable ? undefined : descuentoNivelPct,

@@ -70,9 +70,7 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
   .etiqueta .mon { font-size:clamp(24px,4.6vw,64px); font-weight:600; margin-top:.28em; color:var(--tinta-suave); }
   .etiqueta .ent { font-size:clamp(96px,min(21vw,38vh),270px); letter-spacing:-.045em; }
   .etiqueta .cts { font-size:clamp(34px,min(7.4vw,13vh),96px); font-weight:300; margin-top:.2em; }
-  .etiqueta .un { font-size:clamp(16px,3vw,34px); align-self:flex-end; color:var(--tinta-suave); font-weight:500; margin-left:.4em; }
   .nota { margin-top:clamp(10px,2vh,22px); color:var(--tinta-suave); font-size:clamp(14px,1.9vw,24px); }
-  .peso { margin-top:8px; font-size:clamp(16px,2.2vw,28px); }
   .niveles { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:20px; }
   .nivel { background:var(--vidrio); border:1px solid var(--borde); border-radius:16px; padding:10px 18px; font-size:clamp(14px,1.8vw,22px); }
   .sigue { margin-top:clamp(10px,2.4vh,26px); text-align:center; color:var(--tinta-suave); font-size:clamp(13px,1.6vw,19px); pointer-events:none; }
@@ -167,7 +165,7 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
     avisoSinConexion(c);
     const it = c.mapa.get(String(codigo)) || c.mapa.get(sinZeros(codigo));
     if (!it) return { r: { ok: false }, d: { error: "Producto no encontrado" }, local: true };
-    return { r: { ok: true }, local: true, d: { codigo, descripcion: it.d, precio: it.p, itbisIncluido: it.i === 1, pesable: it.z === 1, peso: null, importe: null, niveles: [], copiaDe: fechaCopia(c) } };
+    return { r: { ok: true }, local: true, d: { codigo, descripcion: it.d, precio: it.p, itbisIncluido: it.i === 1, niveles: [], copiaDe: fechaCopia(c) } };
   }
   async function consultar(codigo) {
     if (!sinRed) {
@@ -207,9 +205,9 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
 
   const SEGUNDOS = 10;
   // Precio como en la etiqueta de góndola: RD$ pequeño, enteros enormes y centavos arriba; siempre cabe a lo ancho
-  function etiqueta(precio, porLibra) {
+  function etiqueta(precio) {
     const [ent, cts] = Number(precio).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).split(".");
-    return '<div class="etiqueta"><span class="mon">RD$</span><span class="ent">' + ent + '</span><span class="cts">' + cts + '</span>' + (porLibra ? '<span class="un">/ lb</span>' : "") + '</div>';
+    return '<div class="etiqueta"><span class="mon">RD$</span><span class="ent">' + ent + '</span><span class="cts">' + cts + '</span></div>';
   }
   function ajustarPrecio() {
     const e = vista.querySelector(".etiqueta"); if (!e) return;
@@ -336,9 +334,8 @@ export const PAGINA_VERIFICADOR = /* html */ `<!doctype html>
       if (!local) document.getElementById("sinconexion").style.display = "none";
       if (!r.ok) throw new Error(d.error || "Producto no encontrado");
       let html = cabecera(false) + '<main class="centro"><h1>' + esc(d.descripcion) + '</h1><div class="cod">Código ' + esc(codigo) + '</div><div class="caja-precio">';
-      html += etiqueta(d.precio, d.pesable);
+      html += etiqueta(d.precio);
       html += '</div>';
-      if (d.peso !== null) html += '<div class="peso">Peso ' + d.peso.toFixed(3) + ' · Importe ' + esc(d.importe) + '</div>';
       html += '<div class="nota">' + (d.itbisIncluido ? 'ITBIS incluido' : 'Precio sin ITBIS') + (d.copiaDe ? ' · precio guardado el ' + esc(d.copiaDe) : '') + '</div>';
       if (mostrarNiveles && d.niveles.length > 1) {
         html += '<div class="niveles">' + d.niveles.map((n) => '<div class="nivel"><b>' + esc(n.lista) + '</b><br>' + rd(n.precio) + '</div>').join("") + '</div>';
