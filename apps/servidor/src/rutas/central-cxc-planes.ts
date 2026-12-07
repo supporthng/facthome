@@ -196,6 +196,25 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     return { id };
   });
 
+  /**
+   * Piezas del contrato: los productos financiados de sus facturas con su garantía (meses del producto desde la venta) y sus números de serie
+   * (cada serie con su garantía, que ya incluye las extensiones). Si el contrato financia solo algunos productos, solo esos.
+   */
+  const piezasContrato = async (p: { id: string; venta_id: string | null; productos?: { presentacionId: string | null }[] | null }) => {
+    if (!p.venta_id) return [];
+    const solo = p.productos?.map((x) => x.presentacionId).filter((x): x is string => !!x) ?? null;
+    return (await pool.query(
+      `SELECT vi.id, vi.descripcion AS producto, vi.cantidad::text,
+              CASE WHEN pr.garantia_meses > 0 THEN to_char((v.creado_en AT TIME ZONE 'America/Santo_Domingo')::date + make_interval(months => pr.garantia_meses), 'YYYY-MM-DD') END AS "garantiaHasta",
+              COALESCE((SELECT json_agg(json_build_object('serie', sp.serie, 'garantiaHasta', sp.garantia_hasta::text) ORDER BY sp.serie)
+                          FROM series_producto sp WHERE sp.venta_item_id = vi.id AND sp.devuelta_en IS NULL), '[]'::json) AS series
+         FROM venta_items vi JOIN ventas v ON v.id = vi.venta_id
+         JOIN presentaciones pp ON pp.id = vi.presentacion_id JOIN productos pr ON pr.id = pp.producto_id
+        WHERE (vi.venta_id = $1 OR vi.venta_id IN (SELECT venta_id FROM cxc_plan_facturas WHERE plan_id = $2))
+          AND pr.tipo <> 'SERVICIO' AND ($3::uuid[] IS NULL OR vi.presentacion_id = ANY($3::uuid[]))
+        ORDER BY v.creado_en, vi.linea`, [p.venta_id, p.id, solo])).rows as { id: string; producto: string; cantidad: string; garantiaHasta: string | null; series: { serie: string; garantiaHasta: string | null }[] }[];
+  };
+
   const COLS = `id, numero, cliente_id, venta_id, creado_en, mora_pct::text, dias_gracia, estado, total::text`;
   /** Cierra como PAGADO cada contrato activo del cliente que ya no tenga nada pendiente en sus cuotas */
   const refrescarEstado = async (c: Pick<PoolClient, "query">, clienteId: string) => {
@@ -226,8 +245,9 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     const out = [];
     for (const p of ps.rows) {
       const e = await estadoContrato(pool, p, hoy);
+      const piezas = await piezasContrato(p);
       const { cliente_id: _c, venta_id: _v, mora_pct: _m, dias_gracia: _d, creado_en: _e, ...resto } = p;
-      out.push({ ...resto, contrato: codigoContrato(p.numero), calendario: e.calendario, pagado: e.pagado, pendiente: e.pendiente, moraPorCobrar: e.moraPorCobrar, vencidas: e.vencidas });
+      out.push({ ...resto, contrato: codigoContrato(p.numero), piezas, calendario: e.calendario, pagado: e.pagado, pendiente: e.pendiente, moraPorCobrar: e.moraPorCobrar, vencidas: e.vencidas });
     }
     return out;
   });

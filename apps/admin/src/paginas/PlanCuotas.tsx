@@ -8,7 +8,9 @@ interface Plan {
   id: string; numero: number; contrato: string; nombre: string; capital: string; interesPct: string; interes: string; total: string; inicial: string; cuotas: number; frecuencia: string;
   moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO" | "REFINANCIADO"; facturas?: string[] | null; ventaIds?: string[] | null; refinanciadoEn?: string | null;
   /** solo algunos productos financiados: lo pagado de contado y cuáles entran en el contrato */
-  contado?: string; productos?: { presentacionId: string | null; descripcion: string; cantidad: string; total: string }[] | null; notas: string | null; creadoEn: string; ventaId: string | null; factura: string | null;
+  contado?: string; productos?: { presentacionId: string | null; descripcion: string; cantidad: string; total: string }[] | null;
+  /** piezas financiadas con su garantía y sus números de serie */
+  piezas?: { id: string; producto: string; cantidad: string; garantiaHasta: string | null; series: { serie: string; garantiaHasta: string | null }[] }[]; notas: string | null; creadoEn: string; ventaId: string | null; factura: string | null;
   garanteNombre: string | null; garanteDocumento: string | null; garanteTelefono: string | null;
   calendario: Cuota[]; pagado: string; pendiente: string; moraPorCobrar: string; vencidas: number;
 }
@@ -60,6 +62,12 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
               </tr>
             ))}</tbody>
           </table>
+          {(activo.piezas?.length ?? 0) > 0 && (
+            <details style={{ marginTop: 6 }}>
+              <summary className="pequeno">Piezas, series y garantía ({activo.piezas!.length})</summary>
+              <PiezasContrato piezas={activo.piezas!} />
+            </details>
+          )}
           <div className="fila-acciones no-imprimir">
             <button className="boton chico" onClick={() => setImprimir(activo)}>Tabla de amortización</button>
             {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "capital" })}>Abono a capital</button>}
@@ -153,6 +161,21 @@ function PagoContrato({ clienteId, plan, tipo, onCerrar, onListo }: { clienteId:
   );
 }
 
+/** Piezas del contrato: producto, series y hasta cuándo tiene garantía cada una */
+function PiezasContrato({ piezas }: { piezas: NonNullable<Plan["piezas"]> }) {
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
+  const garantia = (h: string | null) => !h ? <span className="suave">Sin garantía</span>
+    : <span className={h < hoy ? "texto-alerta" : undefined}>{dia(h)}{h < hoy ? " (vencida)" : ""}</span>;
+  return (
+    <table className="tabla" style={{ marginBottom: 10 }}>
+      <thead><tr><th>Pieza</th><th className="der">Cant.</th><th>Serie</th><th>Garantía hasta</th></tr></thead>
+      <tbody>{piezas.flatMap((x) => x.series.length
+        ? x.series.map((sr, i) => <tr key={x.id + sr.serie}><td>{i === 0 ? x.producto : ""}</td><td className="der">{i === 0 ? Number(x.cantidad) : ""}</td><td>{sr.serie}</td><td>{garantia(sr.garantiaHasta ?? x.garantiaHasta)}</td></tr>)
+        : [<tr key={x.id}><td>{x.producto}</td><td className="der">{Number(x.cantidad)}</td><td className="suave">—</td><td>{garantia(x.garantiaHasta)}</td></tr>])}</tbody>
+    </table>
+  );
+}
+
 /** Reparte un monto en n partes iguales; el centavo que sobra va en la última (igual que las cuotas) */
 const repartir = (total: number, n: number) => {
   const cent = Math.round(total * 100), base = Math.floor(cent / n);
@@ -192,7 +215,13 @@ function TablaAmortizacion({ plan, empresa, cliente, onCerrar }: { plan: Plan; e
             {Number(plan.moraPct) > 0 && <div><span className="suave">Mora:</span> {plan.moraPct}% mensual sobre la cuota vencida{plan.diasGracia ? ` después de ${plan.diasGracia} días de gracia` : ""}</div>}
             {plan.garanteNombre && <div><span className="suave">Garante:</span> {plan.garanteNombre}{plan.garanteDocumento ? ` · ${plan.garanteDocumento}` : ""}{plan.garanteTelefono ? ` · ${plan.garanteTelefono}` : ""}</div>}
           </div>
-          {plan.productos && plan.productos.length > 0 && (
+          {(plan.piezas?.length ?? 0) > 0 && (
+            <>
+              <b>Piezas del contrato (series y garantía)</b>
+              <PiezasContrato piezas={plan.piezas!} />
+            </>
+          )}
+          {!(plan.piezas?.length) && plan.productos && plan.productos.length > 0 && (
             <>
               <b>Productos financiados</b>
               <table className="tabla" style={{ marginBottom: 10 }}>
