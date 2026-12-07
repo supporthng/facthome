@@ -12,7 +12,7 @@ import { devengarComision } from "./comision.js";
 /**
  * Ventas por cobrar (lado de la caja): las que los vendedores enviaron a la sucursal. No se envían a una caja en particular:
  * todas las cajas de la sucursal las ven y la venta queda registrada en la caja que la cobra.
- * El cajero revisa la venta, elige comprobante y forma de pago y cobra. El precio libre y los descuentos
+ * El comprobante ya viene escogido por quien armó la venta: el cajero solo elige la forma de pago y cobra. El precio libre y los descuentos
  * ya fueron autorizados al enviarla (permiso + motivo); aquí se recalcula todo con el motor de la venta.
  */
 const uuid = z.string().uuid();
@@ -24,12 +24,16 @@ interface Fila { id: string; numero: string; items: { presentacionId: string; ca
   /** Mueblería: la venta nace de un apartado y lo ya abonado entra como pago previo */
   apartadoId: string | null; pagoPrevio: string;
   /** Descuento de toda la factura (RD$), que se reparte entre las líneas */
-  descuentoGeneral: string; financiarLineas: number[] | null; minimoAutorizadoPor: string | null; }
+  descuentoGeneral: string; financiarLineas: number[] | null; minimoAutorizadoPor: string | null;
+  /** el comprobante que escogió quien armó la venta (NULL en las enviadas antes: lo escoge la caja) */
+  tipoDocumento: TipoDoc | null; }
+type TipoDoc = "E32" | "E31" | "B01" | "B02" | "B14" | "B15" | "B16" | "SIN";
 const COLS = `id, numero::text, items, cliente_id AS "clienteId", notas, motivo_descuento AS "motivoDescuento", creada_por AS "creadaPor", total::text,
   plan_id AS "planId", inicial::text, to_char(primera_cuota,'YYYY-MM-DD') AS "primeraCuota",
   jsonb_build_object('nombre', garante_nombre, 'documento', garante_documento, 'telefono', garante_telefono) AS garante,
   excepciones, excepcion_motivo AS "excepcionMotivo", excepcion_por AS "excepcionPor",
-  apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio", descuento_general::text AS "descuentoGeneral", financiar_lineas AS "financiarLineas", minimo_autorizado_por AS "minimoAutorizadoPor"`;
+  apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio", descuento_general::text AS "descuentoGeneral", financiar_lineas AS "financiarLineas", minimo_autorizado_por AS "minimoAutorizadoPor",
+  tipo_documento AS "tipoDocumento"`;
 
 export async function rutasPorCobrar(app: FastifyInstance) {
   const usuarioDe = (req: unknown) => ((req as { sesionCaja?: { u?: string } }).sesionCaja?.u) ?? null;
@@ -67,7 +71,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
         ...(pf ? { contado: pf.contado.toFixed(2), productos: pf.productos } : {}), financiado: financiado.toFixed(2), interes: interes.toFixed(2),
         totalAPagar: financiado.plus(interes).toFixed(2), garante: f.garante.nombre ? f.garante : null, excepciones: f.excepciones, excepcionMotivo: f.excepcionMotivo };
     }
-    return { id: f.id, numero: f.numero, notas: f.notas, cliente: cl ?? null, ...resumen(q), plazos,
+    return { id: f.id, numero: f.numero, notas: f.notas, cliente: cl ?? null, ...resumen(q), plazos, tipoDocumento: f.tipoDocumento,
       /** Si nació de un apartado: lo que el cliente ya abonó (no se cobra otra vez) */
       apartado: f.apartadoId ? { codigo: f.notas?.match(/APA-\d+/)?.[0] ?? "Apartado", pagado: f.pagoPrevio } : null };
   });
@@ -75,7 +79,8 @@ export async function rutasPorCobrar(app: FastifyInstance) {
   app.post("/cajas/:cajaId/por-cobrar/:id/cobrar", async (req, rep) => {
     const { cajaId, id } = z.object({ cajaId: uuid, id: uuid }).parse(req.params);
     const b = z.object({
-      tipoDocumento: z.enum(["E32", "E31", "B01", "B02", "B14", "B15", "B16", "SIN"]),
+      /** solo para las enviadas antes de que el comprobante se escogiera al armar la venta */
+      tipoDocumento: z.enum(["E32", "E31", "B01", "B02", "B14", "B15", "B16", "SIN"]).optional(),
       pagos: z.array(z.object({
         formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA", "CREDITO", "OTRO"]), monto, recibido: monto.optional(), referencia: z.string().max(60).optional(),
       })).min(0).default([]), // vacío solo cuando un apartado ya cubre todo lo que se cobra hoy (se revisa más abajo)
@@ -83,11 +88,15 @@ export async function rutasPorCobrar(app: FastifyInstance) {
     const usuarioId = usuarioDe(req);
     if (!usuarioId) throw new ErrorNegocio("Sesión de caja no válida", 401);
     await exigirLicenciaParaVender();
-    if (b.tipoDocumento === "SIN") await exigirSinComprobante(cajaId);
     const venta = await enTransaccion(async (c) => {
       const r = await c.query(`SELECT ${COLS} FROM ventas_por_cobrar WHERE id = $1 AND sucursal_id = (SELECT sucursal_id FROM cajas WHERE id = $2) AND estado = 'PENDIENTE' FOR UPDATE`, [id, cajaId]);
       if (!r.rowCount) throw new ErrorNegocio("Esa venta ya fue cobrada (quizás en otra caja) o anulada", 409);
       const f = r.rows[0] as Fila;
+      // El comprobante es el que escogió quien armó la venta; la caja no lo cambia
+      const tipoDocumento = f.tipoDocumento ?? b.tipoDocumento;
+      if (!tipoDocumento) throw new ErrorNegocio("Escoja el comprobante");
+      if (f.tipoDocumento && b.tipoDocumento && b.tipoDocumento !== f.tipoDocumento) throw new ErrorNegocio("El comprobante lo escogió quien armó la venta: la caja no lo cambia", 409);
+      if (tipoDocumento === "SIN") await exigirSinComprobante(cajaId);
       const ctx = await contextoCaja(cajaId, c);
       // Venta a plazos: la caja cobra solo la inicial; el resto lo pone el servidor a crédito
       let pagos = b.pagos, autorizacionCredito: string | undefined, saldoAntes = new Decimal(0), cobradoInicial = new Decimal(0);
@@ -135,7 +144,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
         autorizacion = autorizacionDirecta(f.creadaPor, u?.nombre ?? "Administración", "venta.descuento", cajaId);
       }
       const v = await registrarVenta(c, cajaId, {
-        usuarioId, clienteId: f.clienteId ?? undefined, tipoDocumento: b.tipoDocumento, notas: `Venta por cobrar #${f.numero}${f.notas ? ` · ${f.notas}` : ""}`.slice(0, 300),
+        usuarioId, clienteId: f.clienteId ?? undefined, tipoDocumento, notas: `Venta por cobrar #${f.numero}${f.notas ? ` · ${f.notas}` : ""}`.slice(0, 300),
         items: f.items, descuentoGeneral: Number(f.descuentoGeneral) > 0 ? new Decimal(f.descuentoGeneral).toFixed(2) : undefined, excluirApartado: f.id, pagos, ...(autorizacionCredito ? { autorizacionCredito } : {}),
         // El precio bajo el mínimo ya lo autorizó un supervisor cuando el vendedor envió la venta
         ...(f.minimoAutorizadoPor ? { autorizacionMinimo: autorizacionDirecta(f.minimoAutorizadoPor, "Supervisor (al enviar la venta)", "venta.bajo_minimo", cajaId) } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
