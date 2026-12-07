@@ -154,7 +154,8 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const d = ok(await pedir("GET", `/central/cxc/${cliente()}/planes/${c.id}/documento`));
     expect(d.textoContrato).toContain(c.contrato);
     expect(d.textoContrato).toContain("Juan");
-    expect(d.textoContrato).toContain("Pedro Garante");
+    expect(d.textoContrato).toContain("Sofá 3 plazas Lisboa"); // las piezas de sus facturas
+    expect(d.textoContrato).toContain("________________"); // el contrato refinanciado no tiene garante: queda la raya para llenarlo a mano
     expect(d.textoPagare).toMatch(/PESOS DOMINICANOS CON \d{2}\/100/);
     expect(d.textoContrato + d.textoPagare).not.toContain("{{");
     // la empresa puede poner su propio texto
