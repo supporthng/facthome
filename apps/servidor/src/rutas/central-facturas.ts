@@ -639,11 +639,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     b.items = cz.items;
     if (cz.numero) b.notas = `Cotización ${cz.numero}${b.notas ? ` · ${b.notas}` : ""}`.slice(0, 300);
     if (b.tipoDocumento === "SIN") await exigirSinComprobante(b.cajaId);
-    // Venta a plazos: solo en el modo «una sola persona»; se valida el plan y quién puede aprobar las excepciones del cliente
+    // Venta a plazos cobrada aquí (la inicial): se valida el plan y quién puede aprobar las excepciones del cliente
     let plazos: { ev: Awaited<ReturnType<typeof evaluarFinanciamiento>>; motivo: string | null; por: string | null } | null = null;
     if (b.financiamiento) {
-      const modo = (await pool.query<{ u: boolean }>("SELECT una_sola_persona AS u FROM empresas WHERE id = $1", [empresaDe(req)])).rows[0]?.u;
-      if (!modo) throw new ErrorNegocio("La venta a plazos desde la administración requiere el modo «una sola persona factura y cobra»");
       if (b.pagos.some((p) => p.formaPago === "CREDITO")) throw new ErrorNegocio("En una venta a plazos se cobra solo la inicial; el resto queda a crédito solo");
       const rq = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false));
       const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: rq.total, f: b.financiamiento, lineas: rq.lineas as LineaVenta[] });

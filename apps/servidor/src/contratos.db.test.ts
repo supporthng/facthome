@@ -356,4 +356,16 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const v = (await q<{ t: string }>("SELECT v.tipo_documento AS t FROM ventas v JOIN ventas_por_cobrar f ON f.venta_id = v.id WHERE f.id = $1", [env.id]))[0]!;
     expect(v.t).toBe("E32");
   });
+
+  it("la pantalla de facturar cobra aquí aunque la empresa no tenga el modo «una sola persona»", async () => {
+    await q("UPDATE empresas SET una_sola_persona = false WHERE id = $1", [D.empresa]);
+    try {
+      const turno = ok(await pedir("GET", "/central/mi-turno"));
+      expect(turno.cajas.some((c: { cajaId: string; turno: { esMio: boolean } | null }) => c.cajaId === D.caja1 && c.turno?.esMio)).toBe(true);
+      const v = await venderAPlazos(plan3, "20000.00"); // cobra la inicial aquí y deja el contrato
+      expect(v.ventaId).toBeTruthy();
+    } finally {
+      await q("UPDATE empresas SET una_sola_persona = true WHERE id = $1", [D.empresa]);
+    }
+  });
 });

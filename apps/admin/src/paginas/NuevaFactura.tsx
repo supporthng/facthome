@@ -58,12 +58,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   // «Sin comprobante» solo si un administrador lo activó en Sistema › Seguridad
   const { habilitada: sinComprobante } = useFuncionSeguridad("venta_sin_comprobante");
   const { productos } = useCatalogo();
-  // Modo «una sola persona»: factura y cobra quien abrió su turno aquí; no se envía a otra caja
+  // La pantalla de facturar hace las dos cosas: cobra aquí (con el turno de caja de quien factura, o la caja de facturación)
+  // y envía a caja (la ve cualquier caja de la sucursal). La pantalla del vendedor (soloEnviar) solo envía.
   const miTurno = useDatos<{ modo: boolean; cajas: MiTurnoCaja[] }>(soloEnviar ? null : "/central/mi-turno");
-  const modoUnico = !soloEnviar && !!miTurno.datos?.modo;
   const cajasTodas = useDatos<CajaAbierta[]>(`${base}/cajas-abiertas`);
-  const cajas = { ...cajasTodas, datos: soloEnviar ? (cajasTodas.datos?.filter((c) => c.tipo !== "FACTURACION") ?? null)
-    : modoUnico ? (cajasTodas.datos?.filter((c) => miTurno.datos?.cajas.some((m) => m.cajaId === c.cajaId && m.turno?.esMio)) ?? null) : cajasTodas.datos };
+  const cajas = { ...cajasTodas, datos: soloEnviar ? (cajasTodas.datos?.filter((c) => c.tipo !== "FACTURACION") ?? null) : cajasTodas.datos };
+  const esMia = (id: string) => !!miTurno.datos?.cajas.some((m) => m.cajaId === id && m.turno?.esMio);
   const [cajaId, setCajaId] = useState("");
   const [aPlazos, setAPlazos] = useState(false);
   /** Condición de la venta: contado, a crédito (cuenta por cobrar) o financiamiento (plan de cuotas con inicial) */
@@ -130,7 +130,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       return { ...l, usaSeries: l.usaSeries || !!p?.usaSeries, ...(p?.precioVariable && !l.precioVar ? { precioVar: { min: p.precioMin ?? null, max: p.precioMax ?? null } } : {}) };
     }));
   }, [productos, duplicarDe]);
-  useEffect(() => { if (!cajaId && cajas.datos?.[0]) setCajaId(cajas.datos[0].cajaId); }, [cajas.datos, cajaId]);
+  // De entrada, la caja donde quien factura tiene su turno (para cobrar aquí); si no, la primera
+  useEffect(() => {
+    if (!cajas.datos?.length) return;
+    const mia = cajas.datos.find((c) => esMia(c.cajaId));
+    if (!cajaId || (mia && !esMia(cajaId) && cajas.datos.find((c) => c.cajaId === cajaId)?.sucursalId === mia.sucursalId)) setCajaId((mia ?? cajas.datos[0]!).cajaId);
+  }, [cajas.datos, cajaId, miTurno.datos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (busca.trim().length < 2) { setEncontrados([]); return; }
@@ -196,7 +201,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [vitrina, setVitrina] = useState(false);
   const t = TIPOS.find((x) => x.id === tipo)!;
   const total = n(cot?.total);
-  const plazosUnico = modoUnico && aPlazos; // una sola persona: lo que se cobra ahora es la inicial; el resto queda a crédito con su plan
+  const plazosUnico = !soloEnviar && aPlazos; // cobrando aquí: lo que se cobra ahora es la inicial; el resto queda a crédito con su plan
   // Financiar solo algunos productos: los no marcados se pagan de contado junto con la inicial
   const [sinFinanciar, setSinFinanciar] = useState<string[]>([]);
   const idxFinanciados = lineas.map((l, i) => (sinFinanciar.includes(l.clave) ? -1 : i)).filter((i) => i >= 0);
@@ -254,12 +259,14 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     setPlanVenta(unico.id);
     if (cot && !n(inicial)) setInicial((minimaDe(unico, baseFin) || "").toString());
   }, [aPlazos, planesVenta.datos, planVenta, cot?.total]); // eslint-disable-line react-hooks/exhaustive-deps
-  const puedeEnviar = !!cajaSel && cajaSel.tipo !== "FACTURACION" && !modoUnico;
-  // «Cobrar aquí» exige un turno de caja abierto en esta PC (modo una sola persona) o la caja de facturación sin punto de venta.
-  // Sin turno no se factura: la venta se envía a una caja que tenga su turno abierto.
-  const puedeCobrarAqui = !soloEnviar && !!cajaSel && (modoUnico || cajaSel.tipo === "FACTURACION");
-  const sinTurnoAqui = !soloEnviar && !!miTurno.datos?.modo && !modoUnicoConTurno();
-  function modoUnicoConTurno() { return !!miTurno.datos?.cajas.some((c) => c.turno?.esMio); }
+  // «Enviar a caja»: alguna caja de la sucursal tiene su turno abierto (cualquiera la cobra)
+  const puedeEnviar = !!cajaSel && !!cajas.datos?.some((c) => c.sucursalId === cajaSel.sucursalId && c.tipo !== "FACTURACION");
+  // «Cobrar aquí»: con el turno de caja de quien factura en esta sucursal, o con la caja de facturación (no lleva turno)
+  const miCajaTurno = cajaSel ? cajas.datos?.find((c) => c.sucursalId === cajaSel.sucursalId && esMia(c.cajaId)) : undefined;
+  const cajaFacturacion = cajaSel ? cajas.datos?.find((c) => c.sucursalId === cajaSel.sucursalId && c.tipo === "FACTURACION") : undefined;
+  const cajaCobro = soloEnviar ? undefined : (miCajaTurno ?? cajaFacturacion);
+  const puedeCobrarAqui = !!cajaCobro;
+  const sinTurnoAqui = !soloEnviar && !!miTurno.datos && !cajaCobro;
   const cambio = pagos.reduce((a, p) => a + (p.forma === "EFECTIVO" && n(p.recibido) > montoDe(p) ? n(p.recibido) - montoDe(p) : 0), 0);
   const cambiarPago = (id: string, c: Partial<PagoF>) => setPagos((ps) => ps.map((p) => (p.id === id ? { ...p, ...c } : p)));
   const agregarPago = () => setPagos((ps) => [...(ps.length === 1 ? [{ ...ps[0], monto: aCobrar ? aCobrar.toFixed(2) : "" }] : ps), { id: crypto.randomUUID(), forma: "TARJETA", monto: "", recibido: "", referencia: "" }]);
@@ -366,7 +373,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     setGuardando(true); setMsg("");
     try {
       const r = await api<{ id: string }>("/central/facturas", { cuerpo: {
-        cajaId, clienteId: cliente?.id, tipoDocumento: tipo, notas: notas.trim() || undefined, ventaId: ventaId.current,
+        cajaId: cajaCobro?.cajaId ?? cajaId, clienteId: cliente?.id, tipoDocumento: tipo, notas: notas.trim() || undefined, ventaId: ventaId.current,
         items: items(), ...general(), ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(plazosUnico ? { financiamiento: financiamiento() } : {}),
         pagos: pagos.map((p) => ({
@@ -391,20 +398,14 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   // Enviar a caja no es para una caja en particular: la ven todas las cajas de la sucursal y queda en la que la cobra.
   // El vendedor solo escoge la sucursal (si hay más de una); internamente se usa una caja abierta de ella para los precios.
   const sucursalesEnvio = [...new Map((cajas.datos ?? []).map((c) => [c.sucursalId, c])).values()];
-  const bloqueCaja = soloEnviar ? (
+  const bloqueCaja = (
     <label className="campo"><span>Sucursal</span>
       {sucursalesEnvio.length > 1
         ? <select value={cajaSel?.sucursalId ?? ""} onChange={(e) => setCajaId(sucursalesEnvio.find((c) => c.sucursalId === e.target.value)?.cajaId ?? "")}>
             {sucursalesEnvio.map((c) => <option key={c.sucursalId} value={c.sucursalId}>{c.sucursal}</option>)}</select>
         : <span className="en-linea"><b>{cajaSel?.sucursal ?? (cajas.datos ? "No hay cajas abiertas" : "…")}</b></span>}
-      <span className="suave pequeno" style={{ fontWeight: "normal" }}>La cobra cualquier caja de la sucursal</span>
+      <span className="suave pequeno" style={{ fontWeight: "normal" }}>{cajaCobro ? `Cobra aquí (${cajaCobro.tipo === "FACTURACION" ? "facturación" : cajaCobro.caja}) o envíela a cualquier caja` : "La cobra cualquier caja de la sucursal"}</span>
     </label>
-  ) : (
-    <label className="campo"><span>{cajas.datos?.every((c) => c.tipo === "FACTURACION") ? "Facturar desde" : "Caja (turno abierto)"}</span>
-          <select value={cajaId} onChange={(e) => setCajaId(e.target.value)}>
-            {cajas.datos?.map((c) => <option key={c.cajaId} value={c.cajaId}>{c.sucursal} · {c.tipo === "FACTURACION" ? "Facturación (sin caja)" : c.caja}{c.cajero && c.tipo !== "FACTURACION" ? ` · ${c.cajero}` : ""}</option>)}
-          </select>
-        </label>
   );
   const bloqueCliente = (
         <div className="campo campo-prov"><span>Cliente {t.pideCliente ? "(obligatorio)" : "(opcional: sin cliente = mostrador)"}</span>
@@ -533,7 +534,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       {!soloEnviar && <div className="migas"><button className="enlace" onClick={() => (!lineas.length || confirm("La venta no se ha facturado. ¿Salir?")) && onCerrar()}>Facturas</button><span>/</span><span>Nueva venta</span></div>}
       <div className="nv-titulo">
         {!soloEnviar && <h1>Nueva venta</h1>}
-        {!soloEnviar && miTurno.datos?.modo && (modoUnicoConTurno()
+        {!soloEnviar && miTurno.datos && (miCajaTurno
           ? <span className="nv-turno ok">Turno de caja abierto en esta PC</span>
           : <span className="nv-turno alerta">Sin turno de caja en esta PC</span>)}
       </div>
@@ -568,12 +569,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         </label>
         {sinTurnoAqui ? (
           <div className="nv-nota alerta">
-            <b>Esta PC no tiene turno de caja abierto: aquí no se puede facturar.</b> {puedeEnviar || cajasTodas.datos?.length ? "Puede enviar la venta a una caja con turno abierto." : "Abra un turno de caja para facturar."}
+            <b>Para cobrar aquí, abra su turno de caja.</b> {puedeEnviar ? "También puede enviar la venta a caja." : ""}
             <button className="boton chico" onClick={() => setAbriendoTurno((v) => !v)}>{abriendoTurno ? "Ocultar" : "Abrir turno de caja"}</button>
           </div>
         ) : sinCajas ? (
           <div className="nv-nota alerta">
-            {modoUnico ? "Abra su turno de caja para poder facturar y cobrar." : "No hay ninguna caja con el turno abierto para recibir la venta. Pida al cajero que abra su turno."}
+            {soloEnviar ? "No hay ninguna caja con el turno abierto para recibir la venta. Pida al cajero que abra su turno." : "Abra su turno de caja para cobrar aquí, o pida al cajero que abra el suyo para enviarle la venta."}
           </div>
         ) : (
           <div className="nv-nota">
@@ -663,7 +664,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         </p>
       )}
       <div className="nv-acciones">
-        {!soloEnviar && (puedeCobrarAqui || miTurno.datos?.modo) && (
+        {!soloEnviar && (
           <button className="boton primario nv-cobrar" disabled={!puedeCobrarAqui || !!problemaVenta || guardando}
             title={!puedeCobrarAqui ? "Sin turno de caja abierto no se puede facturar en esta PC" : problemaVenta || undefined} onClick={abrirCobro}>
             Cobrar aquí <kbd>F12</kbd>
@@ -711,7 +712,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         <div className="nv-fondo" role="dialog" aria-modal="true" aria-label="Facturar y cobrar">
           <div className="nv-dialogo">
             <div className="nv-dialogo-cab">
-              <div><p className="nv-antetitulo">{cajaSel?.caja ?? "Caja"} · Facturar y cobrar</p><h2>{cliente?.nombre ?? "Venta de mostrador"}</h2></div>
+              <div><p className="nv-antetitulo">{cajaCobro ? (cajaCobro.tipo === "FACTURACION" ? "Facturación" : cajaCobro.caja) : "Caja"} · Facturar y cobrar</p><h2>{cliente?.nombre ?? "Venta de mostrador"}</h2></div>
               <button className="boton fantasma" aria-label="Cerrar" onClick={() => setCobrando(false)}>✕</button>
             </div>
             <label className="campo"><span>Comprobante fiscal</span>
