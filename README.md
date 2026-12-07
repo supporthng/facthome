@@ -247,7 +247,7 @@ Notas:
 
 `npm run empaquetar` arma cuatro instaladores de Windows, todos de la edición Mueblería:
 
-- `FactHome-Setup.exe`: el general; pregunta qué es el equipo (servidor principal, servidor de sucursal, caja o administración).
+- `FactHome-Setup.exe`: el general; primero pregunta si es una sola computadora o varias y, con varias, qué es el equipo (servidor principal, servidor de sucursal, caja o administración).
 - `FactHome-MonoCaja-Setup.exe`: una sola PC (servidor, caja y administración sin preguntar).
 - `FactHome-Caja-Setup.exe`: solo la caja.
 - `FactHome-Caja-Limpiar.exe`: quita una caja del equipo.

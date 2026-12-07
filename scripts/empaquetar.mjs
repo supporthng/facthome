@@ -171,12 +171,12 @@ if (makensis) {
     p.on("exit", (c) => (c === 0 ? ok() : fallo(new Error(`makensis terminó con código ${c}`))));
   });
   const setup = join(salida, `FactHome-Setup.exe`);
-  // Trabajos: el instalador general (obligatorio), el de una sola PC (Mono Caja), el de Caja y la limpieza de Caja.
+  // Trabajos: el instalador general (obligatorio; primero pregunta «una sola computadora o varias»), el de una sola PC (Mono Caja), el de Caja y la limpieza de Caja.
   // (Los instaladores por edición y el «individual» venían de FactPOS: FactHome es Mueblería y el general ya la instala.
   //  La edición Departamentos de la fase 2 tendrá el suyo cuando llegue.)
   // Si falla un opcional solo se avisa y no impide publicar lo demás; si falla el general, se detiene.
   const trabajos = [
-    { obligatorio: true, nombre: "FactHome-Setup.exe", correr: async () => { await armar([`-DSALIDA=${setup}`]); console.log(`Listo: ${relative(raiz, setup)} (${mb(setup)} MB)`); } },
+    { obligatorio: true, nombre: "FactHome-Setup.exe", correr: async () => { await armar([`-DSALIDA=${setup}`, "-DMODO_ELEGIR=1"]); console.log(`Listo: ${relative(raiz, setup)} (${mb(setup)} MB)`); } },
     // Mono Caja = una sola PC (negocios pequeños): servidor + caja + administración sin preguntar qué es el equipo. El tipo de negocio es Mueblería.
     { nombre: "el instalador de Mono Caja", correr: async () => { const f = join(salida, `FactHome-MonoCaja-Setup.exe`); await armar([`-DSALIDA=${f}`, "-DUNA_PC=1"]); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, una sola PC)`); } },
     { nombre: "el instalador de Caja", correr: async () => { const f = join(salida, `FactHome-Caja-Setup.exe`); await armar([`-DSALIDA=${f}`, "-DTIPO_FIJO=caja"]); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, solo Caja)`); } },
