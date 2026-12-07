@@ -179,6 +179,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     setFoco(clave);
   };
 
+  const [vitrina, setVitrina] = useState(false);
   const t = TIPOS.find((x) => x.id === tipo)!;
   const total = n(cot?.total);
   const plazosUnico = modoUnico && aPlazos; // una sola persona: lo que se cobra ahora es la inicial; el resto queda a crédito con su plan
@@ -553,6 +554,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
 
       <section className="nv-lineas" aria-label="Productos de la venta">
         <div className="nv-buscar"><BuscadorLinea inputRef={buscarRef} onElegir={agregar} />
+          <button className="boton chico" disabled={!cajaId} onClick={() => setVitrina(true)} title="Catálogo con fotos para enseñarle al cliente">Vitrina</button>
           {(cargos.datos ?? []).map((c) => (
             <button key={c.tipo} className="boton chico" disabled={lineas.some((l) => l.presentacionId === c.presentacionId)} onClick={() => agregarCargo(c)}
               title={c.precioVariable ? "El monto se escribe en la línea" : c.precio ? rd(c.precio) : undefined}>＋ {c.tipo === "FLETE" ? "Flete" : "Armado"}</button>
@@ -601,6 +603,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         )}
       </section>
 
+      {vitrina && cajaId && <Vitrina base={base} cajaId={cajaId} enVenta={lineas.map((l) => l.presentacionId)} onAgregar={agregar} onCerrar={() => setVitrina(false)} />}
       {(cot?.bajoMinimo?.length ?? 0) > 0 && (
         <div className="panel" style={{ margin: "6px 0" }}>
           <b className="texto-alerta">Pasa del precio mínimo o del descuento máximo:</b>
@@ -748,6 +751,78 @@ export function BorradoresVenta({ base, onAbrir }: { base: "/central/facturas" |
           ))}</tbody>
         </table></div>
       )}
+    </div>
+  );
+}
+
+interface PiezaVitrina {
+  presentacionId: string; nombre: string; sku: string; imagen: string | null; categoria: string | null; modelo: string | null; color: string | null; material: string | null;
+  ancho: string | null; alto: string | null; fondo: string | null; seArma: boolean | null; garantiaMeses: number; precio: string | null; precioVariable: boolean; existencia: string; combo: boolean;
+}
+/** Vitrina: catálogo con fotos para enseñarle al cliente (pensada para la tableta del vendedor). Tocar «Agregar» pone la pieza en la venta. */
+function Vitrina({ base, cajaId, enVenta, onAgregar, onCerrar }: { base: string; cajaId: string; enVenta: string[]; onAgregar: (presentacionId: string) => void; onCerrar: () => void }) {
+  const [q, setQ] = useState("");
+  const [buscar, setBuscar] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [conExistencia, setConExistencia] = useState(true);
+  const [ver, setVer] = useState<PiezaVitrina | null>(null);
+  useEffect(() => { const t = setTimeout(() => setBuscar(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const r = useDatos<PiezaVitrina[]>(`${base}/vitrina?cajaId=${cajaId}${buscar ? `&q=${encodeURIComponent(buscar)}` : ""}${conExistencia ? "&conExistencia=1" : ""}`);
+  const categorias = [...new Set((r.datos ?? []).map((x) => x.categoria).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "es"));
+  const piezas = (r.datos ?? []).filter((x) => !categoria || x.categoria === categoria);
+  const medidas = (x: PiezaVitrina) => [x.ancho, x.fondo, x.alto].every((v) => v) ? `${Number(x.ancho)} × ${Number(x.fondo)} × ${Number(x.alto)} cm` : null;
+  const detalle = (x: PiezaVitrina) => [x.modelo, x.color, x.material].filter(Boolean).join(" · ");
+  const foto = (x: PiezaVitrina, alto: number) => x.imagen
+    ? <img src={x.imagen} alt={x.nombre} style={{ width: "100%", height: alto, objectFit: "contain", background: "var(--fondo-suave, #F7F0E6)", borderRadius: 8 }} />
+    : <div style={{ height: alto, display: "grid", placeItems: "center", background: "var(--fondo-suave, #F7F0E6)", borderRadius: 8 }} className="suave">Sin foto</div>;
+  const agregar = (x: PiezaVitrina) => { onAgregar(x.presentacionId); setVer(null); };
+  return (
+    <div className="fondo-modal" onMouseDown={onCerrar}>
+      <div className="modal ancho" style={{ width: "96%", maxWidth: 1100, maxHeight: "92vh", display: "flex", flexDirection: "column" }} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="fila-acciones" style={{ marginTop: 0, flexWrap: "wrap", alignItems: "end" }}>
+          <h3 style={{ margin: 0, marginRight: "auto" }}>Vitrina</h3>
+          <label className="campo"><span>Buscar</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre, modelo o color" autoFocus /></label>
+          <label className="campo"><span>Categoría</span>
+            <select value={categoria} onChange={(e) => setCategoria(e.target.value)}><option value="">Todas</option>{categorias.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="interruptor"><input type="checkbox" checked={conExistencia} onChange={(e) => setConExistencia(e.target.checked)} /><span>Solo lo que hay</span></label>
+          <button className="boton" onClick={onCerrar}>Cerrar</button>
+        </div>
+        <Aviso texto={r.error} />
+        <div style={{ overflow: "auto", flex: 1, marginTop: 8 }}>
+          {!piezas.length ? <p className="suave">{r.datos ? "No hay productos con ese filtro." : "Cargando…"}</p> : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 12 }}>
+              {piezas.map((x) => (
+                <div key={x.presentacionId} className="tarjeta" style={{ padding: 10, display: "flex", flexDirection: "column", gap: 4 }}>
+                  <button className="enlace" style={{ padding: 0 }} onClick={() => setVer(x)}>{foto(x, 140)}</button>
+                  <b style={{ lineHeight: 1.2 }}>{x.nombre}</b>
+                  {detalle(x) && <span className="suave pequeno">{detalle(x)}</span>}
+                  <span style={{ fontSize: 18 }}><b>{x.precioVariable ? "Precio a convenir" : x.precio ? rd(x.precio) : "Sin precio"}</b></span>
+                  <span className={Number(x.existencia) > 0 ? "suave pequeno" : "texto-alerta pequeno"}>{Number(x.existencia) > 0 ? `Hay ${Number(x.existencia)}` : "Agotado"}</span>
+                  <button className="boton primario chico" style={{ marginTop: "auto" }} disabled={!x.precio && !x.precioVariable} onClick={() => agregar(x)}>
+                    {enVenta.includes(x.presentacionId) ? "Agregar otra" : "Agregar a la venta"}</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {ver && (
+          <div className="fondo-modal" onMouseDown={() => setVer(null)}>
+            <div className="modal" style={{ maxWidth: 640, width: "94%" }} onMouseDown={(e) => e.stopPropagation()}>
+              {foto(ver, 340)}
+              <h3 style={{ margin: "10px 0 4px" }}>{ver.nombre}</h3>
+              <p className="suave" style={{ margin: 0 }}>{[ver.categoria, detalle(ver)].filter(Boolean).join(" · ")}</p>
+              {medidas(ver) && <p style={{ margin: "4px 0" }}>Medidas (ancho × fondo × alto): {medidas(ver)}</p>}
+              {ver.seArma && <p style={{ margin: "4px 0" }}>Se arma en la casa del cliente.</p>}
+              {ver.garantiaMeses > 0 && <p style={{ margin: "4px 0" }}>Garantía: {ver.garantiaMeses} {ver.garantiaMeses === 1 ? "mes" : "meses"}</p>}
+              <p style={{ fontSize: 22, margin: "6px 0" }}><b>{ver.precioVariable ? "Precio a convenir" : ver.precio ? rd(ver.precio) : "Sin precio"}</b> <span className="suave pequeno">{Number(ver.existencia) > 0 ? `· hay ${Number(ver.existencia)}` : "· agotado"}</span></p>
+              <div className="fila-acciones">
+                <button className="boton primario" disabled={!ver.precio && !ver.precioVariable} onClick={() => agregar(ver)}>Agregar a la venta</button>
+                <button className="boton" onClick={() => setVer(null)}>Volver</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
