@@ -19,7 +19,7 @@ import { ErrorNegocio } from "./db.js";
 const secreto = () => process.env.PIN_SECRETO ?? "facthome-desarrollo-cambiar-en-produccion";
 const VIGENCIA_MS = 10 * 60 * 1000;
 
-export type Permiso = "venta.descuento" | "venta.precio" | "venta.anular" | "venta.corregir" | "cliente.precio" | "caja.retiro" | "caja.gasto" | "caja.salir" | "caja.cambiar_servidor" | "venta.credito";
+export type Permiso = "venta.descuento" | "venta.precio" | "venta.bajo_minimo" | "venta.anular" | "venta.corregir" | "cliente.precio" | "caja.retiro" | "caja.gasto" | "caja.salir" | "caja.cambiar_servidor" | "venta.credito";
 
 export const hashPin = (empresaId: string, pin: string) =>
   createHmac("sha256", secreto()).update(`${empresaId}:${pin}`).digest("hex");

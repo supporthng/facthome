@@ -85,6 +85,7 @@ export const PERMISOS: { id: string; grupo: "Caja" | "Administración"; nombre: 
   { id: "venta.precio", grupo: "Caja", nombre: "Aprobar cambio de precio (los 3 precios definidos)" },
   { id: "venta.anular", grupo: "Caja", nombre: "Aprobar anulaciones" },
   { id: "venta.corregir", grupo: "Caja", nombre: "Aprobar correcciones de factura" },
+  { id: "venta.bajo_minimo", grupo: "Caja", nombre: "Autorizar vender bajo el precio mínimo o pasar el descuento máximo" },
   { id: "cliente.precio", grupo: "Caja", nombre: "Cambiar el nivel de precio de un cliente" },
   { id: "caja.retiro", grupo: "Caja", nombre: "Aprobar retiros de efectivo" },
   { id: "caja.salir", grupo: "Caja", nombre: "Aprobar que se cierre la caja con el turno abierto" },

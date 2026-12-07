@@ -61,6 +61,9 @@ export function Cobro({ ajustes, usuario, cliente, total: totalVenta, items, apr
   const [credito, setCredito] = useState(metodo === "CREDITO" ? total : "");
   /** Aprobación para vender a crédito: propia (si el cajero tiene el permiso) o de un supervisor con su PIN */
   const [aprobCredito, setAprobCredito] = useState<Aprobacion | null>(null);
+  // Precio mínimo / descuento máximo: el servidor avisa qué se pasa y se pide el PIN de un supervisor que lo pueda autorizar
+  const [bajoMinimo, setBajoMinimo] = useState("");
+  const [aprobMinimo, setAprobMinimo] = useState<Aprobacion | null>(null);
   const [recibido, setRecibido] = useState("");
   const tipoFactura = tipo;
   /** La venta se emite y se transmite igual; solo se omite el ticket al terminar */
@@ -154,6 +157,7 @@ export function Cobro({ ajustes, usuario, cliente, total: totalVenta, items, apr
           ventaId, usuarioId: usuario.id, clienteId: cliente?.id,
           tipoDocumento: tipoFactura, items, pagos,
           autorizacionDescuento: aprobacionDescuento, autorizacionCredito: n(credito).gt(0) ? aprobCredito?.token : undefined, motivoDescuento, notas: notas || undefined,
+          ...(aprobMinimo ? { autorizacionMinimo: aprobMinimo.token } : {}),
         },
       });
       onVendido({ ...r, cliente: cliente ? { nombre: cliente.nombre, documento: cliente.documento } : null }, { sinImprimir });
@@ -162,6 +166,7 @@ export function Cobro({ ajustes, usuario, cliente, total: totalVenta, items, apr
       if (e instanceof ErrorApi && e.estado === 0 && !motivoNoContingencia && local) {
         try { await contingencia(); return; } catch (e2) { setMsg((e2 as Error).message); setEnviando(false); return; }
       }
+      if (e instanceof ErrorApi && e.estado === 403 && (e as Error).message.startsWith("Bajo el mínimo")) { setBajoMinimo((e as Error).message); setAprobMinimo(null); setEnviando(false); return; }
       setMsg((e as Error).message);
       setEnviando(false);
     }
@@ -289,6 +294,14 @@ export function Cobro({ ajustes, usuario, cliente, total: totalVenta, items, apr
         </div>
       </div>
 
+      {bajoMinimo && (
+        aprobMinimo
+          ? <p className="suave" style={{ margin: "4px 0" }}>Precio bajo el mínimo autorizado por <b>{aprobMinimo.supervisor}</b>. Cobre de nuevo.</p>
+          : <div className="cobro2-bloque">
+              <p className="error" style={{ marginTop: 0 }}>{bajoMinimo}</p>
+              <PinSupervisor ajustes={ajustes} permiso="venta.bajo_minimo" automatico textoBoton="Autorizar" onAprobado={setAprobMinimo} />
+            </div>
+      )}
       {(error || msg) && <p className="error">{error || msg}</p>}
       <button className="boton cobrar" disabled={!!error || enviando} onClick={cobrar}>
         {enviando ? "Registrando…" : "Confirmar cobro (Enter)"}
