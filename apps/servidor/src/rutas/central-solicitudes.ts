@@ -54,7 +54,8 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
                 s.limite_aprobado::text AS "limiteAprobado", s.motivo, to_char(s.vence,'YYYY-MM-DD') AS vence, s.creado_en AS "creadoEn", s.revisado_en AS "revisadoEn",
                 uc.nombre AS "creadoPor", ur.nombre AS "revisadoPor", cl.limite_credito::text AS "limiteActual",
                 (SELECT COALESCE(SUM(monto),0)::text FROM cxc_movimientos WHERE cliente_id = s.cliente_id) AS "debeHoy",
-                (SELECT count(*)::int FROM cxc_planes p WHERE p.cliente_id = s.cliente_id AND p.estado = 'ACTIVO') AS "contratosActivos"`;
+                (SELECT count(*)::int FROM cxc_planes p WHERE p.cliente_id = s.cliente_id AND p.estado = 'ACTIVO') AS "contratosActivos",
+                (s.cedula_frente IS NOT NULL OR s.cedula_dorso IS NOT NULL) AS "tieneCedula"`;
   const DESDE = `FROM solicitudes_credito s JOIN clientes cl ON cl.id = s.cliente_id
                  LEFT JOIN usuarios uc ON uc.id = s.creado_por LEFT JOIN usuarios ur ON ur.id = s.revisado_por`;
 
@@ -70,7 +71,9 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
       return { exige, vigente: await solicitudVigente(pool, clienteId), solicitudes: lista };
     });
     app.post(`${b}/solicitudes-credito`, async (req, rep) => {
-      const x = z.object({ clienteId: uuid, limiteSolicitado: z.number().min(0).max(100_000_000).optional(), datos: DatosSolicitud }).parse(req.body);
+      const foto = z.string().regex(/^data:image\/(jpeg|png|webp);base64,/, "Foto inválida").max(400_000, "La foto es muy pesada").optional();
+      const x = z.object({ clienteId: uuid, limiteSolicitado: z.number().min(0).max(100_000_000).optional(), datos: DatosSolicitud,
+        cedula: z.object({ frente: foto, dorso: foto }).default({}) }).parse(req.body);
       const empresaId = empresaDe(req);
       await clienteDe(empresaId, x.clienteId);
       if ((await pool.query("SELECT 1 FROM solicitudes_credito WHERE cliente_id = $1 AND estado = 'PENDIENTE'", [x.clienteId])).rowCount) {
@@ -78,8 +81,8 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
       }
       const id = uuidv7();
       await pool.query(
-        `INSERT INTO solicitudes_credito (id, empresa_id, cliente_id, datos, limite_solicitado, creado_por) VALUES ($1,$2,$3,$4::jsonb,$5,$6)`,
-        [id, empresaId, x.clienteId, JSON.stringify(x.datos), x.limiteSolicitado ?? null, usuarioDe(req)]);
+        `INSERT INTO solicitudes_credito (id, empresa_id, cliente_id, datos, limite_solicitado, creado_por, cedula_frente, cedula_dorso) VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8)`,
+        [id, empresaId, x.clienteId, JSON.stringify(x.datos), x.limiteSolicitado ?? null, usuarioDe(req), x.cedula.frente ?? null, x.cedula.dorso ?? null]);
       // la dirección y el teléfono de la solicitud completan la ficha del cliente si estaban vacíos
       await pool.query(
         `UPDATE clientes SET direccion = COALESCE(NULLIF(direccion,''), $2), telefono = COALESCE(NULLIF(telefono,''), $3) WHERE id = $1`,
@@ -94,6 +97,14 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
     const { estado } = z.object({ estado: z.enum(["PENDIENTE", "APROBADA", "RECHAZADA", "TODAS"]).default("PENDIENTE") }).parse(req.query);
     return (await pool.query(
       `SELECT ${COLS} ${DESDE} WHERE s.empresa_id = $1 AND ($2::text = 'TODAS' OR s.estado = $2::text) ORDER BY s.creado_en DESC LIMIT 200`, [empresaDe(req), estado])).rows;
+  });
+  /** Fotos de la cédula de una solicitud (solo para quien revisa: se piden aparte, no van en la lista) */
+  app.get("/central/cxc/solicitudes/:id/cedula", async (req) => {
+    const { id } = z.object({ id: uuid }).parse(req.params);
+    const r = (await pool.query<{ frente: string | null; dorso: string | null }>(
+      "SELECT cedula_frente AS frente, cedula_dorso AS dorso FROM solicitudes_credito WHERE id = $1 AND empresa_id = $2", [id, empresaDe(req)])).rows[0];
+    if (!r) throw new ErrorNegocio("No existe esa solicitud", 404);
+    return r;
   });
   app.post("/central/cxc/solicitudes/:id/revisar", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);

@@ -194,7 +194,10 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     await expect(venderAPlazos(plan6, "10000.00")).rejects.toThrow(/solicitud de crédito/);
     const s = ok(await pedir("POST", "/central/ventas/solicitudes-credito", { clienteId: cliente(), limiteSolicitado: 90000, datos: {
       direccion: "C/ Primera 12", trabajo: { empresa: "Colmado La Fe", cargo: "Encargado" }, ingresos: 35000,
-      referencias: [{ nombre: "María Pérez", telefono: "809-555-0199", relacion: "Hermana" }] } }));
+      referencias: [{ nombre: "María Pérez", telefono: "809-555-0199", relacion: "Hermana" }] }, cedula: { frente: "data:image/jpeg;base64,/9j/4AAQ" } }));
+    const fotos = ok(await pedir("GET", `/central/cxc/solicitudes/${s.id}/cedula`));
+    expect(fotos.frente).toBe("data:image/jpeg;base64,/9j/4AAQ");
+    expect(fotos.dorso).toBeNull();
     await expect(venderAPlazos(plan6, "10000.00")).rejects.toThrow(/todavía no se ha aprobado/);
     ok(await pedir("POST", `/central/cxc/solicitudes/${s.id}/revisar`, { aprobar: true, limite: 120000 }));
     const estado = ok(await pedir("GET", `/central/ventas/solicitudes-credito?clienteId=${cliente()}`));
