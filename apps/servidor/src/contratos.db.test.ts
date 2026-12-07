@@ -177,4 +177,22 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(k.ultimos30.REFINANCIADO.contratos).toBe(1);
     expect(k.ultimos30.PAGADO.contratos).toBe(1);
   });
+
+  it("si la empresa exige solicitud de crédito, no se vende a plazos hasta que el gerente la aprueba", async () => {
+    ok(await pedir("PUT", "/central/cxc/config/solicitudes", { exigir: true, meses: 12 }));
+    const sin = await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, clienteId: cliente(), items: [{ presentacionId: sofa, cantidad: "1" }] });
+    expect(sin.estado).toBe(200);
+    await expect(venderAPlazos(plan6, "10000.00")).rejects.toThrow(/solicitud de crédito/);
+    const s = ok(await pedir("POST", "/central/ventas/solicitudes-credito", { clienteId: cliente(), limiteSolicitado: 90000, datos: {
+      direccion: "C/ Primera 12", trabajo: { empresa: "Colmado La Fe", cargo: "Encargado" }, ingresos: 35000,
+      referencias: [{ nombre: "María Pérez", telefono: "809-555-0199", relacion: "Hermana" }] } }));
+    await expect(venderAPlazos(plan6, "10000.00")).rejects.toThrow(/todavía no se ha aprobado/);
+    ok(await pedir("POST", `/central/cxc/solicitudes/${s.id}/revisar`, { aprobar: true, limite: 120000 }));
+    const estado = ok(await pedir("GET", `/central/ventas/solicitudes-credito?clienteId=${cliente()}`));
+    expect(estado.vigente).not.toBeNull();
+    expect((await q<{ l: string }>("SELECT limite_credito::text AS l FROM clientes WHERE id = $1", [cliente()]))[0]!.l).toBe("120000.00");
+    const v = await venderAPlazos(plan6, "10000.00");
+    expect(v.ventaId).toBeTruthy();
+    ok(await pedir("PUT", "/central/cxc/config/solicitudes", { exigir: false, meses: 12 }));
+  });
 });

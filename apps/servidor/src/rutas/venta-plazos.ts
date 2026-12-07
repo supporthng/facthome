@@ -4,6 +4,7 @@ import { Decimal } from "decimal.js";
 import { cedulaValida, uuidv7 } from "@facthome/compartido";
 import { ErrorNegocio } from "../db.js";
 import { siguienteNumeroContrato, codigoContrato, ligarFacturas } from "./contrato.js";
+import { exigirSolicitudAprobada } from "./central-solicitudes.js";
 import { armarCuotas, type Frecuencia } from "./credito-plan.js";
 import { encolarFilas } from "../sync/outbox.js";
 import { devengarComision } from "./comision.js";
@@ -72,6 +73,9 @@ export async function evaluarFinanciamiento(c: Db, p: { empresaId: string; clien
     `SELECT id, nombre, cuotas, frecuencia, interes_pct::text, inicial_min_pct::text, monto_minimo::text, inicial_tipo, inicial_min_monto::text
        FROM cxc_planes_catalogo WHERE id = $1 AND empresa_id = $2 AND activo`, [p.f.planId, p.empresaId])).rows[0];
   if (!plan) throw new ErrorNegocio("Ese plan de financiamiento no existe o está inactivo", 404);
+  // Si la empresa lo exige, el cliente debe tener una solicitud de crédito aprobada y vigente
+  const nombreCli = (await c.query<{ nombre: string }>("SELECT nombre FROM clientes WHERE id = $1", [p.clienteId])).rows[0]?.nombre ?? "El cliente";
+  await exigirSolicitudAprobada(c, p.empresaId, p.clienteId, nombreCli);
   if (base.lte(0)) throw new ErrorNegocio("Elija al menos un producto para financiar");
   if (inicial.lte(0)) throw new ErrorNegocio("Indique la inicial que paga el cliente (mayor que cero)");
   if (inicial.gte(base)) throw new ErrorNegocio("La inicial debe ser menor que lo que se financia: no queda nada en cuotas");
