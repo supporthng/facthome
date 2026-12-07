@@ -6,7 +6,7 @@ import { config } from "../config.js";
 import { sucursalesDe, tienePermiso, type SesionAdmin } from "../sesion.js";
 import { anularVenta, devolverParcial, datosTicket } from "./facturas.js";
 import { registrarVenta, cotizar, resumen, exigirSinComprobante, exigirSeriesPresentes } from "./ventas.js";
-import { contextoCaja, sucursalPropia } from "../contexto.js";
+import { contextoCaja, sucursalPropia, SQL_PRESENTACION, type PresentacionVenta } from "../contexto.js";
 import { exigirLicenciaParaVender } from "../licencia/cliente.js";
 import { autorizacionDirecta } from "../autorizacion.js";
 import { FinanciamientoSchema, evaluarFinanciamiento, crearPlanDeVenta, emitirRecibo, type LineaVenta } from "./venta-plazos.js";
@@ -504,6 +504,35 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
        JOIN presentaciones pr ON pr.producto_id = p.id AND pr.es_principal
       WHERE e.id = $1 ORDER BY c.tipo DESC`, [empresaDe(req)])).rows;
   for (const u of ["/central/facturas/cargos", "/central/ventas/cargos"]) app.get(u, cargos);
+
+  /**
+   * Vitrina: el catálogo con fotos para enseñarle al cliente desde la tableta del vendedor (o la PC). Cada producto con su foto, su precio
+   * de lista, lo que hay en el almacén de la caja y su ficha de mueblería (modelo, color, material, medidas). Tocar uno lo agrega a la venta.
+   */
+  const vitrina = async (req: { headers: Record<string, unknown>; query: unknown }) => {
+    const f = z.object({ cajaId: uuid, categoriaId: uuid.optional(), q: z.string().trim().max(60).optional(), conExistencia: z.enum(["1"]).optional() }).parse(req.query);
+    const ctx = await cajaPermitida(req, f.cajaId);
+    const base = (await pool.query<{ presentacionId: string; imagen: string | null; categoria: string | null; modelo: string | null; color: string | null; material: string | null;
+      ancho: string | null; alto: string | null; fondo: string | null; seArma: boolean | null; garantiaMeses: number }>(
+      `SELECT DISTINCT ON (p.id) pr.id AS "presentacionId", p.imagen, c.nombre AS categoria, m.modelo, m.color, m.material,
+              m.ancho_cm::text AS ancho, m.alto_cm::text AS alto, m.fondo_cm::text AS fondo, m.se_arma AS "seArma", p.garantia_meses AS "garantiaMeses"
+         FROM productos p JOIN presentaciones pr ON pr.producto_id = p.id
+         LEFT JOIN categorias c ON c.id = p.categoria_id LEFT JOIN producto_mueble m ON m.producto_id = p.id
+        WHERE p.empresa_id = $1 AND p.activo AND p.tipo <> 'SERVICIO'
+          AND ($2::uuid IS NULL OR p.categoria_id = $2)
+          AND ($3::text IS NULL OR p.nombre ILIKE $3 OR p.sku ILIKE $3 OR COALESCE(m.modelo,'') ILIKE $3 OR COALESCE(m.color,'') ILIKE $3)
+        ORDER BY p.id, pr.factor
+        LIMIT 300`, [ctx.empresaId, f.categoriaId ?? null, f.q ? `%${f.q}%` : null])).rows;
+    if (!base.length) return [];
+    const pres = new Map<string, PresentacionVenta>((await pool.query<PresentacionVenta>(`${SQL_PRESENTACION} AND pr.id = ANY($5::uuid[])`,
+      [ctx.empresaId, ctx.sucursalId, ctx.almacenId, null, base.map((b) => b.presentacionId)])).rows.map((x) => [x.presentacionId, x]));
+    return base.flatMap((b) => {
+      const p = pres.get(b.presentacionId);
+      if (!p || (f.conExistencia && Number(p.existencia) <= 0 && p.tipo !== "COMBO")) return [];
+      return [{ ...b, nombre: p.nombre, sku: p.sku, precio: p.precio, precioVariable: p.precioVariable, existencia: p.existencia, combo: p.tipo === "COMBO" }];
+    }).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  };
+  for (const u of ["/central/facturas/vitrina", "/central/ventas/vitrina"]) app.get(u, vitrina);
 
   /** Borradores de venta: cada usuario ve, guarda y borra solo los suyos (máximo 30; al pasar, se borran los más viejos) */
   const Borrador = z.object({ datos: z.record(z.unknown()), clienteNombre: z.string().trim().max(150).nullable().default(null), lineas: z.number().int().min(0).max(500), total: z.number().min(0).max(1e10) });
