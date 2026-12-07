@@ -5,7 +5,7 @@ import { SelectorComprobante, requiereDocumento, tieneDocumentoFiscal, type Tipo
 import type { VentaRegistrada } from "./Ticket";
 
 /**
- * Ventas por cobrar: las que la oficina armó y envió a esta caja. El cajero elige comprobante y forma de pago y cobra;
+ * Ventas por cobrar: las que los vendedores armaron y enviaron a la sucursal (todas las cajas las ven; queda en la que la cobra). El cajero elige comprobante y forma de pago y cobra;
  * el comprobante fiscal sale en este momento. Los precios y descuentos ya fueron autorizados al enviarla.
  */
 export interface PorCobrarResumen { id: string; numero: string; total: string; notas: string | null; creadaEn: string; cliente: string | null; vendedor: string | null; lineas: number; inicial?: string; aPlazos?: boolean; deApartado?: boolean }

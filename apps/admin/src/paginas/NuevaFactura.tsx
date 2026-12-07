@@ -348,7 +348,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         ...(aPlazos ? { financiamiento: financiamiento() } : {}),
       } });
       void borrarBorrador();
-      setEnviada(`Venta #${r.numero} enviada a ${cajaSel?.caja ?? "la caja"}: el cajero la verá en «Por cobrar»${aPlazos ? ` y cobrará ${contado > 0 ? `${rd(pagaHoy)} (contado + inicial)` : `la inicial de ${rd(pagaHoy)}`}` : ""}.`);
+      setEnviada(`Venta #${r.numero} enviada a caja${cajaSel ? ` (${cajaSel.sucursal})` : ""}: la ven todas las cajas en «Por cobrar» y queda en la que la cobre${aPlazos ? `, que cobrará ${contado > 0 ? `${rd(pagaHoy)} (contado + inicial)` : `la inicial de ${rd(pagaHoy)}`}` : ""}.`);
       setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
       setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
       ventaId.current = crypto.randomUUID();
@@ -387,7 +387,18 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     }
   };
 
-  const bloqueCaja = (
+  // Enviar a caja no es para una caja en particular: la ven todas las cajas de la sucursal y queda en la que la cobra.
+  // El vendedor solo escoge la sucursal (si hay más de una); internamente se usa una caja abierta de ella para los precios.
+  const sucursalesEnvio = [...new Map((cajas.datos ?? []).map((c) => [c.sucursalId, c])).values()];
+  const bloqueCaja = soloEnviar ? (
+    <label className="campo"><span>Sucursal</span>
+      {sucursalesEnvio.length > 1
+        ? <select value={cajaSel?.sucursalId ?? ""} onChange={(e) => setCajaId(sucursalesEnvio.find((c) => c.sucursalId === e.target.value)?.cajaId ?? "")}>
+            {sucursalesEnvio.map((c) => <option key={c.sucursalId} value={c.sucursalId}>{c.sucursal}</option>)}</select>
+        : <span className="en-linea"><b>{cajaSel?.sucursal ?? (cajas.datos ? "No hay cajas abiertas" : "…")}</b></span>}
+      <span className="suave pequeno" style={{ fontWeight: "normal" }}>La cobra cualquier caja de la sucursal</span>
+    </label>
+  ) : (
     <label className="campo"><span>{cajas.datos?.every((c) => c.tipo === "FACTURACION") ? "Facturar desde" : "Caja (turno abierto)"}</span>
           <select value={cajaId} onChange={(e) => setCajaId(e.target.value)}>
             {cajas.datos?.map((c) => <option key={c.cajaId} value={c.cajaId}>{c.sucursal} · {c.tipo === "FACTURACION" ? "Facturación (sin caja)" : c.caja}{c.cajero && c.tipo !== "FACTURACION" ? ` · ${c.cajero}` : ""}</option>)}

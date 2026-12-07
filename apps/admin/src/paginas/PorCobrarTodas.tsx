@@ -34,7 +34,7 @@ export function PorCobrarTodas() {
             <thead><tr><th>#</th><th>Vendedor</th><th>Cliente</th><th>Caja</th><th>Enviada</th><th className="der">Líneas</th><th className="der">Total</th><th>Estado</th><th /></tr></thead>
             <tbody>{filas.map((f) => (
               <tr key={f.id}>
-                <td><b>{f.numero}</b></td><td>{f.vendedor ?? "—"}</td><td>{f.cliente ?? <span className="suave">Mostrador</span>}</td><td>{f.sucursal} · {f.caja}</td><td className="suave">{hora(f.creadaEn)}</td>
+                <td><b>{f.numero}</b></td><td>{f.vendedor ?? "—"}</td><td>{f.cliente ?? <span className="suave">Mostrador</span>}</td><td>{f.sucursal} · {f.estado === "PENDIENTE" ? <span className="suave">cualquier caja</span> : f.caja}</td><td className="suave">{hora(f.creadaEn)}</td>
                 <td className="der">{f.lineas}</td><td className="der">{rd(f.total)}</td>
                 <td className={ESTADO[f.estado][1]}>{ESTADO[f.estado][0]}{f.estado === "PENDIENTE" && horasDesde(f.creadaEn) >= 12 && <div className="suave">ya no aparta existencia</div>}{f.encf && <div className="suave">{f.encf}</div>}</td>
                 <td className="der">{f.estado === "PENDIENTE" && <button className="boton chico" onClick={() => anular(f)}>Anular</button>}</td>
