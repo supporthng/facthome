@@ -253,4 +253,19 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(Number(vuelve.d)).toBe(1);
     expect(vuelve.a).toBe(true);
   });
+
+  it("el reporte por vendedor separa contado y contrato, resta lo devuelto y cuenta su cartera", async () => {
+    const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+    const r = ok(await pedir("GET", `/central/estadisticas/vendedores?desde=${hoy}&hasta=${hoy}`));
+    const yo = r.vendedores.find((x: { vendedorId: string }) => x.vendedorId === D.admin);
+    expect(yo).toBeTruthy();
+    expect(centavos(yo.contrato)).toBeGreaterThan(0); // las ventas a plazos de estas pruebas
+    expect(centavos(yo.contado)).toBeGreaterThan(0); // la pieza de exhibición (aunque luego se anuló)
+    expect(centavos(yo.devuelto)).toBeGreaterThan(0); // la devolución y las anulaciones
+    expect(centavos(yo.neto)).toBe(centavos(yo.contado) + centavos(yo.credito) + centavos(yo.contrato) - centavos(yo.devuelto));
+    expect(yo.contratosNuevos).toBeGreaterThan(0);
+    expect(yo.cartera.activos).toBe(yo.cartera.alDia + yo.cartera.atrasados);
+    expect(yo.cartera.activos).toBeGreaterThan(0);
+    expect((await pedir("GET", `/central/estadisticas/vendedores?desde=${hoy}&hasta=2020-01-01`)).estado).toBeGreaterThanOrEqual(400);
+  });
 });
