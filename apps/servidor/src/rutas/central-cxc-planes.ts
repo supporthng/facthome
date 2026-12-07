@@ -300,11 +300,10 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     for (const f of (await facturasContrato(c, p)).filter((x) => new Decimal(x.pendiente).gt(0))) {
       if (resto.lte(0)) break;
       const va = Decimal.min(resto, f.pendiente);
-      partes.push(...await aplicarAbono(c, { clienteId: p.cliente_id, sucursalId: suc, usuarioId, monto: va, formaPago: b.formaPago, referencia: b.referencia ?? null, notas, modo: "FACTURA", ventaId: f.ventaId }));
+      partes.push(...await aplicarAbono(c, { clienteId: p.cliente_id, sucursalId: suc, usuarioId, monto: va, formaPago: b.formaPago, referencia: b.referencia ?? null, notas, modo: "FACTURA", ventaId: f.ventaId, planId: marcar ? p.id : null }));
       resto = resto.minus(va);
     }
     if (resto.gt(0)) throw new ErrorNegocio("El pago es mayor que lo que deben las facturas del contrato");
-    if (marcar) await c.query("UPDATE cxc_movimientos SET plan_id = $1 WHERE id = ANY($2::uuid[])", [p.id, partes.map((x) => x.id)]);
     const rec = await emitirRecibo(c, {
       sucursalId: suc, tipo: "ABONO", clienteId: p.cliente_id, ventaId: p.venta_id, monto, formaPago: b.formaPago, referencia: b.referencia ?? null,
       saldoAnterior: saldo, saldoNuevo: saldo.minus(monto), aplicaciones: partes.map((x) => ({ ...x, aplicado: x.monto, concepto: notas })), usuarioId,

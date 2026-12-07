@@ -3,6 +3,8 @@
  * series y garantía, juegos, planes de financiamiento, precios y existencia inicial. Todo inventado.
  * Uso: npm run semilla -w @facthome/servidor
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import "./entorno.js";
 import { uuidv7 } from "@facthome/compartido";
 import { enTransaccion, pool } from "./db.js";
@@ -256,9 +258,13 @@ export async function semilla() {
   });
 }
 
-semilla()
-  .then(() => pool.end())
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  });
+// Se ejecuta solo con «npm run semilla» (las pruebas la importan y la llaman ellas mismas)
+const esPrincipal = !!process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+if (esPrincipal) {
+  semilla()
+    .then(() => pool.end())
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    });
+}

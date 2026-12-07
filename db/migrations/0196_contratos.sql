@@ -17,9 +17,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_cxc_planes_numero ON cxc_planes (empresa_id
 ALTER TABLE cxc_movimientos ADD COLUMN IF NOT EXISTS plan_id UUID;
 CREATE INDEX IF NOT EXISTS ix_cxc_movimientos_plan ON cxc_movimientos (plan_id) WHERE plan_id IS NOT NULL;
 
--- Interés de los contratos ya hechos: se pasa a su factura y se marca con su contrato
+-- Interés de los contratos ya hechos: se pasa a su factura y se marca con su contrato.
+-- Los movimientos son inmutables: el bloqueo se apaga solo para esta corrección y se vuelve a encender.
+ALTER TABLE cxc_movimientos DISABLE TRIGGER tr_cxc_inmutable;
 UPDATE cxc_movimientos m SET plan_id = p.id, venta_id = COALESCE(m.venta_id, p.venta_id)
   FROM cxc_planes p
  WHERE m.cliente_id = p.cliente_id AND m.tipo = 'AJUSTE' AND m.plan_id IS NULL AND m.monto > 0
    AND m.notas LIKE 'Interés del plan «' || p.nombre || '»%'
    AND abs(extract(epoch FROM m.creado_en - p.creado_en)) < 120;
+ALTER TABLE cxc_movimientos ENABLE TRIGGER tr_cxc_inmutable;

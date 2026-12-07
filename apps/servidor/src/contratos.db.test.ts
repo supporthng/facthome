@@ -1,0 +1,150 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+
+/**
+ * Contratos de financiamiento de punta a punta, contra PostgreSQL de verdad (en CI corre después de aplicar las migraciones):
+ * venta a plazos desde la administración → contrato → abono → abono a capital → saldar → otra venta → refinanciar.
+ * Usa los datos de demostración (semilla) y las rutas reales con una sesión de administrador.
+ * Sin PRUEBAS_DB=1 se salta (las pruebas de siempre no necesitan base).
+ */
+const conBase = process.env.PRUEBAS_DB === "1";
+
+describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () => {
+  let app: FastifyInstance;
+  let token = "";
+  let D: typeof import("./semilla.js").DEMO;
+  let q: <T = Record<string, unknown>>(sql: string, p?: unknown[]) => Promise<T[]>;
+  let sofa = "", plan6 = "", plan3 = "", quincenas = "";
+  const cliente = () => D.clienteFiado;
+
+  const pedir = async (method: "GET" | "POST" | "PUT", url: string, payload?: unknown) => {
+    const r = await app.inject({ method, url, payload: payload as object | undefined, headers: { authorization: `Bearer ${token}` } });
+    let cuerpo: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    try { cuerpo = r.json(); } catch { cuerpo = r.body; }
+    return { estado: r.statusCode, cuerpo };
+  };
+  const ok = (r: { estado: number; cuerpo: unknown }) => {
+    if (r.estado >= 300) throw new Error(`HTTP ${r.estado}: ${JSON.stringify(r.cuerpo)}`);
+    return r.cuerpo as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  const centavos = (v: unknown) => Math.round(Number(v) * 100);
+  const saldoCliente = async () => (await q<{ s: string }>("SELECT COALESCE(SUM(monto),0)::text AS s FROM cxc_movimientos WHERE cliente_id = $1", [cliente()]))[0]!.s;
+  const contratos = async () => ok(await pedir("GET", `/central/cxc/${cliente()}/planes`)) as {
+    id: string; contrato: string; estado: string; total: string; pendiente: string; cuotas: number; ventaId: string | null;
+    calendario: { numero: number; monto: string; estado: string; pendiente: string }[]; refinanciadoEn?: string | null;
+  }[];
+
+  /** Vende un sofá a plazos desde la administración (modo «una sola persona»): la caja cobra la inicial y lo demás queda en el contrato */
+  const venderAPlazos = async (planId: string, inicial: string) => {
+    const items = [{ presentacionId: sofa, cantidad: "1" }];
+    const cot = ok(await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, clienteId: cliente(), items }));
+    const r = ok(await pedir("POST", "/central/facturas", {
+      cajaId: D.caja1, clienteId: cliente(), tipoDocumento: "E32", items,
+      pagos: [{ formaPago: "EFECTIVO", monto: inicial }],
+      // La cédula de la demostración es inventada (no pasa la validación): el administrador aprueba la excepción con su motivo
+      financiamiento: { planId, inicial, garante: { nombre: "Pedro Garante", documento: "00100000009" }, motivoExcepcion: "Cliente conocido de la tienda" },
+    }));
+    return { ventaId: r.id as string, total: cot.total as string };
+  };
+
+  beforeAll(async () => {
+    const s = await import("./semilla.js");
+    D = s.DEMO;
+    await s.semilla();
+    const { pool } = await import("./db.js");
+    q = async (sql, p) => (await pool.query(sql, p as unknown[])).rows as never;
+    sofa = (await q<{ id: string }>("SELECT pr.id FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE p.empresa_id = $1 AND p.sku = 'SAL001'", [D.empresa]))[0]!.id;
+    const planes = await q<{ id: string; nombre: string }>("SELECT id, nombre FROM cxc_planes_catalogo WHERE empresa_id = $1", [D.empresa]);
+    plan6 = planes.find((p) => p.nombre === "6 meses")!.id;
+    plan3 = planes.find((p) => p.nombre === "3 meses")!.id;
+    quincenas = planes.find((p) => p.nombre === "12 quincenas")!.id;
+    // La persona que factura y cobra tiene su turno abierto en la Caja 1
+    await q(`INSERT INTO turnos (id, sucursal_id, caja_id, usuario_id, abierto_en, fondo_inicial)
+             SELECT gen_random_uuid(), $1, $2, $3, now(), 0 WHERE NOT EXISTS (SELECT 1 FROM turnos WHERE caja_id = $2 AND estado = 'ABIERTO')`, [D.sucursal, D.caja1, D.admin]);
+    const { crearApp } = await import("./aplicacion.js");
+    const { crearToken } = await import("./sesion.js");
+    app = await crearApp();
+    await app.ready();
+    token = crearToken({ t: "admin", u: D.admin, e: D.empresa, n: "Administrador", p: ["*"] }, 1);
+  }, 120_000);
+
+  afterAll(async () => {
+    await app?.close();
+    const { pool } = await import("./db.js");
+    await pool.end().catch(() => undefined);
+  });
+
+  let venta1 = "";
+  let totalContrato = 0, cuota = 0;
+
+  it("la venta a plazos crea el contrato con su número, sus cuotas y el interés en la factura", async () => {
+    const v = await venderAPlazos(plan6, "10000.00");
+    venta1 = v.ventaId;
+    const cs = await contratos();
+    expect(cs).toHaveLength(1);
+    const c = cs[0]!;
+    expect(c.estado).toBe("ACTIVO");
+    expect(c.contrato).toMatch(/^CON-\d{4}$/);
+    expect(c.ventaId).toBe(venta1);
+    expect(c.calendario).toHaveLength(6);
+    const financiado = centavos(v.total) - 1_000_000;
+    totalContrato = centavos(c.total);
+    expect(totalContrato).toBe(financiado + Math.round(financiado * 0.12)); // 12 % fijo sobre lo financiado
+    expect(centavos(c.pendiente)).toBe(totalContrato);
+    expect(centavos(await saldoCliente())).toBe(totalContrato); // el cliente debe exactamente el contrato
+    cuota = centavos(c.calendario[0]!.monto);
+  });
+
+  it("un abono a la factura paga la primera cuota", async () => {
+    ok(await pedir("POST", `/central/cxc/${cliente()}/abonos`, { monto: (cuota / 100).toFixed(2), formaPago: "EFECTIVO", modo: "FACTURA", ventaId: venta1 }));
+    const c = (await contratos())[0]!;
+    expect(c.calendario[0]!.estado).toBe("PAGADA");
+    expect(centavos(c.pendiente)).toBe(totalContrato - cuota);
+  });
+
+  it("el abono a capital deja la cuota fija y acorta el plazo (lo configurado por defecto)", async () => {
+    const r = ok(await pedir("POST", `/central/cxc/${cliente()}/planes/${(await contratos())[0]!.id}/abono-capital`, { monto: "5000.00", formaPago: "EFECTIVO" }));
+    expect(r.modo).toBe("PLAZO");
+    const c = (await contratos())[0]!;
+    expect(centavos(c.pendiente)).toBe(totalContrato - cuota - 500_000);
+    expect(centavos(c.calendario[1]!.monto)).toBe(cuota); // la cuota siguiente no cambia
+    expect(c.calendario.length).toBeLessThan(6); // terminó antes
+    // lo que debe el contrato es lo que debe su factura
+    const fac = (await q<{ p: string }>("SELECT pendiente::text AS p FROM rpt_cxc_facturas WHERE venta_id = $1", [venta1]))[0]!.p;
+    expect(centavos(fac)).toBe(centavos(c.pendiente));
+  });
+
+  it("un abono a capital no se puede anular (ya cambió el calendario)", async () => {
+    const m = (await q<{ id: string }>("SELECT id FROM cxc_movimientos WHERE venta_id = $1 AND tipo = 'ABONO' AND plan_id IS NOT NULL", [venta1]))[0]!;
+    const r = await pedir("POST", `/central/cxc/${cliente()}/abonos/${m.id}/anular`, { motivo: "Prueba de anulación" });
+    expect(r.estado).toBeGreaterThanOrEqual(400);
+  });
+
+  it("saldar cobra todas las cuotas que faltan, con su interés completo, y cierra el contrato", async () => {
+    const c = (await contratos())[0]!;
+    const s = ok(await pedir("GET", `/central/cxc/${cliente()}/planes/${c.id}/saldar`));
+    expect(centavos(s.total)).toBe(centavos(c.pendiente));
+    ok(await pedir("POST", `/central/cxc/${cliente()}/planes/${c.id}/saldar`, { monto: s.total, formaPago: "EFECTIVO" }));
+    expect((await contratos())[0]!.estado).toBe("PAGADO");
+    expect(centavos(await saldoCliente())).toBe(0);
+  });
+
+  it("refinanciar pasa lo que se debe a un contrato nuevo y deja el anterior refinanciado", async () => {
+    const v = await venderAPlazos(plan3, "8000.00");
+    const antes = (await contratos()).find((x) => x.ventaId === v.ventaId)!;
+    expect(antes.estado).toBe("ACTIVO");
+    const debe = centavos(antes.pendiente);
+    const r = ok(await pedir("POST", `/central/cxc/${cliente()}/planes`, { planId: quincenas, ventaIds: [v.ventaId] }));
+    const cs = await contratos();
+    const viejo = cs.find((x) => x.id === antes.id)!;
+    const nuevo = cs.find((x) => x.id === r.id)!;
+    expect(viejo.estado).toBe("REFINANCIADO");
+    expect(viejo.refinanciadoEn).toBe(nuevo.contrato);
+    expect(nuevo.estado).toBe("ACTIVO");
+    expect(nuevo.calendario).toHaveLength(12);
+    // capital = lo que se debía; el interés nuevo (10 %) se suma encima
+    expect(centavos(nuevo.total)).toBe(debe + Math.round(debe * 0.10));
+    expect(centavos(nuevo.pendiente)).toBe(centavos(nuevo.total));
+    expect(centavos(await saldoCliente())).toBe(centavos(nuevo.total));
+  });
+});

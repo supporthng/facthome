@@ -33,5 +33,9 @@ jobs:
       - run: npm test
       - name: Aplicar migraciones a una base limpia
         run: npm run db:migrar
+      - name: Contratos de financiamiento contra PostgreSQL (venta a plazos, abonos, saldar, refinanciar)
+        run: npm run test:db -w @facthome/servidor
+        env:
+          PRUEBAS_DB: "1"
       - name: Prueba de restauración de respaldos
         run: node scripts/prueba-restauracion.cjs
