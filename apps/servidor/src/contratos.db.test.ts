@@ -370,4 +370,17 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
       await q("UPDATE empresas SET una_sola_persona = true WHERE id = $1", [D.empresa]);
     }
   });
+
+  it("el estado de cuenta del contrato se arma para el correo (y sin correo configurado lo dice)", async () => {
+    const c = (await contratos()).find((x) => x.estado === "ACTIVO")!;
+    const d = ok(await pedir("GET", `/central/cxc/${cliente()}/planes/${c.id}/estado-cuenta`));
+    const { correoEstadoContrato } = await import("./correo/plantillas.js");
+    const m = correoEstadoContrato({ empresa: "Mueblería de prueba", color: "#b44d27", logo: null }, d);
+    expect(m.asunto).toContain(d.contrato);
+    expect(m.html).toContain("Le falta por pagar");
+    expect(m.texto).toContain(`Cuota 1 ·`);
+    const r = await pedir("POST", `/central/cxc/${cliente()}/planes/${c.id}/estado-cuenta/correo`, { para: "cliente.prueba@ejemplo.com" });
+    expect(r.estado).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(r.cuerpo)).toMatch(/Correo y envíos|correo/);
+  });
 });

@@ -315,3 +315,44 @@ ${filas.length ? tabla(["Factura", "Fecha", "Vence", "Pendiente"], filas, 3) : "
     texto,
   };
 }
+
+// ------------------------------------------------------------------ ESTADO DE CUENTA DE UN CONTRATO (para el cliente)
+export interface EstadoContratoCorreo {
+  contrato: string; plan: string; inicio: string; estado: string;
+  cliente: { nombre: string }; total: string; inicial: string; pagado: string; pendiente: string; vencido: string; cuotasVencidas: number; moraPorCobrar: string;
+  proxima: { numero: number; vence: string; monto: string } | null;
+  calendario: { numero: number; vence: string; monto: string; pendiente: string; estado: string }[];
+}
+const ESTADO_CUOTA: Record<string, string> = { PAGADA: "Pagada", PARCIAL: "Abonada", VENCIDA: "Atrasada", PENDIENTE: "Pendiente" };
+export function correoEstadoContrato(m: Marca, c: EstadoContratoCorreo, mensaje?: string) {
+  const dia = (v: string) => new Date(`${v}T12:00:00-04:00`).toLocaleDateString("es-DO", { ...zona, day: "numeric", month: "short", year: "numeric" });
+  const atrasado = Number(c.vencido) > 0;
+  const filas = c.calendario.map((q) => [String(q.numero), dia(q.vence), rd(q.monto), rd(q.pendiente),
+    q.estado === "VENCIDA" ? `<span style="color:${COLOR.rojo};font-weight:700">${ESTADO_CUOTA[q.estado]}</span>` : ESTADO_CUOTA[q.estado] ?? q.estado]);
+  const fila = (t: string, v: string, color: string = COLOR.texto, fuerte = false) =>
+    `<tr><td style="padding:3px 6px;color:${fuerte ? COLOR.texto : COLOR.suave}${fuerte ? ";font-weight:700;font-size:16px" : ""}">${t}</td><td align="right" style="padding:3px 6px;width:160px;color:${color}${fuerte ? ";font-weight:700;font-size:16px" : ""}">${v}</td></tr>`;
+  const cuerpo = `
+<p style="font-size:15px;line-height:1.6;margin:0 0 14px">${mensaje ? esc(mensaje).replace(/\n/g, "<br>") : `Estimado(a) ${esc(c.cliente.nombre)}: le enviamos el estado de cuenta de su contrato ${esc(c.contrato)}.`}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 14px">
+  ${fila("Total del contrato", rd(c.total))}
+  ${fila("Pagado", rd(c.pagado), COLOR.verde)}
+  ${atrasado ? fila(`Atrasado (${c.cuotasVencidas} ${c.cuotasVencidas === 1 ? "cuota" : "cuotas"})`, rd(c.vencido), COLOR.rojo) : ""}
+  ${Number(c.moraPorCobrar) > 0 ? fila("Recargo por atraso", rd(c.moraPorCobrar), COLOR.rojo) : ""}
+  ${fila("Le falta por pagar", rd(c.pendiente), COLOR.texto, true)}
+</table>
+${c.proxima ? `<p style="font-size:15px;margin:0 0 14px;padding:10px 12px;background:${COLOR.fondo};border-radius:8px">Próxima cuota: <b>${rd(c.proxima.monto)}</b>, vence el <b>${dia(c.proxima.vence)}</b> (cuota ${c.proxima.numero}).</p>` : ""}
+${filas.length ? tabla(["Cuota", "Vence", "Monto", "Falta", "Estado"], filas, 2) : ""}`;
+  const texto = [
+    `${m.empresa} · Estado de cuenta del contrato ${c.contrato}`, `Cliente: ${c.cliente.nombre}`, "",
+    `Total del contrato: ${rd(c.total)}`, `Pagado: ${rd(c.pagado)}`,
+    ...(atrasado ? [`Atrasado: ${rd(c.vencido)} (${c.cuotasVencidas} cuotas)`] : []),
+    `Le falta por pagar: ${rd(c.pendiente)}`,
+    ...(c.proxima ? ["", `Próxima cuota: ${rd(c.proxima.monto)}, vence el ${dia(c.proxima.vence)}.`] : []),
+    "", ...c.calendario.map((q) => `Cuota ${q.numero} · ${dia(q.vence)} · ${rd(q.monto)} · ${ESTADO_CUOTA[q.estado] ?? q.estado}`),
+  ].join("\n");
+  return {
+    asunto: `Estado de cuenta de su contrato ${c.contrato} · ${m.empresa}`,
+    html: base(m, `Contrato ${esc(c.contrato)}`, esc(c.cliente.nombre), cuerpo, "Si ya realizó el pago, ignore este mensaje. Para cualquier duda, responda este correo.", true),
+    texto,
+  };
+}
