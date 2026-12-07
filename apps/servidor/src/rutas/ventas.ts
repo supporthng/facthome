@@ -44,6 +44,8 @@ const VentaSchema = CarritoSchema.extend({
   autorizacionDescuento: z.string().max(2000).optional(),
   /** Aprobación para vender a crédito (propia si el cajero tiene el permiso, o de un supervisor) */
   autorizacionCredito: z.string().max(2000).optional(),
+  /** Autorización para vender bajo el precio mínimo o pasar el descuento máximo del producto */
+  autorizacionMinimo: z.string().max(2000).optional(),
   motivoDescuento: z.string().trim().max(200).optional(),
   /** Observaciones de la venta (salen en el ticket) */
   notas: z.string().trim().max(300).optional(),
@@ -97,6 +99,7 @@ export interface VentaInput extends Carrito {
   ventaId?: string;
   autorizacionDescuento?: string;
   autorizacionCredito?: string;
+  autorizacionMinimo?: string;
   motivoDescuento?: string;
   notas?: string;
   tipoDocumento: "E32" | "E31" | "B01" | "B02" | "B14" | "B15" | "B16" | "SIN";
@@ -231,6 +234,39 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
   return { lineas, totales: r.totales, cliente, nivelVenta };
 }
 
+/**
+ * Precio mínimo y descuento máximo (ficha de mueblería). Solo se revisan las líneas que el vendedor rebajó (descuento manual o general,
+ * precio libre o cambio de precio): el precio de lista y el nivel de precio del cliente los fija la administración.
+ *  · Precio mínimo: lo que queda por unidad del producto después de todos los descuentos (en la misma forma que el precio, con o sin ITBIS).
+ *  · Descuento máximo: el descuento manual más el general, como % del precio de lista de la línea.
+ * Devuelve una frase por línea que se pasa (vacío = todo bien).
+ */
+export async function revisarMinimos(c: Pick<PoolClient, "query">, q: Awaited<ReturnType<typeof cotizar>>, items: Carrito["items"]): Promise<string[]> {
+  const rebajadas = q.lineas.map((l, i) => ({ l, it: items[i]! }))
+    .filter(({ l, it }) => new Decimal(l.descuentoManual).plus(l.descuentoGeneral).gt(0) || !!it.precioLibre || !!it.precioNuevo);
+  if (!rebajadas.length) return [];
+  const lim = new Map((await c.query<{ id: string; minimo: string | null; maxPct: string | null }>(
+    "SELECT producto_id AS id, precio_minimo::text AS minimo, descuento_max_pct::text AS \"maxPct\" FROM producto_mueble WHERE producto_id = ANY($1::uuid[])",
+    [[...new Set(rebajadas.map(({ l }) => l.prod.productoId))]])).rows.map((r) => [r.id, r]));
+  const fuera: string[] = [];
+  for (const { l, it } of rebajadas) {
+    const x = lim.get(l.prod.productoId);
+    if (!x) continue;
+    const cant = new Decimal(l.cantidad).mul(l.prod.factor || 1);
+    if (cant.lte(0)) continue;
+    const neto = new Decimal(l.calc.bruto).minus(l.descuentoManual).minus(l.descuentoGeneral).minus(l.descuentoNivel);
+    const unidad = neto.div(cant).toDecimalPlaces(2);
+    if (x.minimo !== null && unidad.lt(x.minimo)) fuera.push(`${l.prod.nombre} queda a RD$ ${unidad.toFixed(2)} y su precio mínimo es RD$ ${new Decimal(x.minimo).toFixed(2)}`);
+    // El descuento máximo se mide contra el precio de lista (con precio libre, contra el precio escrito)
+    const bruto = new Decimal(l.calc.bruto);
+    const pct = bruto.gt(0) ? new Decimal(l.descuentoManual).plus(l.descuentoGeneral).div(bruto).mul(100).toDecimalPlaces(2) : new Decimal(0);
+    if (x.maxPct !== null && pct.gt(x.maxPct)) fuera.push(`${l.prod.nombre} lleva ${pct.toFixed(2)} % de descuento y el máximo es ${new Decimal(x.maxPct).toFixed(2)} %`);
+    void it;
+  }
+  return fuera;
+}
+export const AVISO_MINIMO = "Bajo el mínimo";
+
 export function resumen(q: Awaited<ReturnType<typeof cotizar>>) {
   return {
     ...q.totales,
@@ -352,6 +388,17 @@ export async function registrarVenta(
   const q = await cotizar(c, ctx, body, true, !!cont);
   if (["E31", "B01", "B14", "B15"].includes(body.tipoDocumento) && !(q.cliente && ["RNC", "CEDULA"].includes(q.cliente.tipo_documento))) {
     throw new ErrorNegocio("La factura de crédito fiscal requiere un cliente con RNC o cédula");
+  }
+
+  // Precio mínimo y descuento máximo: pasarse pide la autorización de quien tenga «venta.bajo_minimo»
+  let aprobMinimo: ReturnType<typeof verificarAutorizacion> | null = null;
+  if (!cont) {
+    const fuera = await revisarMinimos(c, q, body.items);
+    if (fuera.length) {
+      if (!body.autorizacionMinimo) throw new ErrorNegocio(`${AVISO_MINIMO}: ${fuera.join("; ")}. Necesita la autorización de un supervisor.`, 403);
+      aprobMinimo = verificarAutorizacion(body.autorizacionMinimo, "venta.bajo_minimo", cajaId);
+      (aprobMinimo as typeof aprobMinimo & { detalle?: string[] }).detalle = fuera;
+    }
   }
 
   const aCobrar = new Decimal(q.totales.total);
@@ -492,6 +539,14 @@ export async function registrarVenta(
       `INSERT INTO auditoria (id, sucursal_id, usuario_id, autorizado_por, accion, entidad, entidad_id, detalle)
        VALUES ($1,$2,$3,$4,'venta.credito','venta',$5,$6)`,
       [uuidv7(), ctx.sucursalId, body.usuarioId, aprobCredito.supervisorId, ventaId, JSON.stringify({ monto: credito.toFixed(2), cliente: body.clienteId })],
+    );
+  }
+  if (aprobMinimo) {
+    await c.query(
+      `INSERT INTO auditoria (id, sucursal_id, usuario_id, autorizado_por, accion, entidad, entidad_id, detalle)
+       VALUES ($1,$2,$3,$4,'venta.bajo_minimo','venta',$5,$6)`,
+      [uuidv7(), ctx.sucursalId, body.usuarioId, aprobMinimo.supervisorId, ventaId,
+       JSON.stringify({ lineas: (aprobMinimo as typeof aprobMinimo & { detalle?: string[] }).detalle ?? [], motivo: body.motivoDescuento ?? null })],
     );
   }
   if (aprobacion) {

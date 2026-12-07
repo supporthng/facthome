@@ -14,6 +14,8 @@ export interface ClienteB { id: string; nombre: string; documento: string | null
 interface Cotizacion {
   /** la venta viene de una cotización: si sigue vigente, estos productos van al precio cotizado */
   cotizacion?: { numero: string; vigente: boolean; presentaciones: string[] };
+  /** líneas que pasan del precio mínimo o del descuento máximo del producto */
+  bajoMinimo?: string[]; puedeAutorizarMinimo?: boolean;
   subtotal: string; descuento: string; itbis: string; total: string;
   lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; tasaItbis?: string; incluyeItbis?: boolean; bruto?: string; descuento?: string; descuentoGeneral?: string; itbis?: string; total: string }[];
 }
@@ -139,7 +141,11 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const baseGeneral = (cot?.lineas ?? []).reduce((a, c) => a + n(c.bruto) - n(c.descuento) + n(c.descuentoGeneral), 0);
   const montoGeneral = puedeDescuento ? Math.round((descGenPct ? baseGeneral * Math.min(100, n(descGen)) / 100 : n(descGen)) * 100) / 100 : 0;
   const deCotizacion = () => (duplicarDe?.cotizacionId ? { cotizacionId: duplicarDe.cotizacionId } : {});
-  const general = () => ({ ...(montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {}), ...deCotizacion() });
+  // Precio mínimo / descuento máximo: un supervisor teclea su PIN aquí mismo y la autorización viaja con la venta
+  const [pinMinimo, setPinMinimo] = useState("");
+  const [aprobMinimo, setAprobMinimo] = useState<{ token: string; supervisor: string } | null>(null);
+  const [errMinimo, setErrMinimo] = useState("");
+  const general = () => ({ ...(montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {}), ...deCotizacion(), ...(aprobMinimo ? { autorizacionMinimo: aprobMinimo.token } : {}) });
   const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}),
     ...(l.precioVar ? (n(l.precio) > 0 ? { precioVariable: n(l.precio).toFixed(2) } : {}) : puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
   // Precios del servidor: se recalculan al cambiar productos, cantidades o cliente
@@ -598,6 +604,25 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       </section>
 
       {vitrina && cajaId && <Vitrina base={base} cajaId={cajaId} enVenta={lineas.map((l) => l.presentacionId)} onAgregar={agregar} onCerrar={() => setVitrina(false)} />}
+      {(cot?.bajoMinimo?.length ?? 0) > 0 && (
+        <div className="panel" style={{ margin: "6px 0" }}>
+          <b className="texto-alerta">Pasa del precio mínimo o del descuento máximo:</b>
+          <ul style={{ margin: "4px 0 6px 18px", padding: 0 }}>{cot!.bajoMinimo!.map((x) => <li key={x}>{x}</li>)}</ul>
+          {cot!.puedeAutorizarMinimo ? <p className="suave pequeno" style={{ margin: 0 }}>Usted puede autorizarlo: queda registrado a su nombre.</p>
+            : aprobMinimo ? <p className="texto-ok pequeno" style={{ margin: 0 }}>Autorizado por {aprobMinimo.supervisor}.</p>
+            : (
+              <div className="fila-acciones" style={{ alignItems: "end", marginTop: 0 }}>
+                <label className="campo"><span>PIN del supervisor</span><input type="password" inputMode="numeric" maxLength={8} value={pinMinimo} onChange={(e) => setPinMinimo(e.target.value.replace(/\D/g, ""))} style={{ width: 120 }} /></label>
+                <button className="boton" disabled={pinMinimo.length < 4 || !cajaId} onClick={async () => {
+                  setErrMinimo("");
+                  try { const r = await api<{ token: string; supervisor: string }>(`${base}/autorizar-minimo`, { cuerpo: { cajaId, pin: pinMinimo } }); setAprobMinimo(r); setPinMinimo(""); }
+                  catch (e) { setErrMinimo((e as Error).message); }
+                }}>Autorizar</button>
+                {errMinimo && <span className="texto-alerta pequeno">{errMinimo}</span>}
+              </div>
+            )}
+        </div>
+      )}
       {cot?.cotizacion && (
         <p className={cot.cotizacion.vigente ? "texto-ok pequeno" : "texto-alerta pequeno"} style={{ margin: "4px 0" }}>
           {cot.cotizacion.vigente

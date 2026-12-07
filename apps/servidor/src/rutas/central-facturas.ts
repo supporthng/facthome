@@ -4,11 +4,12 @@ import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { config } from "../config.js";
 import { sucursalesDe, tienePermiso, type SesionAdmin } from "../sesion.js";
+import { frenar, fallo } from "./sesion.js";
 import { anularVenta, devolverParcial, datosTicket } from "./facturas.js";
-import { registrarVenta, cotizar, resumen, exigirSinComprobante, exigirSeriesPresentes } from "./ventas.js";
+import { AVISO_MINIMO, revisarMinimos, registrarVenta, cotizar, resumen, exigirSinComprobante, exigirSeriesPresentes } from "./ventas.js";
 import { contextoCaja, sucursalPropia, SQL_PRESENTACION, type PresentacionVenta } from "../contexto.js";
 import { exigirLicenciaParaVender } from "../licencia/cliente.js";
-import { autorizacionDirecta } from "../autorizacion.js";
+import { autorizacionDirecta, autorizarConPin, verificarAutorizacion } from "../autorizacion.js";
 import { FinanciamientoSchema, evaluarFinanciamiento, crearPlanDeVenta, emitirRecibo, type LineaVenta } from "./venta-plazos.js";
 import { Decimal } from "decimal.js";
 import { devengarComision } from "./comision.js";
@@ -220,7 +221,8 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
         usuarioId: o.usuario_id, tipoDocumento: "SIN", clienteId: clienteId ?? undefined,
         notas: (b.notas === undefined ? o.notas : b.notas) ?? undefined,
         items: b.items.map((i) => ({ presentacionId: i.presentacionId, cantidad: i.cantidad, descuentoManual: i.descuentoManual })),
-        ...(hayDescuento ? { autorizacionDescuento: autorizacionDirecta(usuarioId, o.supervisor, "venta.descuento", o.caja_id), motivoDescuento: b.motivo } : {}),
+        ...(hayDescuento ? { autorizacionDescuento: autorizacionDirecta(usuarioId, o.supervisor, "venta.descuento", o.caja_id), motivoDescuento: b.motivo,
+          autorizacionMinimo: autorizacionDirecta(usuarioId, o.supervisor, "venta.bajo_minimo", o.caja_id) } : {}), // la corrección ya la aprobó el supervisor
         // El mismo medio de pago, por el nuevo total
         pagos: [{ formaPago: pagos[0].forma_pago, monto: "0", referencia: pagos[0].referencia ?? undefined }],
       } as never, { pagarTodoCon: pagos[0].forma_pago });
@@ -335,6 +337,29 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
         WHERE id = $1 AND empresa_id = $2`, [cotizacionId, empresaId, v.ventaId ?? null, v.porCobrarId ?? null]).catch(() => undefined); // la venta ya está hecha
   };
 
+  /**
+   * Precio mínimo / descuento máximo: quién lo autoriza. Quien tiene «venta.bajo_minimo» se autoriza solo; si no, debe traer la
+   * autorización del supervisor (su PIN en la pantalla de venta). Devuelve el token para la venta y el id de quien autorizó (o null si no hizo falta).
+   */
+  const autorizarMinimos = async (req: { headers: Record<string, unknown> }, cajaId: string, fuera: string[], token: string | undefined) => {
+    if (!fuera.length) return { token: undefined as string | undefined, por: null as string | null };
+    if (tienePermiso(permisos(req), "venta.bajo_minimo")) {
+      const yo = (await pool.query<{ nombre: string }>("SELECT nombre FROM usuarios WHERE id = $1", [usuarioDe(req)])).rows[0];
+      return { token: autorizacionDirecta(usuarioDe(req), yo?.nombre ?? "Administración", "venta.bajo_minimo", cajaId), por: usuarioDe(req) };
+    }
+    if (!token) throw new ErrorNegocio(`${AVISO_MINIMO}: ${fuera.join("; ")}. Pida el PIN de un supervisor.`, 403);
+    return { token, por: verificarAutorizacion(token, "venta.bajo_minimo", cajaId).supervisorId };
+  };
+  /** El supervisor teclea su PIN en la pantalla de venta para autorizar vender bajo el mínimo */
+  for (const u of ["/central/facturas/autorizar-minimo", "/central/ventas/autorizar-minimo"]) app.post(u, async (req) => {
+    const b = z.object({ cajaId: uuid, pin: z.string().regex(/^\d{4,8}$/, "PIN de 4 a 8 dígitos") }).parse(req.body);
+    await cajaPermitida(req, b.cajaId);
+    const llave = `autorizar-minimo:${usuarioDe(req)}`;
+    frenar(llave);
+    try { return await autorizarConPin(pool, empresaDe(req), b.cajaId, b.pin, "venta.bajo_minimo"); }
+    catch (e) { fallo(llave, 1); throw e; }
+  });
+
   /** Verifica descuentos y precios libres de una venta (permiso + motivo) y devuelve la autorización de descuento si hace falta */
   const exigirPermisosItems = async (req: { headers: Record<string, unknown> }, cajaId: string, items: z.infer<typeof ItemsSchema>, motivoDescuento?: string, motivoPrecio?: string, descuentoGeneral?: string, cotizadas = new Set<string>()) => {
     let autorizacion: string | undefined;
@@ -360,6 +385,8 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       apartadoId: uuid.optional(),
       /** La venta viene de una cotización: si sigue vigente, se cobra a sus precios */
       cotizacionId: uuid.optional(),
+      /** PIN del supervisor convertido en autorización: vender bajo el precio mínimo o pasar el descuento máximo */
+      autorizacionMinimo: z.string().max(2000).optional(),
       motivoDescuento: z.string().trim().max(200).optional(), motivoPrecio: z.string().trim().max(200).optional(),
       financiamiento: FinanciamientoSchema.optional(),
     }).parse(req.body);
@@ -384,7 +411,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     if (cz.cotizadas.size && !b.motivoPrecio) b.motivoPrecio = `Precio de la cotización ${cz.numero}`;
     await exigirPermisosItems(req, b.cajaId, b.items, b.motivoDescuento, b.motivoPrecio, b.descuentoGeneral, cz.cotizadas);
     await exigirSeriesPresentes(pool, b.items);
-    const q = resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral, ...(b.apartadoId ? { excluirApartado: b.apartadoId } : {}) }, false)); // valida precios, existencia y cliente
+    const crudo = await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral, ...(b.apartadoId ? { excluirApartado: b.apartadoId } : {}) }, false); // valida precios, existencia y cliente
+    const q = resumen(crudo);
+    const minimo = await autorizarMinimos(req, b.cajaId, await revisarMinimos(pool, crudo, b.items), b.autorizacionMinimo);
     if (b.apartadoId && new Decimal(pagoPrevio).gt((q as { total: string }).total)) {
       throw new ErrorNegocio(`Lo abonado en el apartado (RD$ ${new Decimal(pagoPrevio).toFixed(2)}) es mayor que el total de hoy (RD$ ${(q as { total: string }).total}): revise los precios antes de completarlo.`);
     }
@@ -409,10 +438,10 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const r = await c.query<{ numero: string }>(
         `INSERT INTO ventas_por_cobrar (id, sucursal_id, numero, caja_id, cliente_id, items, total, notas, motivo_descuento, motivo_precio, creada_por,
                                         plan_id, inicial, primera_cuota, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, apartado_id, pago_previo,
-                                        descuento_general, financiar_lineas)
-         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING numero::text`,
+                                        descuento_general, financiar_lineas, minimo_autorizado_por)
+         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING numero::text`,
         [id, ctx.sucursalId, b.cajaId, b.clienteId ?? null, JSON.stringify(b.items), (q as { total: string }).total, b.notas ?? null, b.motivoDescuento ?? null, b.motivoPrecio ?? null, usuarioDe(req),
-         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0", fin?.lineas ?? null]);
+         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0", fin?.lineas ?? null, minimo.por]);
       if (b.apartadoId) await c.query("UPDATE apartados SET venta_por_cobrar_id = $2 WHERE id = $1 AND venta_por_cobrar_id IS NULL", [b.apartadoId, id]);
       return r.rows[0].numero;
     });
@@ -568,8 +597,11 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     const cz = await aplicarCotizacion(empresaDe(req), b.cotizacionId, b.items);
     b.items = cz.items;
     if (b.items.some((i) => i.precioLibre && !cz.cotizadas.has(i.presentacionId)) && !tienePermiso(permisos(req), "venta.precio_libre")) throw new ErrorNegocio("Cambiar el precio de una línea requiere el permiso «Facturar con precio libre».", 403);
-    const q = resumen(await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false));
-    return { ...q, ...(cz.numero ? { cotizacion: { numero: cz.numero, vigente: cz.cotizadas.size > 0, presentaciones: [...cz.cotizadas] } } : {}) };
+    const crudo = await cotizar(pool, ctx, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false);
+    const q = resumen(crudo);
+    // Avisa en pantalla qué líneas pasan del precio mínimo o del descuento máximo, y si el usuario puede autorizarlo él mismo
+    const bajoMinimo = await revisarMinimos(pool, crudo, b.items);
+    return { ...q, ...(bajoMinimo.length ? { bajoMinimo, puedeAutorizarMinimo: tienePermiso(permisos(req), "venta.bajo_minimo") } : {}), ...(cz.numero ? { cotizacion: { numero: cz.numero, vigente: cz.cotizadas.size > 0, presentaciones: [...cz.cotizadas] } } : {}) };
   };
   for (const u of ["/central/facturas/cotizar", "/central/ventas/cotizar"]) app.post(u, cotizarFactura);
 
@@ -580,6 +612,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       notas: z.string().trim().max(300).optional(), ventaId: uuid.optional(), items: ItemsSchema, motivoPrecio: z.string().trim().max(200).optional(),
       motivoDescuento: z.string().trim().max(200).optional(), descuentoGeneral: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(),
       cotizacionId: uuid.optional(),
+      autorizacionMinimo: z.string().max(2000).optional(),
       /** Venta a plazos en una sola operación (modo «una sola persona»): `pagos` es solo la inicial; el resto queda a crédito con su plan de cuotas */
       financiamiento: FinanciamientoSchema.optional(),
       pagos: z.array(z.object({
@@ -644,6 +677,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       usuarioId, ventaId: b.ventaId, clienteId: b.clienteId, tipoDocumento: b.tipoDocumento, notas: b.notas, items: b.items, descuentoGeneral: b.descuentoGeneral, pagos: pagosVenta,
       ...(plazos ? { autorizacionCredito: autorizacionDirecta(plazos.por ?? usuarioId, "Administración", "venta.credito", b.cajaId) } : {}),
       ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: b.motivoDescuento } : {}),
+      ...(tienePermiso(permisos(req), "venta.bajo_minimo")
+        ? { autorizacionMinimo: autorizacionDirecta(usuarioId, "Administración", "venta.bajo_minimo", b.cajaId) }
+        : b.autorizacionMinimo ? { autorizacionMinimo: b.autorizacionMinimo } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!plazos?.por });
       if (!plazos) {
         // Comisión de los vendedores de las líneas sobre lo que entró (lo que queda a crédito se comisiona al cobrarlo)
