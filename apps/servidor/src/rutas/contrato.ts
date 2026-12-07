@@ -51,7 +51,7 @@ export async function estadoContrato(c: Db, p: ContratoBase, hoy: string, conMor
     `SELECT numero, to_char(vence,'YYYY-MM-DD') AS vence, monto::text, mora_cobrada::text AS "moraCobrada" FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero`, [p.id])).rows;
   const activo = !p.estado || p.estado === "ACTIVO";
   const moraCargada = cuotas.reduce((a, x) => a.plus(x.moraCobrada), new Decimal(0));
-  const pagado = activo ? Decimal.max(0, (await pagadoContrato(c, p)).minus(moraCargada)) : new Decimal(p.estado === "PAGADO" ? (p.total ?? 0) : 0);
+  const pagado = activo ? Decimal.max(0, (await pagadoContrato(c, p)).minus(moraCargada)) : new Decimal(p.estado === "PAGADO" || p.estado === "RECUPERADO" ? (p.total ?? 0) : 0);
   const cal = estadoCuotas(cuotas, pagado, hoy, activo && conMora ? p.mora_pct : 0, p.dias_gracia);
   const sum = (xs: CuotaEstado[], k: "pendiente" | "moraPorCobrar") => xs.reduce((a, x) => a.plus(x[k]), new Decimal(0)).toFixed(2);
   const vencidas = cal.filter((x) => x.estado === "VENCIDA");

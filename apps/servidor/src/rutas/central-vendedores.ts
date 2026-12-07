@@ -10,7 +10,7 @@ import { estadoContrato, type ContratoBase } from "./contrato.js";
  *  · En el período: lo vendido de contado, a crédito (fiado) y con contrato de financiamiento, menos lo devuelto o anulado.
  *    Cada línea cuenta para su vendedor; sin él, para quien armó la venta y, si se facturó directo, para quien la facturó.
  *  · Contratos: los que originó en el período y su cartera de hoy (activos, al día, atrasados, más de 30 días y lo vencido).
- *    Un contrato es del vendedor que vendió la mayor parte de sus facturas.
+ *    Un contrato es del vendedor que vendió la mayor parte de sus facturas. También, cuántos de sus contratos terminaron con la mercancía recuperada.
  *  · La comisión que generó en el período y la que tiene por cobrar.
  * Todo respeta las sucursales del usuario.
  */
@@ -27,7 +27,7 @@ interface Fila {
   vendedorId: string; vendedor: string; facturas: number;
   vendido: Record<Tipo, Decimal>; devuelto: Decimal;
   contratosNuevos: number; financiadoNuevo: Decimal;
-  activos: number; alDia: number; atrasados: number; mas30: number; vencido: Decimal; pendiente: Decimal;
+  activos: number; alDia: number; atrasados: number; mas30: number; recuperados: number; vencido: Decimal; pendiente: Decimal;
   comision: Decimal; comisionPorPagar: Decimal;
 }
 
@@ -48,7 +48,7 @@ export async function rutasCentralVendedores(app: FastifyInstance) {
       let f = filas.get(id);
       if (!f) {
         f = { vendedorId: id, vendedor: nombre, facturas: 0, vendido: { CONTADO: new Decimal(0), CREDITO: new Decimal(0), CONTRATO: new Decimal(0) }, devuelto: new Decimal(0),
-          contratosNuevos: 0, financiadoNuevo: new Decimal(0), activos: 0, alDia: 0, atrasados: 0, mas30: 0, vencido: new Decimal(0), pendiente: new Decimal(0),
+          contratosNuevos: 0, financiadoNuevo: new Decimal(0), activos: 0, alDia: 0, atrasados: 0, mas30: 0, recuperados: 0, vencido: new Decimal(0), pendiente: new Decimal(0),
           comision: new Decimal(0), comisionPorPagar: new Decimal(0) };
         filas.set(id, f);
       }
@@ -86,7 +86,7 @@ export async function rutasCentralVendedores(app: FastifyInstance) {
                 ${enRango("p.creado_en")} AS nuevo
            FROM cxc_planes p JOIN ventas pv ON pv.id = p.venta_id
           WHERE p.empresa_id = $1 AND ${ENSUC("pv.sucursal_id")} AND p.estado <> 'CANCELADO'
-            AND (p.estado = 'ACTIVO' OR ${enRango("p.creado_en")})
+            AND (p.estado IN ('ACTIVO','RECUPERADO') OR ${enRango("p.creado_en")})
        ), quien AS (
          SELECT DISTINCT ON (c.id) c.id, ${VENDEDOR} AS vendedor, SUM(i.total) AS parte
            FROM c
@@ -101,6 +101,7 @@ export async function rutasCentralVendedores(app: FastifyInstance) {
       if (!c.vendedor) continue;
       const f = fila(c.vendedor, c.nombre ?? "");
       if (c.nuevo) { f.contratosNuevos++; f.financiadoNuevo = f.financiadoNuevo.plus(c.capital); }
+      if (c.estado === "RECUPERADO") f.recuperados++;
       if (c.estado !== "ACTIVO") continue;
       const e = await estadoContrato(pool, c, hoy);
       const dias = e.calendario.filter((x) => x.estado === "VENCIDA" || (x.estado === "PARCIAL" && x.vence < hoy)).reduce((m, x) => Math.max(m, x.diasAtraso), 0);
@@ -134,7 +135,7 @@ export async function rutasCentralVendedores(app: FastifyInstance) {
         /** parte de lo vendido que fue financiado con contrato (0-100) */
         pctFinanciado: bruto.gt(0) ? f.vendido.CONTRATO.div(bruto).times(100).toDecimalPlaces(1).toNumber() : 0,
         contratosNuevos: f.contratosNuevos, financiadoNuevo: s(f.financiadoNuevo),
-        cartera: { activos: f.activos, alDia: f.alDia, atrasados: f.atrasados, mas30: f.mas30, vencido: s(f.vencido), pendiente: s(f.pendiente),
+        cartera: { activos: f.activos, alDia: f.alDia, atrasados: f.atrasados, mas30: f.mas30, recuperados: f.recuperados, vencido: s(f.vencido), pendiente: s(f.pendiente),
           /** contratos activos atrasados (0-100) */
           pctAtrasados: f.activos ? Math.round((f.atrasados / f.activos) * 1000) / 10 : 0 },
         comision: s(f.comision), comisionPorPagar: s(f.comisionPorPagar),

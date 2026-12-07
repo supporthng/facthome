@@ -19,7 +19,7 @@ interface Datos {
   semanas: { desde: string; hasta: string; monto: string; cuotas: number }[];
   meses: { mes: string; monto: string; cuotas: number }[];
   masAdelante: string;
-  ultimos30: Partial<Record<"NUEVO" | "PAGADO" | "REFINANCIADO" | "CANCELADO", { contratos: number; monto: string }>>;
+  ultimos30: Partial<Record<"NUEVO" | "PAGADO" | "REFINANCIADO" | "CANCELADO" | "RECUPERADO", { contratos: number; monto: string }>>;
   contratos: Contrato[];
 }
 const TRAMOS: [Tramo, string][] = [["alDia", "Al día"], ["d30", "1 a 30 días"], ["d60", "31 a 60 días"], ["d90", "61 a 90 días"], ["dMas", "Más de 90 días"]];
@@ -86,7 +86,7 @@ export function CarteraContratos() {
           </div>
           <div className="tarjeta" style={{ marginBottom: 12 }}>
             <b>Últimos 30 días:</b>{" "}
-            {num(u.NUEVO?.contratos ?? 0)} contratos nuevos ({rd(u.NUEVO?.monto ?? "0")}) · {num(u.PAGADO?.contratos ?? 0)} pagados · {num(u.REFINANCIADO?.contratos ?? 0)} refinanciados · {num(u.CANCELADO?.contratos ?? 0)} cancelados
+            {num(u.NUEVO?.contratos ?? 0)} contratos nuevos ({rd(u.NUEVO?.monto ?? "0")}) · {num(u.PAGADO?.contratos ?? 0)} pagados · {num(u.REFINANCIADO?.contratos ?? 0)} refinanciados · {num(u.RECUPERADO?.contratos ?? 0)} con mercancía recuperada · {num(u.CANCELADO?.contratos ?? 0)} cancelados
           </div>
         </>
       )}
