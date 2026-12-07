@@ -15,6 +15,7 @@ describe("whatsapp", () => {
     const v = textoRecordatorio({ ...base, vencido: "5686", cuotasVencidas: 2, diasAtraso: 35, proxima: null, moraPorCobrar: "312.50" });
     expect(v).toContain("2 cuotas vencidas");
     expect(v).toContain("35 días de atraso");
-    expect(v).toContain("Juan,"); // solo el primer nombre
+    expect(v).toContain("Saludos, Juan."); // solo el primer nombre
+    expect(v).not.toContain("Pérez");
   });
 });
