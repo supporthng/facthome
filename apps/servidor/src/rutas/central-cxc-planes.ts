@@ -7,7 +7,7 @@ import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { armarCuotas, rebajarCuotas, type Frecuencia } from "./credito-plan.js";
 import { aplicarAbono } from "./cxc-aplicar.js";
 import { emitirRecibo } from "./venta-plazos.js";
-import { codigoContrato, estadoContrato, facturasContrato, ligarFacturas, siguienteNumeroContrato, type ContratoBase } from "./contrato.js";
+import { codigoContrato, estadoContrato, facturasContrato, ligarFacturas, pagadoContrato, siguienteNumeroContrato, type ContratoBase } from "./contrato.js";
 
 /**
  * Crédito a plazos: planes predefinidos, plan de cuotas de un cliente (de una factura o de su deuda actual), interés fijo y mora.
@@ -114,11 +114,24 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
       if (fs.length !== ids.length) throw new ErrorNegocio("Alguna de las facturas elegidas no es de este cliente o ya no tiene saldo");
       const refinancia = await contratosDeFacturas(c, clienteId, ids);
       let capital = fs.reduce((a, f) => a.plus(f.pendiente), new Decimal(0));
-      if (moraSinCargar) for (const p of refinancia) capital = capital.plus((await estadoContrato(c, p, hoy0)).moraPorCobrar);
+      // El interés nuevo se cobra solo sobre el capital que se debía: lo pendiente de las facturas menos el interés que faltaba de sus
+      // contratos (la parte de interés de cada cuota que falta) y su mora. Una factura sin contrato es todo capital.
+      let sinInteres = new Decimal(0);
+      for (const p of refinancia) {
+        const e = await estadoContrato(c, p, hoy0);
+        const t = (await c.query<{ capital: string; total: string }>("SELECT capital::text, total::text FROM cxc_planes WHERE id = $1", [p.id])).rows[0]!;
+        const interesFalta = new Decimal(t.total).gt(0) ? new Decimal(e.pendiente).mul(new Decimal(t.total).minus(t.capital)).div(t.total).toDecimalPlaces(2) : new Decimal(0);
+        // mora ya cargada que no se ha pagado (lo que se abona paga primero la mora)
+        const moraCargada = new Decimal((await c.query<{ m: string }>("SELECT COALESCE(SUM(mora_cobrada),0)::text AS m FROM cxc_cuotas WHERE plan_id = $1", [p.id])).rows[0]!.m);
+        const moraSinPagar = Decimal.max(0, moraCargada.minus(await pagadoContrato(c, p)));
+        sinInteres = sinInteres.plus(interesFalta).plus(moraSinPagar);
+        if (moraSinCargar) { capital = capital.plus(e.moraPorCobrar); sinInteres = sinInteres.plus(e.moraPorCobrar); }
+      }
+      const baseInteres = Decimal.max(0, capital.minus(sinInteres));
       if (b.primeraCuota && b.primeraCuota < hoy0) throw new ErrorNegocio("La primera cuota no puede estar en el pasado");
       return { nombre: refinancia.length ? "Refinanciamiento" : ids.length > 1 ? "Consolidación" : nombre, sinSincronizar: false,
-        ...armarCuotas({ capital, interesPct, cuotas, frecuencia, desde: hoy0, primera: b.primeraCuota }), interesPct, nCuotas: cuotas, frecuencia,
-        ventaIds: ids, refinancia };
+        ...armarCuotas({ capital, interesPct, cuotas, frecuencia, desde: hoy0, primera: b.primeraCuota, baseInteres }), interesPct, nCuotas: cuotas, frecuencia,
+        baseInteres: baseInteres.toFixed(2), ventaIds: ids, refinancia };
     }
     const saldo = new Decimal((await c.query("SELECT COALESCE(SUM(monto), 0) AS s FROM cxc_movimientos WHERE cliente_id = $1", [clienteId])).rows[0].s);
     let maximo = saldo, sinSincronizar = false;
@@ -140,7 +153,7 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     const hoy = hoyRD();
     if (b.primeraCuota && b.primeraCuota < hoy) throw new ErrorNegocio("La primera cuota no puede estar en el pasado");
     return { nombre, sinSincronizar, ...armarCuotas({ capital, interesPct, cuotas, frecuencia, desde: hoy, primera: b.primeraCuota }), interesPct, nCuotas: cuotas, frecuencia,
-      ventaIds: b.ventaId && !sinSincronizar ? [b.ventaId] : [], refinancia: [] as (ContratoBase & { numero: number })[] };
+      ventaIds: b.ventaId && !sinSincronizar ? [b.ventaId] : [], refinancia: [] as (ContratoBase & { numero: number })[], baseInteres: undefined as string | undefined };
   };
 
   app.post("/central/cxc/:clienteId/planes/previsualizar", async (req) => {
@@ -148,7 +161,7 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     const empresaId = empresaDe(req);
     await clienteDe(empresaId, clienteId);
     const r = await resolver(pool, empresaId, clienteId, Entrada.parse(req.body));
-    return { nombre: r.nombre, capital: r.capital, interes: r.interes, total: r.total, cuotas: r.cuotas, refinancia: r.refinancia.map((p) => codigoContrato(p.numero)) };
+    return { nombre: r.nombre, capital: r.capital, interes: r.interes, total: r.total, cuotas: r.cuotas, refinancia: r.refinancia.map((p) => codigoContrato(p.numero)), baseInteres: r.baseInteres ?? null };
   });
 
   app.post("/central/cxc/:clienteId/planes", async (req, rep) => {
@@ -188,7 +201,7 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
         await c.query(
           `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por, venta_id, plan_id)
            VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5,$7,$8)`,
-          [uuidv7(), await sucursalDe(c, empresaId), clienteId, r.interes, usuarioDe(req), `Interés del plan «${r.nombre}» (${r.interesPct}% sobre ${r.capital}) · ${codigoContrato(numero)}`,
+          [uuidv7(), await sucursalDe(c, empresaId), clienteId, r.interes, usuarioDe(req), `Interés del plan «${r.nombre}» (${r.interesPct}% sobre ${r.baseInteres ?? r.capital}${r.baseInteres ? " de capital" : ""}) · ${codigoContrato(numero)}`,
            principal, id]);
       }
     });

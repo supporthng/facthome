@@ -265,7 +265,7 @@ function FormFinanciar({ clienteId, saldo, onCerrar, onListo, facturas }: { clie
   const [interes, setInteres] = useState("");
   const [capital, setCapital] = useState(saldo);
   const [primera, setPrimera] = useState("");
-  const [vista, setVista] = useState<{ capital: string; interes: string; total: string; cuotas: { numero: number; vence: string; monto: string }[]; refinancia?: string[] } | null>(null);
+  const [vista, setVista] = useState<{ capital: string; interes: string; total: string; cuotas: { numero: number; vence: string; monto: string }[]; refinancia?: string[]; baseInteres?: string | null } | null>(null);
   const [error, setError] = useState("");
   const elegido = cat.datos?.find((c) => c.id === planId);
   const cuerpo = () => ({
@@ -284,7 +284,7 @@ function FormFinanciar({ clienteId, saldo, onCerrar, onListo, facturas }: { clie
       <b>{refi ? "Refinanciar o consolidar" : "Financiar la deuda en cuotas"}</b>
       {refi && (
         <>
-          <p className="suave pequeno" style={{ margin: "4px 0" }}>Elija las facturas. Todo lo que deben (incluido el interés que falta de sus contratos y la mora) pasa a un contrato nuevo; los contratos anteriores quedan refinanciados.</p>
+          <p className="suave pequeno" style={{ margin: "4px 0" }}>Elija las facturas. Todo lo que deben (incluido el interés que falta de sus contratos y la mora) pasa a un contrato nuevo; el interés nuevo se cobra solo sobre el capital. Los contratos anteriores quedan refinanciados.</p>
           <table className="tabla"><thead><tr><th /><th>Factura</th><th>Fecha</th><th>Contrato</th><th className="der">Debe</th></tr></thead>
             <tbody>{(pend.datos ?? []).map((f) => (
               <tr key={f.ventaId} onClick={() => alternar(f.ventaId)} style={{ cursor: "pointer" }}>
@@ -314,7 +314,7 @@ function FormFinanciar({ clienteId, saldo, onCerrar, onListo, facturas }: { clie
       {error && <Aviso texto={error} />}
       {vista && (
         <>
-          <p style={{ margin: "6px 0" }}>Financia {rd(vista.capital)} + interés {rd(vista.interes)} = <b>{rd(vista.total)}</b>{vista.refinancia?.length ? <span className="suave"> · cierra {vista.refinancia.join(", ")}</span> : null}</p>
+          <p style={{ margin: "6px 0" }}>Financia {rd(vista.capital)} + interés {rd(vista.interes)}{vista.baseInteres && Number(vista.baseInteres) !== Number(vista.capital) ? <span className="suave"> (solo sobre el capital que se debía: {rd(vista.baseInteres)})</span> : null} = <b>{rd(vista.total)}</b>{vista.refinancia?.length ? <span className="suave"> · cierra {vista.refinancia.join(", ")}</span> : null}</p>
           <table className="tabla"><thead><tr><th>Cuota</th><th>Vence</th><th className="der">Monto</th></tr></thead>
             <tbody>{vista.cuotas.map((c) => <tr key={c.numero}><td>{c.numero}</td><td>{dia(c.vence)}</td><td className="der">{rd(c.monto)}</td></tr>)}</tbody></table>
         </>
