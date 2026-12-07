@@ -67,3 +67,12 @@ describe("abono a capital", () => {
     expect(() => rebajarCuotas(cuotas, "9000", "CUOTA")).toThrow();
   });
 });
+
+describe("refinanciar: interés solo sobre el capital", () => {
+  it("financia todo pero cobra el interés sobre la base indicada", () => {
+    const r = armarCuotas({ capital: "10500", interesPct: 10, cuotas: 3, frecuencia: "MENSUAL", desde: "2026-01-15", baseInteres: "10000" });
+    expect(r.capital).toBe("10500.00");
+    expect(r.interes).toBe("1000.00");
+    expect(r.total).toBe("11500.00");
+  });
+});

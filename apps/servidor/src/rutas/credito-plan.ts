@@ -18,9 +18,10 @@ export function sumarPeriodos(fecha: string, frecuencia: Frecuencia, n: number):
 
 export interface CuotaPlan { numero: number; vence: string; monto: string }
 /** Calendario: interés = capital × % (fijo), repartido en cuotas iguales; el centavo que sobra va en la última. La primera vence un período después de «desde». */
-export function armarCuotas(p: { capital: Decimal.Value; interesPct: Decimal.Value; cuotas: number; frecuencia: Frecuencia; desde: string; primera?: string }) {
+/** `baseInteres`: sobre qué se cobra el interés si no es todo lo financiado (al refinanciar: solo el capital que se debía) */
+export function armarCuotas(p: { capital: Decimal.Value; interesPct: Decimal.Value; cuotas: number; frecuencia: Frecuencia; desde: string; primera?: string; baseInteres?: Decimal.Value }) {
   const capital = r2(dec(p.capital));
-  const interes = r2(capital.mul(dec(p.interesPct)).div(100));
+  const interes = r2(r2(dec(p.baseInteres ?? capital)).mul(dec(p.interesPct)).div(100));
   const total = capital.plus(interes);
   const base = total.div(p.cuotas).toDecimalPlaces(2, Decimal.ROUND_DOWN);
   const cuotas: CuotaPlan[] = [];

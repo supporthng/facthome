@@ -30,7 +30,7 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
   const centavos = (v: unknown) => Math.round(Number(v) * 100);
   const saldoCliente = async () => (await q<{ s: string }>("SELECT COALESCE(SUM(monto),0)::text AS s FROM cxc_movimientos WHERE cliente_id = $1", [cliente()]))[0]!.s;
   const contratos = async () => ok(await pedir("GET", `/central/cxc/${cliente()}/planes`)) as {
-    id: string; contrato: string; estado: string; total: string; pendiente: string; cuotas: number; ventaId: string | null;
+    id: string; contrato: string; estado: string; capital: string; total: string; pendiente: string; cuotas: number; ventaId: string | null;
     calendario: { numero: number; monto: string; estado: string; pendiente: string }[]; refinanciadoEn?: string | null;
   }[];
 
@@ -142,8 +142,9 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(viejo.refinanciadoEn).toBe(nuevo.contrato);
     expect(nuevo.estado).toBe("ACTIVO");
     expect(nuevo.calendario).toHaveLength(12);
-    // capital = lo que se debía; el interés nuevo (10 %) se suma encima
-    expect(centavos(nuevo.total)).toBe(debe + Math.round(debe * 0.10));
+    // se financia todo lo que se debía; el interés nuevo (10 %) se cobra solo sobre el capital (sin el interés que faltaba del contrato viejo)
+    expect(centavos(nuevo.capital)).toBe(debe);
+    expect(centavos(nuevo.total)).toBe(debe + Math.round(centavos(antes.capital) * 0.10));
     expect(centavos(nuevo.pendiente)).toBe(centavos(nuevo.total));
     expect(centavos(await saldoCliente())).toBe(centavos(nuevo.total));
   });
