@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, puede, rd } from "../api";
 import { Aviso, useDatos } from "../ui";
+import { VARIABLES_CONTRATO } from "@facthome/compartido";
 
 /** Crédito a plazos: plan de cuotas de un cliente, su calendario con la mora, y la configuración de planes y mora. */
 interface Cuota { numero: number; vence: string; monto: string; pagado: string; pendiente: string; estado: "PAGADA" | "PARCIAL" | "VENCIDA" | "PENDIENTE"; diasAtraso: number; moraDevengada: string; moraCobrada: string; moraPorCobrar: string }
@@ -24,6 +25,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
   const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
   const [financiar, setFinanciar] = useState<false | "deuda" | { facturas: string[] }>(false);
   const [imprimir, setImprimir] = useState<Plan | null>(null);
+  const [legal, setLegal] = useState<Plan | null>(null);
   const [pago, setPago] = useState<{ plan: Plan; tipo: "capital" | "saldar" } | null>(null);
   const activos = (r.datos ?? []).filter((p) => p.estado === "ACTIVO");
   const historial = (r.datos ?? []).filter((p) => p.estado !== "ACTIVO");
@@ -70,6 +72,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
           )}
           <div className="fila-acciones no-imprimir">
             <button className="boton chico" onClick={() => setImprimir(activo)}>Tabla de amortización</button>
+            <button className="boton chico" onClick={() => setLegal(activo)}>Contrato y pagaré</button>
             {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "capital" })}>Abono a capital</button>}
             {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "saldar" })}>Saldar contrato</button>}
             {puede("admin.cxc") && Number(activo.moraPorCobrar) > 0 && <button className="boton primario chico" onClick={() => mora(activo)}>Cobrar mora ({rd(activo.moraPorCobrar)})</button>}
@@ -89,6 +92,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
       {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : p.estado === "REFINANCIADO" ? `refinanciado en ${p.refinanciadoEn ?? "otro contrato"}` : "cancelado"})`).join(", ")}</p>}
       {pago && <PagoContrato clienteId={clienteId} plan={pago.plan} tipo={pago.tipo} onCerrar={() => setPago(null)}
         onListo={(t) => { setPago(null); setMsg({ t, tipo: "ok" }); cambio(); }} />}
+      {legal && <DocumentoLegal clienteId={clienteId} plan={legal} onCerrar={() => setLegal(null)} />}
       {imprimir && <TablaAmortizacion plan={imprimir} empresa={empresa} cliente={cliente} onCerrar={() => setImprimir(null)} />}
     </div>
   );
@@ -384,6 +388,84 @@ export function ConfigCredito({ onCerrar }: { onCerrar: () => void }) {
             <select value={nuevo.frecuencia} onChange={(e) => setNuevo({ ...nuevo, frecuencia: e.target.value as Catalogo["frecuencia"] })}><option value="SEMANAL">Semanal</option><option value="QUINCENAL">Quincenal</option><option value="MENSUAL">Mensual</option></select></label>
           <label className="campo"><span>Interés total %</span><input inputMode="decimal" value={nuevo.interesPct} onChange={(e) => setNuevo({ ...nuevo, interesPct: e.target.value.replace(/[^\d.]/g, "") })} style={{ width: 90 }} /></label>
           <button className="boton primario" disabled={nuevo.nombre.trim().length < 2 || !(Number(nuevo.cuotas) > 0)} onClick={agregar}>Agregar plan</button>
+        </div>
+        <TextosContrato />
+      </div>
+    </div>
+  );
+}
+
+/** Textos del contrato de venta condicional y del pagaré: la empresa los ajusta con su abogado; el sistema llena las {{variables}} */
+function TextosContrato() {
+  const t = useDatos<{ contrato: string; pagare: string; propio: { contrato: boolean; pagare: boolean }; modelos: { contrato: string; pagare: string } }>("/central/cxc/config/contrato");
+  const [abierto, setAbierto] = useState(false);
+  const [contrato, setContrato] = useState<string | null>(null);
+  const [pagare, setPagare] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
+  const guardar = async () => {
+    try {
+      await api("/central/cxc/config/contrato", { metodo: "PUT", cuerpo: { contrato: contrato ?? t.datos!.contrato, pagare: pagare ?? t.datos!.pagare } });
+      setMsg({ t: "Textos guardados. Se usan al imprimir cualquier contrato, también los ya hechos.", tipo: "ok" }); t.recargar();
+    } catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
+  };
+  if (!t.datos) return null;
+  return (
+    <>
+      <h3 style={{ margin: "16px 0 6px" }}>Contrato y pagaré</h3>
+      <p className="suave pequeno" style={{ margin: "0 0 6px" }}>
+        {t.datos.propio.contrato || t.datos.propio.pagare ? "Usa sus propios textos." : "Usa el modelo del sistema (venta condicional, Ley 483). Revíselo con su abogado y ajústelo a su tienda."}
+      </p>
+      {!abierto ? <button className="boton chico" onClick={() => setAbierto(true)}>Ver y editar los textos</button> : (
+        <>
+          {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
+          <label className="campo"><span>Contrato</span>
+            <textarea rows={14} value={contrato ?? t.datos.contrato} onChange={(e) => setContrato(e.target.value)} style={{ width: "100%", fontFamily: "inherit" }} /></label>
+          <label className="campo"><span>Pagaré</span>
+            <textarea rows={9} value={pagare ?? t.datos.pagare} onChange={(e) => setPagare(e.target.value)} style={{ width: "100%", fontFamily: "inherit" }} /></label>
+          <details><summary className="pequeno">Variables que puede usar</summary>
+            <p className="pequeno" style={{ columns: 2 }}>{VARIABLES_CONTRATO.map(([k, d]) => <span key={k} style={{ display: "block" }}><code>{`{{${k}}}`}</code> {d}</span>)}</p>
+          </details>
+          <div className="fila-acciones">
+            <button className="boton primario" onClick={guardar}>Guardar textos</button>
+            <button className="boton" onClick={() => { setContrato(t.datos!.modelos.contrato); setPagare(t.datos!.modelos.pagare); }}>Volver al modelo</button>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Contrato de venta condicional y pagaré del contrato, llenos con sus datos, para imprimir y firmar */
+function DocumentoLegal({ clienteId, plan, onCerrar }: { clienteId: string; plan: Plan; onCerrar: () => void }) {
+  const d = useDatos<{ contrato: string; textoContrato: string; textoPagare: string; firmas: { cliente: string; garante: string | null; empresa: string } }>(
+    `/central/cxc/${clienteId}/planes/${plan.id}/documento`);
+  const imprimir = () => {
+    document.body.classList.add("imprimir-solo");
+    const quitar = () => { document.body.classList.remove("imprimir-solo"); window.removeEventListener("afterprint", quitar); };
+    window.addEventListener("afterprint", quitar);
+    window.print();
+  };
+  const firmas = (f: { cliente: string; garante: string | null; empresa: string }) => (
+    <div className="firmas"><div>{f.cliente}<br /><span className="suave">El comprador</span></div>
+      {f.garante ? <div>{f.garante}<br /><span className="suave">El garante</span></div> : <span />}
+      <div>{f.empresa}<br /><span className="suave">La vendedora</span></div></div>
+  );
+  return (
+    <div className="fondo-modal" onMouseDown={onCerrar}>
+      <div className="modal ancho" onMouseDown={(e) => e.stopPropagation()}>
+        <Aviso texto={d.error} />
+        {d.datos && (
+          <div className="tabla-contrato imprimible-solo" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
+            <div style={{ whiteSpace: "pre-wrap", textAlign: "justify" }}>{d.datos.textoContrato}</div>
+            {firmas(d.datos.firmas)}
+            <div style={{ breakBefore: "page", pageBreakBefore: "always", marginTop: 32, whiteSpace: "pre-wrap", textAlign: "justify" }}>{d.datos.textoPagare}</div>
+            <div className="firmas"><div>{d.datos.firmas.cliente}<br /><span className="suave">El deudor</span></div>
+              {d.datos.firmas.garante ? <div>{d.datos.firmas.garante}<br /><span className="suave">Garante solidario</span></div> : <span />}<span /></div>
+          </div>
+        )}
+        <div className="fila-acciones no-imprimir">
+          <button className="boton primario" disabled={!d.datos} onClick={imprimir}>Imprimir</button>
+          <button className="boton" onClick={onCerrar}>Cerrar</button>
         </div>
       </div>
     </div>

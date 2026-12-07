@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { uuidv7 } from "@facthome/compartido";
+import { uuidv7, llenarPlantilla, montoEnLetras, CONTRATO_MODELO, PAGARE_MODELO } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { armarCuotas, rebajarCuotas, type Frecuencia } from "./credito-plan.js";
 import { aplicarAbono } from "./cxc-aplicar.js";
@@ -37,6 +37,73 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
 
   // ---------------------------------------------------------- Configuración y catálogo
   app.get("/central/cxc/config/credito", async (req) => config(pool, empresaDe(req)));
+  // ---------------------------------------------------------- Contrato legal y pagaré
+  /** Textos del contrato y del pagaré de la empresa (o los modelos del sistema si no los ha escrito) */
+  app.get("/central/cxc/config/contrato", async (req) => {
+    const r = (await pool.query<{ contrato: string | null; pagare: string | null }>(
+      "SELECT contrato_texto AS contrato, pagare_texto AS pagare FROM credito_config WHERE empresa_id = $1", [empresaDe(req)])).rows[0];
+    return { contrato: r?.contrato ?? CONTRATO_MODELO, pagare: r?.pagare ?? PAGARE_MODELO, propio: { contrato: !!r?.contrato, pagare: !!r?.pagare }, modelos: { contrato: CONTRATO_MODELO, pagare: PAGARE_MODELO } };
+  });
+  app.put("/central/cxc/config/contrato", async (req) => {
+    const b = z.object({ contrato: z.string().max(30000).nullable(), pagare: z.string().max(15000).nullable() }).parse(req.body);
+    // el modelo sin cambios se guarda como «sin texto propio», así recibe las mejoras del modelo
+    const contrato = b.contrato?.trim() && b.contrato.trim() !== CONTRATO_MODELO.trim() ? b.contrato : null;
+    const pagare = b.pagare?.trim() && b.pagare.trim() !== PAGARE_MODELO.trim() ? b.pagare : null;
+    await pool.query(
+      `INSERT INTO credito_config (empresa_id, contrato_texto, pagare_texto) VALUES ($1,$2,$3)
+       ON CONFLICT (empresa_id) DO UPDATE SET contrato_texto = EXCLUDED.contrato_texto, pagare_texto = EXCLUDED.pagare_texto`, [empresaDe(req), contrato, pagare]);
+    return { ok: true };
+  });
+  /** Contrato y pagaré de un contrato, ya llenos con sus datos, para imprimir y firmar */
+  app.get("/central/cxc/:clienteId/planes/:id/documento", async (req) => {
+    const { clienteId, id } = z.object({ clienteId: uuid, id: uuid }).parse(req.params);
+    const empresaId = empresaDe(req);
+    await clienteDe(empresaId, clienteId);
+    const p = (await pool.query<{ id: string; numero: number; venta_id: string | null; capital: string; interes: string; interes_pct: string; total: string; inicial: string;
+      cuotas: number; frecuencia: string; mora_pct: string; dias_gracia: number; garante_nombre: string | null; garante_documento: string | null; garante_telefono: string | null;
+      creado: string; productos: { presentacionId: string | null; descripcion: string; cantidad: string }[] | null; cliente: string; cedula: string | null; direccion: string | null; telefono: string | null }>(
+      `SELECT p.id, p.numero, p.venta_id, p.capital::text, p.interes::text, p.interes_pct::text, p.total::text, p.inicial::text, p.cuotas, p.frecuencia,
+              p.mora_pct::text, p.dias_gracia, p.garante_nombre, p.garante_documento, p.garante_telefono,
+              to_char(p.creado_en AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS creado, p.productos,
+              cl.nombre AS cliente, cl.documento AS cedula, cl.direccion, cl.telefono
+         FROM cxc_planes p JOIN clientes cl ON cl.id = p.cliente_id WHERE p.id = $1 AND p.cliente_id = $2`, [id, clienteId])).rows[0];
+    if (!p) throw new ErrorNegocio("No existe ese contrato", 404);
+    const e = (await pool.query<{ nombre: string; rnc: string | null; direccion: string | null; provincia: string | null }>(
+      "SELECT COALESCE(razon_social, nombre_comercial) AS nombre, rnc, direccion, provincia FROM empresas WHERE id = $1", [empresaId])).rows[0]!;
+    const cu = (await pool.query<{ primera: string; ultima: string; monto: string }>(
+      `SELECT to_char(MIN(vence),'YYYY-MM-DD') AS primera, to_char(MAX(vence),'YYYY-MM-DD') AS ultima,
+              (SELECT monto::text FROM cxc_cuotas WHERE plan_id = $1 ORDER BY numero LIMIT 1) AS monto FROM cxc_cuotas WHERE plan_id = $1`, [id])).rows[0]!;
+    const fac = (await pool.query<{ f: string }>(
+      `SELECT string_agg(COALESCE(d.encf, v.numero_documento, v.numero_interno::text), ', ' ORDER BY v.creado_en) AS f
+         FROM ventas v LEFT JOIN ecf_documentos d ON d.venta_id = v.id
+        WHERE v.id = $1 OR v.id IN (SELECT venta_id FROM cxc_plan_facturas WHERE plan_id = $2)`, [p.venta_id, id])).rows[0]?.f ?? null;
+    const piezas = await piezasContrato(p);
+    const lista = piezas.length
+      ? piezas.map((x) => `  - ${x.producto} (${Number(x.cantidad)})${x.series.length ? `, serie ${x.series.map((sr) => sr.serie).join(", ")}` : ""}`).join("\n")
+      : (p.productos ?? []).map((x) => `  - ${x.descripcion} (${Number(x.cantidad)})`).join("\n") || `  Los detallados en la factura ${fac ?? ""}`;
+    const largo = (f: string | null) => f ? new Date(f + "T12:00:00").toLocaleDateString("es-DO", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null;
+    const m = (v: string) => new Decimal(v).toNumber().toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const datos = {
+      empresa: e.nombre, rnc: e.rnc, direccion_empresa: e.direccion, ciudad: e.provincia ?? "Santo Domingo",
+      contrato: codigoContrato(p.numero), fecha: largo(p.creado), factura: fac,
+      cliente: p.cliente, cedula: p.cedula, direccion: p.direccion, telefono: p.telefono,
+      garante: p.garante_nombre, garante_cedula: p.garante_documento, garante_telefono: p.garante_telefono,
+      piezas: lista, precio: m(new Decimal(p.capital).plus(p.inicial).toFixed(2)), inicial: m(p.inicial), capital: m(p.capital), interes: m(p.interes),
+      interes_pct: new Decimal(p.interes_pct).toString(), total: m(p.total), total_letras: montoEnLetras(p.total),
+      cuotas: p.cuotas, frecuencia: ({ SEMANAL: "semanales", QUINCENAL: "quincenales", MENSUAL: "mensuales" } as Record<string, string>)[p.frecuencia] ?? p.frecuencia.toLowerCase(),
+      monto_cuota: m(cu.monto ?? "0"), primera_cuota: largo(cu.primera), ultima_cuota: largo(cu.ultima),
+      mora_pct: new Decimal(p.mora_pct).toString(), dias_gracia: p.dias_gracia,
+    };
+    const t = (await pool.query<{ contrato: string | null; pagare: string | null }>(
+      "SELECT contrato_texto AS contrato, pagare_texto AS pagare FROM credito_config WHERE empresa_id = $1", [empresaId])).rows[0];
+    return {
+      contrato: codigoContrato(p.numero),
+      textoContrato: llenarPlantilla(t?.contrato ?? CONTRATO_MODELO, datos),
+      textoPagare: llenarPlantilla(t?.pagare ?? PAGARE_MODELO, datos),
+      firmas: { cliente: p.cliente, garante: p.garante_nombre, empresa: e.nombre },
+    };
+  });
+
   app.put("/central/cxc/config/credito", async (req) => {
     const b = z.object({ moraPct: z.number().min(0).max(100), diasGracia: z.number().int().min(0).max(60), abonoCapitalModo: z.enum(["PLAZO", "CUOTA", "ELEGIR"]).optional() }).parse(req.body);
     await pool.query(
