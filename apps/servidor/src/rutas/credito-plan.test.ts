@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarCuotas, estadoCuotas, rebajarCuotas, sumarPeriodos } from "./credito-plan.js";
+import { armarCuotas, estadoCuotas, rebajarCuotas, rebajarDesdeElFinal, sumarPeriodos } from "./credito-plan.js";
 
 describe("fechas de las cuotas", () => {
   it("mensual ajusta al último día del mes", () => {
@@ -74,5 +74,15 @@ describe("refinanciar: interés solo sobre el capital", () => {
     expect(r.capital).toBe("10500.00");
     expect(r.interes).toBe("1000.00");
     expect(r.total).toBe("11500.00");
+  });
+});
+
+describe("devolución de mercancía financiada", () => {
+  const cal = [{ numero: 1, monto: "3000", pagado: "3000" }, { numero: 2, monto: "3000", pagado: "1000" }, { numero: 3, monto: "3000", pagado: "0" }];
+  it("rebaja desde la última cuota sin bajar lo ya pagado", () => {
+    expect(rebajarDesdeElFinal(cal, "4500")).toEqual({ cuotas: [{ numero: 1, monto: "3000.00" }, { numero: 2, monto: "1500.00" }, { numero: 3, monto: "0.00" }], sobra: "0.00" });
+  });
+  it("lo que pasa de lo que falta por pagar sobra", () => {
+    expect(rebajarDesdeElFinal(cal, "6000").sobra).toBe("1000.00");
   });
 });

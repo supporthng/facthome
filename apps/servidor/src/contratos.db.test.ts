@@ -35,8 +35,8 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
   }[];
 
   /** Vende un sofá a plazos desde la administración (modo «una sola persona»): la caja cobra la inicial y lo demás queda en el contrato */
-  const venderAPlazos = async (planId: string, inicial: string) => {
-    const items = [{ presentacionId: sofa, cantidad: "1" }];
+  const venderAPlazos = async (planId: string, inicial: string, cantidad = "1") => {
+    const items = [{ presentacionId: sofa, cantidad }];
     const cot = ok(await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, clienteId: cliente(), items }));
     const r = ok(await pedir("POST", "/central/facturas", {
       cajaId: D.caja1, clienteId: cliente(), tipoDocumento: "E32", items,
@@ -194,5 +194,31 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const v = await venderAPlazos(plan6, "10000.00");
     expect(v.ventaId).toBeTruthy();
     ok(await pedir("PUT", "/central/cxc/config/solicitudes", { exigir: false, meses: 12 }));
+  });
+
+  it("devolver una pieza financiada baja el contrato (lo devuelto y su interés) desde la última cuota", async () => {
+    const v = await venderAPlazos(plan3, "20000.00", "2");
+    const antes = (await contratos()).find((x) => x.ventaId === v.ventaId)!;
+    const cuota1 = antes.calendario[0]!.monto;
+    ok(await pedir("POST", `/central/facturas/${v.ventaId}/devolver`, { motivo: "El cliente devolvió un sofá por cambio de idea", lineas: [{ linea: 1, cantidad: "1" }] }));
+    const despues = (await contratos()).find((x) => x.id === antes.id)!;
+    expect(despues.estado).toBe("ACTIVO");
+    expect(centavos(despues.pendiente)).toBeLessThan(centavos(antes.pendiente));
+    expect(despues.calendario[0]!.monto).toBe(cuota1); // la cuota sigue igual
+    // la factura y el contrato dicen lo mismo
+    const fac = (await q<{ p: string }>("SELECT pendiente::text AS p FROM rpt_cxc_facturas WHERE venta_id = $1", [v.ventaId]))[0]!.p;
+    expect(centavos(fac)).toBe(centavos(despues.pendiente));
+    // se rebajó la mitad de lo financiado y la mitad de su interés (±1 centavo por redondeo)
+    expect(Math.abs((centavos(antes.total) - centavos(despues.total)) - Math.round(centavos(antes.total) / 2))).toBeLessThanOrEqual(2);
+  });
+
+  it("anular una factura financiada cancela su contrato y quita el interés", async () => {
+    const v = await venderAPlazos(plan3, "20000.00");
+    const c = (await contratos()).find((x) => x.ventaId === v.ventaId)!;
+    const debeAntes = centavos(await saldoCliente());
+    ok(await pedir("POST", `/central/facturas/${v.ventaId}/anular`, { motivo: "Venta hecha por error, se anula completa" }));
+    const d = (await contratos()).find((x) => x.id === c.id)!;
+    expect(d.estado).toBe("CANCELADO");
+    expect(centavos(await saldoCliente())).toBe(debeAntes - centavos(c.total)); // ni el capital ni el interés quedan debiéndose
   });
 });

@@ -1,3 +1,4 @@
+import { contratoDeVenta, ajustarContratoPorDevolucion } from "./contrato.js";
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -57,6 +58,8 @@ export async function anularVenta(c: PoolClient, a: { cajaId: string; ventaId: s
   const ya = await c.query("SELECT parcial FROM ventas WHERE venta_origen_id = $1 AND tipo_documento IN ('E34','ANU')", [ventaId]);
   if (ya.rows.some((x) => !x.parcial)) throw new ErrorNegocio("Esta factura ya fue anulada", 409);
   if (ya.rowCount) throw new ErrorNegocio("Esta factura ya tiene devoluciones parciales: no puede anularse completa (devuelva lo que falta por línea)", 409);
+  // Una factura con contrato de financiamiento no se «corrige» (se volvería a crear sin contrato): se anula o se devuelve
+  if (a.corregir && await contratoDeVenta(c, ventaId)) throw new ErrorNegocio("Esta factura está en un contrato de financiamiento: no se puede corregir. Anúlela o haga una devolución.", 409);
   if (o.condicion === "CREDITO") {
     // Si el cliente ya abonó, el saldo no alcanza para revertir: se avisa
     const s = await c.query<{ saldo: string }>("SELECT COALESCE(SUM(monto), 0) AS saldo FROM cxc_movimientos WHERE cliente_id = $1", [o.cliente_id]);
@@ -103,12 +106,18 @@ export async function anularVenta(c: PoolClient, a: { cajaId: string; ventaId: s
      SELECT gen_random_uuid(), $1, forma_pago, monto, referencia FROM venta_pagos WHERE venta_id = $2`,
     [ncId, ventaId],
   );
-  await c.query(
-    `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id)
-     SELECT gen_random_uuid(), sucursal_id, cliente_id, 'AJUSTE', -monto, $1, $3, $4
-       FROM cxc_movimientos WHERE venta_id = $2 AND tipo = 'CARGO'`,
-    [ncId, ventaId, turno.rows[0].id, a.usuarioId],
+  // Factura financiada: el cargo se revierte marcado con su contrato y el contrato baja en ese monto y en su interés
+  const ctrAnul = await contratoDeVenta(c, ventaId);
+  const revAnul = await c.query<{ m: string }>(
+    `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id, plan_id)
+     SELECT gen_random_uuid(), sucursal_id, cliente_id, 'AJUSTE', -monto, $1, $3, $4, $5
+       FROM cxc_movimientos WHERE venta_id = $2 AND tipo = 'CARGO' RETURNING (-monto)::text AS m`,
+    [ncId, ventaId, turno.rows[0].id, a.usuarioId, ctrAnul?.id ?? null],
   );
+  if (ctrAnul && revAnul.rowCount) {
+    await ajustarContratoPorDevolucion(c, ctrAnul, { capital: revAnul.rows[0]!.m, ncId, sucursalId: ctx.sucursalId, clienteId: o.cliente_id, turnoId: turno.rows[0].id,
+      usuarioId: a.usuarioId, anulada: true, hoy: new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10) });
+  }
 
   const fiscal = o.tipo_documento === "E31" || o.tipo_documento === "E32" ? await emitirEcfVenta(c, ncId) : null;
 
@@ -326,12 +335,17 @@ export async function devolverParcial(c: PoolClient, a: { cajaId: string; ventaI
     resto = resto.minus(m);
     if (m.gt(0)) await c.query("INSERT INTO venta_pagos (id, venta_id, forma_pago, monto, referencia) VALUES (gen_random_uuid(), $1, $2, $3, $4)", [ncId, p.forma_pago, m.toFixed(2), p.referencia]);
   }
-  // Crédito: se revierte la misma proporción del cargo
-  await c.query(
-    `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id)
-     SELECT gen_random_uuid(), sucursal_id, cliente_id, 'AJUSTE', -ROUND(monto * $5::numeric, 2), $1, $3, $4
-       FROM cxc_movimientos WHERE venta_id = $2 AND tipo = 'CARGO'`,
-    [ncId, ventaId, turno.rows[0].id, a.usuarioId, prop.toFixed(8)]);
+  // Crédito: se revierte la misma proporción del cargo (si la factura está en un contrato, marcada con él, y el contrato baja)
+  const ctr = await contratoDeVenta(c, ventaId);
+  const rev = await c.query<{ m: string }>(
+    `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id, plan_id)
+     SELECT gen_random_uuid(), sucursal_id, cliente_id, 'AJUSTE', -ROUND(monto * $5::numeric, 2), $1, $3, $4, $6
+       FROM cxc_movimientos WHERE venta_id = $2 AND tipo = 'CARGO' RETURNING (-monto)::text AS m`,
+    [ncId, ventaId, turno.rows[0].id, a.usuarioId, prop.toFixed(8), ctr?.id ?? null]);
+  if (ctr && rev.rowCount) {
+    await ajustarContratoPorDevolucion(c, ctr, { capital: rev.rows[0]!.m, ncId, sucursalId: ctx.sucursalId, clienteId: o.cliente_id, turnoId: turno.rows[0].id,
+      usuarioId: a.usuarioId, anulada: false, hoy: new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10) });
+  }
 
   const fiscal = o.tipo_documento === "E31" || o.tipo_documento === "E32" ? await emitirEcfVenta(c, ncId) : null;
 
