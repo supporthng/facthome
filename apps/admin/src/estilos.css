@@ -1802,3 +1802,35 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .tabla-contrato .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 16px; margin: 8px 0 12px; }
 .tabla-contrato .firmas { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; margin-top: 48px; text-align: center; }
 .tabla-contrato .firmas div { border-top: 1px solid #231B16; padding-top: 4px; }
+
+/* ===== Tema FactHome: menú lateral tinta, fondo crema y tarjetas blancas (como las pantallas de muestra de la marca) ===== */
+/* El menú lateral es tinta en los dos temas; la opción activa, terracota */
+.lateral { background: #231b16; color: #e9ded0; border-right: 0; }
+.lateral .marca.con-icono svg { box-shadow: none; }
+.lateral .marca.con-icono .nombre { color: #f7f0e6; }
+.lateral .marca.con-icono .nombre b { color: #d9774f; }
+.lateral .marca small, .lateral .marca-logo small { color: #b9a797; }
+.lateral .grupo-titulo { color: #9c8a7c; opacity: 1; }
+.lateral nav button { color: #e9ded0; }
+.lateral nav button .icono { color: #b9a797; }
+.lateral nav button:hover { background: rgba(247, 240, 230, .07); }
+.lateral nav button:hover .icono { color: #f7f0e6; }
+.lateral nav button.activo { background: #b44d27; color: #ffffff; font-weight: 650; }
+.lateral nav button.activo .icono { color: #ffffff; }
+.lateral nav button.activo::before { content: none; }
+.lateral nav button:focus-visible { outline: 2px solid #e9a23b; outline-offset: -2px; }
+.lateral-colapsar { border-top-color: rgba(247, 240, 230, .12); color: #b9a797; }
+.lateral-colapsar:hover { color: #f7f0e6; background: rgba(247, 240, 230, .07); }
+.app-colapsado .lateral .grupo + .grupo { border-top-color: rgba(247, 240, 230, .12); }
+.lateral::-webkit-scrollbar-thumb { background: rgba(247, 240, 230, .18); }
+
+/* Encabezado de cada pantalla: título grande y una línea de contexto */
+.encabezado h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+.encabezado p.suave { font-size: 13.5px; }
+
+/* Superficies: tarjetas blancas con borde cálido y esquinas grandes, sin sombra */
+.panel, .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; box-shadow: none; }
+.tabla th { background: var(--panel); font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--suave); }
+.tabla td { border-bottom-color: color-mix(in srgb, var(--borde) 70%, transparent); }
+.boton { border-radius: 10px; }
+.encabezado-acciones .boton { padding: 9px 16px; font-size: 14px; }

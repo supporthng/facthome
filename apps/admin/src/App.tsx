@@ -556,7 +556,7 @@ function AppInterna() {
 type Forma = "cuadricula" | "lateral";
 /** Forma del menú elegida en este equipo (Apariencia). */
 function leerForma(): Forma {
-  try { return localStorage.getItem("facthome.admin.forma") === "lateral" ? "lateral" : "cuadricula"; } catch { return "cuadricula"; }
+  try { return localStorage.getItem("facthome.admin.forma") === "cuadricula" ? "cuadricula" : "lateral"; } catch { return "lateral"; }
 }
 /** Menú lateral contraído (solo íconos) en este equipo. */
 function leerColapsado(): boolean {
