@@ -94,7 +94,10 @@ export async function ajustarContratoPorDevolucion(c: Db, ctr: NonNullable<Await
   }
   const quedan = (await c.query<{ n: number }>("SELECT count(*)::int AS n FROM cxc_cuotas WHERE plan_id = $1", [ctr.id])).rows[0]!.n;
   await c.query(
-    `UPDATE cxc_planes SET capital = GREATEST(0, capital - $2), interes = GREATEST(0, interes - $3), total = GREATEST(0, total - $2 - $3), cuotas = $4,
+    // si se devuelve todo, los montos del contrato se quedan como estaban (historial) y solo se cierra
+    `UPDATE cxc_planes SET capital = CASE WHEN capital - $2 > 0 THEN capital - $2 ELSE capital END,
+            interes = CASE WHEN capital - $2 > 0 THEN GREATEST(0, interes - $3) ELSE interes END,
+            total = CASE WHEN capital - $2 > 0 THEN total - $2 - LEAST(interes, $3) ELSE total END, cuotas = GREATEST($4, 1),
             notas = COALESCE(notas || ' · ', '') || $5 WHERE id = $1`,
     [ctr.id, capital.toFixed(2), interes.toFixed(2), quedan, `${d.anulada ? "Factura anulada" : "Devolución"} el ${d.hoy}: RD$ ${capital.toFixed(2)} + interés RD$ ${interes.toFixed(2)}`]);
   const despues = await estadoContrato(c, { ...ctr, estado: "ACTIVO" }, d.hoy, false);
