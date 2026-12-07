@@ -273,6 +273,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     const sinSeries = validas.find((l) => l.usaSeries && seriesDe(l).length !== n(l.cantidad));
     if (sinSeries) return `${sinSeries.nombre}: escriba ${n(sinSeries.cantidad)} número(s) de serie (lleva ${seriesDe(sinSeries).length}).`;
     if (condicion === "CREDITO" && !cliente) return "La venta a crédito requiere un cliente.";
+    if (enviando && t.pideCliente && !cliente?.documento) return "Ese comprobante requiere un cliente con RNC o cédula: elija el cliente o use factura de consumo.";
     if ((enviando || plazosUnico) && aPlazos) {
       if (!cliente) return "La venta con financiamiento requiere un cliente.";
       if (!planVenta) return "Elija el plan de financiamiento (pestaña Financiamiento).";
@@ -343,7 +344,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     setGuardando(true); setMsg(""); setEnviada("");
     try {
       const r = await api<{ numero: string }>("/central/por-cobrar", { cuerpo: {
-        cajaId, clienteId: cliente?.id, notas: notas.trim() || undefined, items: items(), ...general(),
+        cajaId, clienteId: cliente?.id, tipoDocumento: tipo, notas: notas.trim() || undefined, items: items(), ...general(),
         ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(aPlazos ? { financiamiento: financiamiento() } : {}),
       } });
@@ -561,6 +562,10 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           </label>
         )}
         <div className="nv-caja">{bloqueCaja}</div>
+        <label className="campo"><span>Comprobante fiscal</span>
+          <select value={tipo} onChange={(e) => setTipo(e.target.value)} title="Lo escoge quien arma la venta; la caja solo cobra">
+            {TIPOS.filter((x) => x.id !== "SIN" || sinComprobante).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+        </label>
         {sinTurnoAqui ? (
           <div className="nv-nota alerta">
             <b>Esta PC no tiene turno de caja abierto: aquí no se puede facturar.</b> {puedeEnviar || cajasTodas.datos?.length ? "Puede enviar la venta a una caja con turno abierto." : "Abra un turno de caja para facturar."}
@@ -572,7 +577,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           </div>
         ) : (
           <div className="nv-nota">
-            <b>Factura y NCF:</b> se emiten al cobrar, en la caja que reciba la venta{puedeCobrarAqui ? " o en esta PC con «Cobrar aquí»" : ""}. A crédito o con financiamiento, la factura sale con lo pagado y lo pendiente.
+            <b>Factura y NCF:</b> el comprobante se escoge aquí y el número se toma al cobrar, en la caja que cobre la venta{puedeCobrarAqui ? " o en esta PC con «Cobrar aquí»" : ""}. A crédito o con financiamiento, la factura sale con lo pagado y lo pendiente.
           </div>
         )}
       </section>

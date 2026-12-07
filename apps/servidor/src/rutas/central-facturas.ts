@@ -389,9 +389,12 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       autorizacionMinimo: z.string().max(2000).optional(),
       motivoDescuento: z.string().trim().max(200).optional(), motivoPrecio: z.string().trim().max(200).optional(),
       financiamiento: FinanciamientoSchema.optional(),
+      /** El comprobante lo escoge quien arma la venta; la caja solo cobra */
+      tipoDocumento: z.enum(["E32", "E31", "B01", "B02", "B14", "B15", "B16", "SIN"]).default("E32"),
     }).parse(req.body);
     const ctx = await cajaPermitida(req, b.cajaId);
     await exigirLicenciaParaVender();
+    if (b.tipoDocumento === "SIN") await exigirSinComprobante(b.cajaId);
     // Apartado: el cliente y los productos son los del apartado (las series sí se anotan ahora)
     let pagoPrevio = "0";
     if (b.apartadoId) {
@@ -404,6 +407,10 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       b.items = ap.items.map((i) => ({ presentacionId: i.presentacionId, cantidad: i.cantidad, ...(series.get(i.presentacionId)?.length ? { series: series.get(i.presentacionId) } : {}) }));
       pagoPrevio = ap.pagado;
       b.notas = `Apartado APA-${ap.numero.padStart(4, "0")}${b.notas ? ` · ${b.notas}` : ""}`.slice(0, 300);
+    }
+    if (["E31", "B01", "B14", "B15", "B16"].includes(b.tipoDocumento)) {
+      const cl = b.clienteId ? (await pool.query<{ t: string | null; d: string | null }>("SELECT tipo_documento AS t, documento AS d FROM clientes WHERE id = $1", [b.clienteId])).rows[0] : null;
+      if (!cl?.d || !["RNC", "CEDULA"].includes(cl.t ?? "")) throw new ErrorNegocio("Ese comprobante requiere un cliente con RNC o cédula: elija el cliente o use factura de consumo.");
     }
     const cz = await aplicarCotizacion(empresaDe(req), b.cotizacionId, b.items);
     b.items = cz.items;
@@ -438,10 +445,10 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const r = await c.query<{ numero: string }>(
         `INSERT INTO ventas_por_cobrar (id, sucursal_id, numero, caja_id, cliente_id, items, total, notas, motivo_descuento, motivo_precio, creada_por,
                                         plan_id, inicial, primera_cuota, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, apartado_id, pago_previo,
-                                        descuento_general, financiar_lineas, minimo_autorizado_por)
-         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING numero::text`,
+                                        descuento_general, financiar_lineas, minimo_autorizado_por, tipo_documento)
+         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) RETURNING numero::text`,
         [id, ctx.sucursalId, b.cajaId, b.clienteId ?? null, JSON.stringify(b.items), (q as { total: string }).total, b.notas ?? null, b.motivoDescuento ?? null, b.motivoPrecio ?? null, usuarioDe(req),
-         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0", fin?.lineas ?? null, minimo.por]);
+         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0", fin?.lineas ?? null, minimo.por, b.tipoDocumento]);
       if (b.apartadoId) await c.query("UPDATE apartados SET venta_por_cobrar_id = $2 WHERE id = $1 AND venta_por_cobrar_id IS NULL", [b.apartadoId, id]);
       return r.rows[0].numero;
     });

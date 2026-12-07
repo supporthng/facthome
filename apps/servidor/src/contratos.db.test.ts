@@ -336,4 +336,24 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     // ya cobrada, la otra caja no la ve ni la puede cobrar
     expect(await ve(D.caja1)).toBe(false);
   });
+
+  it("el comprobante lo escoge quien arma la venta: la caja solo cobra", async () => {
+    const mesa = (await q<{ id: string }>("SELECT pr.id FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE p.empresa_id = $1 AND p.sku = 'SAL004'", [D.empresa]))[0]!.id;
+    const items = [{ presentacionId: mesa, cantidad: "1" }];
+    // crédito fiscal sin cliente: no se puede enviar
+    expect((await pedir("POST", "/central/por-cobrar", { cajaId: D.caja1, items, tipoDocumento: "E31" })).estado).toBeGreaterThanOrEqual(400);
+    const env = ok(await pedir("POST", "/central/por-cobrar", { cajaId: D.caja1, items, tipoDocumento: "E32" }));
+    expect((await q<{ t: string }>("SELECT tipo_documento AS t FROM ventas_por_cobrar WHERE id = $1", [env.id]))[0]!.t).toBe("E32");
+    const det = ok(await pedir("GET", `/cajas/${D.caja1}/por-cobrar/${env.id}`));
+    expect(det.tipoDocumento).toBe("E32");
+    const { crearToken } = await import("./sesion.js");
+    const sesion = crearToken({ t: "caja", u: D.admin, e: D.empresa, c: D.caja1, n: "Administrador", p: ["*"] }, 1);
+    const cobrar = (payload: object) => app.inject({ method: "POST", url: `/cajas/${D.caja1}/por-cobrar/${env.id}/cobrar`, headers: { "x-sesion-caja": sesion }, payload });
+    // la caja no lo cambia
+    expect((await cobrar({ tipoDocumento: "B02", pagos: [{ formaPago: "EFECTIVO", monto: det.total }] })).statusCode).toBe(409);
+    const r = await cobrar({ pagos: [{ formaPago: "EFECTIVO", monto: det.total }] });
+    expect(r.statusCode, r.body).toBeLessThan(300);
+    const v = (await q<{ t: string }>("SELECT v.tipo_documento AS t FROM ventas v JOIN ventas_por_cobrar f ON f.venta_id = v.id WHERE f.id = $1", [env.id]))[0]!;
+    expect(v.t).toBe("E32");
+  });
 });

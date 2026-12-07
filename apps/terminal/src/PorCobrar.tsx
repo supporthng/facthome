@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, rd, type Ajustes } from "./api";
 import { Modal } from "./Venta";
-import { SelectorComprobante, requiereDocumento, tieneDocumentoFiscal, type TipoComprobante } from "./Comprobante";
+import { FAMILIAS, SelectorComprobante, requiereDocumento, tieneDocumentoFiscal, type TipoComprobante } from "./Comprobante";
 import type { VentaRegistrada } from "./Ticket";
 
 /**
- * Ventas por cobrar: las que los vendedores armaron y enviaron a la sucursal (todas las cajas las ven; queda en la que la cobra). El cajero elige comprobante y forma de pago y cobra;
+ * Ventas por cobrar: las que los vendedores armaron y enviaron a la sucursal (todas las cajas las ven; queda en la que la cobra).
+ * El comprobante ya lo escogió quien armó la venta: el cajero solo elige la forma de pago y cobra;
  * el comprobante fiscal sale en este momento. Los precios y descuentos ya fueron autorizados al enviarla.
  */
 export interface PorCobrarResumen { id: string; numero: string; total: string; notas: string | null; creadaEn: string; cliente: string | null; vendedor: string | null; lineas: number; inicial?: string; aPlazos?: boolean; deApartado?: boolean }
@@ -18,7 +19,16 @@ interface Detalle {
     garante: { nombre: string | null; documento: string | null; telefono: string | null } | null; excepciones: string[]; excepcionMotivo: string | null } | null;
   /** Mueblería: la venta nace de un apartado; lo ya abonado ahí no se cobra otra vez */
   apartado?: { codigo: string; pagado: string } | null;
+  /** el comprobante que escogió quien armó la venta (null en las enviadas antes: lo escoge la caja) */
+  tipoDocumento?: TipoComprobante | null;
 }
+/** Nombre del comprobante para mostrarlo (la caja no lo cambia) */
+const nombreComprobante = (t: TipoComprobante) => {
+  if (t === "SIN") return "Sin comprobante fiscal (factura interna)";
+  const f = FAMILIAS.find((x) => x.tipos.some((y) => y.id === t));
+  const x = f?.tipos.find((y) => y.id === t);
+  return x ? `${f!.titulo} · ${x.titulo} (${x.detalle})` : t;
+};
 const FORMAS = [["EFECTIVO", "Efectivo"], ["TARJETA", "Tarjeta"], ["TRANSFERENCIA", "Transferencia"], ["MIXTO", "Mixto"]] as const;
 type Forma = (typeof FORMAS)[number][0];
 const hora = (iso: string) => new Date(iso).toLocaleString("es-DO", { timeZone: "America/Santo_Domingo", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -60,7 +70,7 @@ export function PanelPorCobrar({ ajustes, permitirSin, onCobrada, onCerrar }: {
     return () => { vivo = false; };
   }, [elegida, ajustes, ruta, recargar]);
 
-  const abrirCobro = () => { setTipo("E32"); setForma("EFECTIVO"); setRecibido(""); setTarjeta(""); setRefTarjeta(""); setTransferencia(""); setRefTransf(""); setMsg(""); setCobrando(true); };
+  const abrirCobro = () => { setTipo(detalle?.tipoDocumento ?? "E32"); setForma("EFECTIVO"); setRecibido(""); setTarjeta(""); setRefTarjeta(""); setTransferencia(""); setRefTransf(""); setMsg(""); setCobrando(true); };
 
   // En una venta a plazos la caja cobra solo la inicial
   // (si nació de un apartado, se descuenta lo que el cliente ya abonó allí)
@@ -69,7 +79,7 @@ export function PanelPorCobrar({ ajustes, permitirSin, onCobrada, onCerrar }: {
   const total = cobraC / 100;
   const totalC = cobraC;
   const falla = detalle && requiereDocumento(tipo) && ["E31", "B01", "B14", "B15", "B16"].includes(tipo) && !tieneDocumentoFiscal(detalle.cliente as never)
-    ? "Este comprobante requiere un cliente con RNC o cédula; la venta no lo tiene. Use consumo final o pida a la oficina que la reenvíe con cliente." : "";
+    ? detalle.tipoDocumento ? "Este comprobante requiere un cliente con RNC o cédula y la venta no lo tiene: pida al vendedor que la anule y la reenvíe." : "Este comprobante requiere un cliente con RNC o cédula; la venta no lo tiene. Use consumo final o pida al vendedor que la reenvíe con cliente." : "";
   // Mixto: tarjeta y transferencia se escriben; el efectivo cubre lo que falta
   const otrosC = forma === "MIXTO" ? cent(tarjeta) + cent(transferencia) : 0;
   const efectivoC = forma === "MIXTO" ? Math.max(totalC - otrosC, 0) : forma === "EFECTIVO" ? totalC : 0;
@@ -92,7 +102,7 @@ export function PanelPorCobrar({ ajustes, permitirSin, onCobrada, onCerrar }: {
     }
     setTrabajando(true); setMsg("");
     try {
-      const v = await api<VentaRegistrada>(ajustes.servidor, `${ruta}/${detalle.id}/cobrar`, { cuerpo: { tipoDocumento: tipo, pagos } });
+      const v = await api<VentaRegistrada>(ajustes.servidor, `${ruta}/${detalle.id}/cobrar`, { cuerpo: { ...(detalle.tipoDocumento ? {} : { tipoDocumento: tipo }), pagos } });
       onCobrada(v);
     } catch (e) { setMsg((e as Error).message); setTrabajando(false); }
   };
@@ -109,7 +119,9 @@ export function PanelPorCobrar({ ajustes, permitirSin, onCobrada, onCerrar }: {
         <p style={{ margin: "4px 0 10px" }}><span className="suave">{detalle.apartado ? "Falta por cobrar" : detalle.plazos ? "Inicial a cobrar" : "Total a cobrar"}</span><br /><b style={{ fontSize: "1.9em" }}>{rd(total)}</b></p>
         {detalle.apartado && <p className="suave" style={{ margin: "0 0 10px" }}>Apartado {detalle.apartado.codigo}: el cliente ya abonó {rd(detalle.apartado.pagado)}, que entra como pago de esta factura.{totalC === 0 ? " No hay nada más que cobrar: la factura se emite ahora." : ""}</p>}
         {detalle.plazos && <p className="suave" style={{ margin: "0 0 10px" }}>La factura es de {rd(detalle.total)}. Al cobrar la inicial, {rd(detalle.plazos.financiado)} quedan a crédito en {detalle.plazos.cuotas} cuotas.</p>}
-        <SelectorComprobante tipo={tipo} onTipo={setTipo} permitirSin={permitirSin} compacto />
+        {detalle.tipoDocumento
+          ? <p style={{ margin: "0 0 8px" }}><span className="suave">Comprobante (lo escogió quien armó la venta)</span><br /><b>{nombreComprobante(detalle.tipoDocumento)}</b></p>
+          : <SelectorComprobante tipo={tipo} onTipo={setTipo} permitirSin={permitirSin} compacto />}
         {totalC > 0 && <div className="fila-acciones" style={{ marginTop: 8 }}>
           {FORMAS.map(([id, nombre]) => <button key={id} className={"boton" + (forma === id ? " primario" : "")} onClick={() => { setForma(id); setRecibido(""); setTarjeta(""); setTransferencia(""); }}>{nombre}</button>)}
         </div>}
