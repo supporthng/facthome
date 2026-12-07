@@ -73,8 +73,9 @@ export async function rutasCentralCartera(app: FastifyInstance) {
        SELECT estado, count(*)::int, COALESCE(SUM(total),0)::text FROM cxc_planes
         WHERE empresa_id = $1 AND estado <> 'ACTIVO' AND cerrado_en >= now() - interval '30 days' GROUP BY estado`, [empresaId])).rows;
     const f = (d: Decimal) => d.toFixed(2);
+    const empresa = (await pool.query<{ n: string }>("SELECT COALESCE(nombre_comercial, razon_social) AS n FROM empresas WHERE id = $1", [empresaId])).rows[0]?.n ?? "";
     return {
-      hoy,
+      hoy, empresa,
       resumen: {
         contratos: ps.length, pendiente: f(pendiente), moraPorCobrar: f(mora), vencido: f(vencido),
         tramos: Object.fromEntries(Object.entries(tramos).map(([k, v]) => [k, { monto: f(v), contratos: cuenta[k as keyof typeof cuenta] }])),

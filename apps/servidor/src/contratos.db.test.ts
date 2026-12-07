@@ -129,6 +129,15 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(centavos(await saldoCliente())).toBe(0);
   });
 
+  it("el estado de cuenta del contrato lista sus pagos y cuadra con lo pagado", async () => {
+    const c = (await contratos()).find((x) => x.ventaId === venta1)!;
+    const e = ok(await pedir("GET", `/central/cxc/${cliente()}/planes/${c.id}/estado-cuenta`));
+    expect(e.contrato).toBe(c.contrato);
+    expect(e.pagos.length).toBe(3); // la cuota, el abono a capital y el saldo
+    expect(e.pagos.reduce((a: number, g: { monto: string }) => a + centavos(g.monto), 0)).toBe(totalContrato);
+    expect(centavos(e.pendiente)).toBe(0);
+  });
+
   it("refinanciar pasa lo que se debe a un contrato nuevo y deja el anterior refinanciado", async () => {
     const v = await venderAPlazos(plan3, "8000.00");
     const antes = (await contratos()).find((x) => x.ventaId === v.ventaId)!;

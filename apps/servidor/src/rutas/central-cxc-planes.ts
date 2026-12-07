@@ -37,6 +37,45 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
 
   // ---------------------------------------------------------- Configuración y catálogo
   app.get("/central/cxc/config/credito", async (req) => config(pool, empresaDe(req)));
+  /**
+   * Estado de cuenta de un contrato, para el cliente: lo que se le financió, lo pagado, lo que falta, lo vencido, la mora, la próxima
+   * cuota, el calendario y la lista de pagos (abonos a sus facturas desde que se hizo el contrato, con los anulados y devoluciones).
+   */
+  app.get("/central/cxc/:clienteId/planes/:id/estado-cuenta", async (req) => {
+    const { clienteId, id } = z.object({ clienteId: uuid, id: uuid }).parse(req.params);
+    const empresaId = empresaDe(req);
+    await clienteDe(empresaId, clienteId);
+    const p = (await pool.query<ContratoBase & { numero: number; nombre: string; capital: string; interes: string; total: string; inicial: string;
+      cliente: string; documento: string | null; telefono: string | null; inicio: string }>(
+      `SELECT ${COLS.split(", ").map((x) => `p.${x}`).join(", ")}, p.nombre, p.capital::text, p.interes::text, p.inicial::text, cl.nombre AS cliente, cl.documento, cl.telefono,
+              to_char(p.creado_en AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS inicio
+         FROM cxc_planes p JOIN clientes cl ON cl.id = p.cliente_id WHERE p.id = $1 AND p.cliente_id = $2`, [id, clienteId])).rows[0];
+    if (!p) throw new ErrorNegocio("No existe ese contrato", 404);
+    const hoy = hoyRD();
+    const e = await estadoContrato(pool, p, hoy);
+    const pagos = (await pool.query<{ fecha: string; concepto: string | null; forma: string | null; monto: string; tipo: string }>(
+      `SELECT to_char(m.creado_en AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS fecha, m.notas AS concepto, m.forma_pago AS forma, (-m.monto)::text AS monto, m.tipo
+         FROM cxc_movimientos m
+        WHERE m.creado_en > $2 AND m.tipo <> 'CARGO' AND (m.plan_id IS NULL OR m.plan_id <> $3 OR m.tipo = 'ABONO' OR m.monto < 0)
+          AND (m.venta_id = $1 OR m.venta_id IN (SELECT venta_id FROM cxc_plan_facturas WHERE plan_id = $3)
+               OR m.venta_id IN (SELECT n.id FROM ventas n WHERE n.tipo_documento IN ('E34','ANU')
+                                   AND (n.venta_origen_id = $1 OR n.venta_origen_id IN (SELECT venta_id FROM cxc_plan_facturas WHERE plan_id = $3))))
+        ORDER BY m.creado_en`, [p.venta_id, p.creado_en, id])).rows;
+    const empresa = (await pool.query<{ n: string; rnc: string | null; tel: string | null }>(
+      "SELECT COALESCE(nombre_comercial, razon_social) AS n, rnc, telefono AS tel FROM empresas WHERE id = $1", [empresaId])).rows[0]!;
+    const proxima = e.calendario.find((x) => new Decimal(x.pendiente).gt(0) && x.vence >= hoy) ?? null;
+    return {
+      hoy, empresa: { nombre: empresa.n, rnc: empresa.rnc, telefono: empresa.tel },
+      cliente: { nombre: p.cliente, documento: p.documento, telefono: p.telefono },
+      contrato: codigoContrato(p.numero), plan: p.nombre, inicio: p.inicio, estado: p.estado,
+      capital: p.capital, interes: p.interes, total: p.total, inicial: p.inicial,
+      pagado: e.pagado, pendiente: e.pendiente, vencido: e.vencido, cuotasVencidas: e.vencidas, moraPorCobrar: e.moraPorCobrar,
+      diasAtraso: e.calendario.reduce((m, x) => Math.max(m, x.estado === "VENCIDA" ? x.diasAtraso : 0), 0),
+      proxima: proxima ? { numero: proxima.numero, vence: proxima.vence, monto: proxima.pendiente } : null,
+      calendario: e.calendario, pagos,
+    };
+  });
+
   // ---------------------------------------------------------- Contrato legal y pagaré
   /** Textos del contrato y del pagaré de la empresa (o los modelos del sistema si no los ha escrito) */
   app.get("/central/cxc/config/contrato", async (req) => {

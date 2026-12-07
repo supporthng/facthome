@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { num, rd } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
+import { enlaceWhatsApp, textoRecordatorio } from "@facthome/compartido";
 
 /**
  * Cartera de contratos de financiamiento: cuánto deben los contratos activos, cuánto está al día y cuánto atrasado,
@@ -13,7 +14,7 @@ interface Contrato {
   proxima: { vence: string; monto: string } | null;
 }
 interface Datos {
-  hoy: string;
+  hoy: string; empresa: string;
   resumen: { contratos: number; pendiente: string; moraPorCobrar: string; vencido: string; tramos: Record<Tramo, { monto: string; contratos: number }> };
   semanas: { desde: string; hasta: string; monto: string; cuotas: number }[];
   meses: { mes: string; monto: string; cuotas: number }[];
@@ -28,11 +29,12 @@ const mes = (m: string) => new Date(m + "-15T12:00:00").toLocaleDateString("es-D
 export function CarteraContratos() {
   const d = useDatos<Datos>("/central/cxc/cartera-contratos");
   const [ver, setVer] = useState<"semanas" | "meses">("semanas");
-  const [filtro, setFiltro] = useState<"todos" | "atrasados">("todos");
+  const [filtro, setFiltro] = useState<"todos" | "atrasados" | "semana">("todos");
   const [buscar, setBuscar] = useState("");
   const r = d.datos?.resumen;
   const pend = Number(r?.pendiente ?? 0);
-  const filas = (d.datos?.contratos ?? []).filter((c) => (filtro === "todos" || c.diasAtraso > 0)
+  const finSemana = d.datos ? new Date(Date.parse(d.datos.hoy + "T12:00:00Z") + 7 * 86400000).toISOString().slice(0, 10) : "";
+  const filas = (d.datos?.contratos ?? []).filter((c) => (filtro === "todos" || (filtro === "atrasados" ? c.diasAtraso > 0 : !!c.proxima && c.proxima.vence <= finSemana))
     && (!buscar.trim() || `${c.cliente} ${c.contrato} ${c.factura ?? ""} ${c.telefono ?? ""}`.toLowerCase().includes(buscar.trim().toLowerCase())));
   const proy = ver === "semanas"
     ? (d.datos?.semanas ?? []).map((s, i) => ({ k: s.desde, n: i === 0 ? `Esta semana (hasta ${dia(s.hasta)})` : `${dia(s.desde)} al ${dia(s.hasta)}`, monto: s.monto, cuotas: s.cuotas }))
@@ -90,14 +92,14 @@ export function CarteraContratos() {
       )}
       <div className="panel cab-compra no-imprimir">
         <label className="campo"><span>Mostrar</span>
-          <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)}><option value="todos">Todos los contratos</option><option value="atrasados">Solo atrasados</option></select></label>
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)}><option value="todos">Todos los contratos</option><option value="atrasados">Solo atrasados</option><option value="semana">Cuota en los próximos 7 días</option></select></label>
         <label className="campo"><span>Buscar</span><input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Cliente, contrato, factura o teléfono" /></label>
       </div>
       <div className="tarjeta" style={{ overflowX: "auto" }}>
         <table className="tabla">
-          <thead><tr><th>Contrato</th><th>Cliente</th><th>Teléfono</th><th className="der">Total</th><th className="der">Pagado</th><th className="der">Debe</th><th className="der">Vencido</th><th className="der">Días</th><th className="der">Mora</th><th>Próxima cuota</th></tr></thead>
+          <thead><tr><th>Contrato</th><th>Cliente</th><th>Teléfono</th><th className="der">Total</th><th className="der">Pagado</th><th className="der">Debe</th><th className="der">Vencido</th><th className="der">Días</th><th className="der">Mora</th><th>Próxima cuota</th><th className="no-imprimir" /></tr></thead>
           <tbody>
-            {filas.length === 0 && <tr><td colSpan={10} className="suave">{d.cargando ? "Cargando…" : "No hay contratos con ese filtro."}</td></tr>}
+            {filas.length === 0 && <tr><td colSpan={11} className="suave">{d.cargando ? "Cargando…" : "No hay contratos con ese filtro."}</td></tr>}
             {filas.map((c) => (
               <tr key={c.id}>
                 <td><b>{c.contrato}</b><div className="suave pequeno">{c.plan}{c.factura ? ` · ${c.factura}` : ""}</div></td>
@@ -110,6 +112,11 @@ export function CarteraContratos() {
                 <td className="der">{c.diasAtraso > 0 ? <span className={c.diasAtraso > 60 ? "texto-alerta" : undefined}>{num(c.diasAtraso)}</span> : <span className="suave">—</span>}</td>
                 <td className="der">{Number(c.moraPorCobrar) > 0 ? rd(c.moraPorCobrar) : <span className="suave">—</span>}</td>
                 <td>{c.proxima ? `${dia(c.proxima.vence)} · ${rd(c.proxima.monto)}` : <span className="suave">—</span>}</td>
+                <td className="no-imprimir">{(() => {
+                  const wa = enlaceWhatsApp(c.telefono, textoRecordatorio({ empresa: d.datos!.empresa, cliente: c.cliente, contrato: c.contrato, vencido: c.vencido,
+                    cuotasVencidas: c.cuotasVencidas, diasAtraso: c.diasAtraso, proxima: c.proxima, moraPorCobrar: c.moraPorCobrar }));
+                  return wa ? <a className="boton chico" href={wa} target="_blank" rel="noreferrer" title="Abre WhatsApp con el recordatorio ya escrito">WhatsApp</a> : null;
+                })()}</td>
               </tr>
             ))}
           </tbody>
