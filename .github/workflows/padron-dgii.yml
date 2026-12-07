@@ -5,8 +5,9 @@ name: Padrón DGII
 # Corre el día 1 de cada mes y también a mano desde la pestaña Actions.
 # (Los servidores de las sucursales lo actualizan solos cada semana.)
 
-# DESACTIVADO en FactHome hasta configurar sus propios secretos (SUPABASE_DB_URL): solo corre a mano.
 on:
+  schedule:
+    - cron: "17 9 1 * *"
   workflow_dispatch:
 
 jobs:

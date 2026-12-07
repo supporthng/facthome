@@ -8,8 +8,10 @@ name: Base de datos en Supabase
 #   Settings → Secrets and variables → Actions → New repository secret
 #   (cadena "Session pooler" de Supabase, puerto 5432)
 
-# DESACTIVADO en FactHome hasta configurar sus propios secretos (SUPABASE_DB_URL): solo corre a mano.
 on:
+  push:
+    branches: [main]
+    paths: ["db/migrations/**"]
   workflow_dispatch:
     inputs:
       demostracion:

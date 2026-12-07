@@ -79,8 +79,9 @@ las apps (hoy Archivo/Segoe UI): hay que instalar `@fontsource/plus-jakarta-sans
 
 ## Workflows desactivados
 
-- `supabase.yml`, `padron-dgii.yml` y `vigilancia.yml` solo corren a mano hasta que FactHome tenga
-  sus propios secretos. Para reactivarlos, devolver sus disparadores `push`/`schedule`.
+- `supabase.yml` (migraciones a la base `facthome` de Supabase en cada cambio de `db/migrations` en `main`) y
+  `padron-dgii.yml` (día 1 de cada mes) ya están activos con el secreto `SUPABASE_DB_URL`.
+- `vigilancia.yml` solo corre a mano hasta tener `CENTRAL_URL` y `CRON_SECRET`.
 - `paquete.yml` (instaladores) solo corre a mano hasta tener el portal propio funcionando.
 - Los de APK y apps de Windows (`*-android.yml`, `*-windows.yml`) ya no publican solos en cada push
   a `main`: en los PR solo compilan, y para publicar se corren a mano.
