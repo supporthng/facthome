@@ -9,7 +9,7 @@ import { Aviso, Encabezado, SelectorSucursal, useDatos } from "../ui";
 interface Fila {
   vendedorId: string; vendedor: string; facturas: number; contado: string; credito: string; contrato: string; devuelto: string; neto: string; pctFinanciado: number;
   contratosNuevos: number; financiadoNuevo: string;
-  cartera: { activos: number; alDia: number; atrasados: number; mas30: number; vencido: string; pendiente: string; pctAtrasados: number };
+  cartera: { activos: number; alDia: number; atrasados: number; mas30: number; recuperados: number; vencido: string; pendiente: string; pctAtrasados: number };
   comision: string; comisionPorPagar: string;
 }
 const primeroDeMes = () => hoy().slice(0, 8) + "01";
@@ -78,9 +78,9 @@ export function VentasVendedor() {
       <div className="tarjeta" style={{ overflowX: "auto" }}>
         <table className="tabla">
           <thead><tr><th>Vendedor</th><th className="der">Activos</th><th className="der">Al día</th><th className="der">Atrasados</th><th className="der">Más de 30 días</th>
-            <th className="der">% atrasados</th><th className="der">Vencido</th><th className="der">Lo que deben</th><th className="der">Comisión del período</th><th className="der">Comisión por pagar</th></tr></thead>
+            <th className="der">% atrasados</th><th className="der" title="Contratos que terminaron con la mercancía recuperada (desde siempre)">Recuperados</th><th className="der">Vencido</th><th className="der">Lo que deben</th><th className="der">Comisión del período</th><th className="der">Comisión por pagar</th></tr></thead>
           <tbody>
-            {!filas.length && <tr><td colSpan={10} className="suave">{r.datos ? "Sin datos." : "Cargando…"}</td></tr>}
+            {!filas.length && <tr><td colSpan={11} className="suave">{r.datos ? "Sin datos." : "Cargando…"}</td></tr>}
             {filas.map((x) => (
               <tr key={x.vendedorId}>
                 <td><b>{x.vendedor}</b>{alerta(x) && <span className="pastilla" style={{ marginLeft: 6 }} title="Más de un tercio de sus contratos activos están atrasados">Revisar</span>}</td>
@@ -89,6 +89,7 @@ export function VentasVendedor() {
                 <td className={"der" + (x.cartera.atrasados ? " texto-alerta" : "")}>{num(x.cartera.atrasados)}</td>
                 <td className={"der" + (x.cartera.mas30 ? " texto-alerta" : "")}>{num(x.cartera.mas30)}</td>
                 <td className="der">{x.cartera.activos ? `${num(x.cartera.pctAtrasados, 1)}%` : "—"}</td>
+                <td className={"der" + (x.cartera.recuperados ? " texto-alerta" : "")}>{num(x.cartera.recuperados)}</td>
                 <td className="der">{rd(x.cartera.vencido)}</td>
                 <td className="der">{rd(x.cartera.pendiente)}</td>
                 <td className="der">{rd(x.comision)}</td>
@@ -98,7 +99,7 @@ export function VentasVendedor() {
           </tbody>
           {filas.length > 1 && (
             <tfoot><tr><th>Total</th><th className="der">{num(t.activos)}</th><th className="der">{num(t.activos - t.atrasados)}</th><th className="der">{num(t.atrasados)}</th><th className="der">{num(t.mas30)}</th>
-              <th className="der">{t.activos ? `${num((t.atrasados / t.activos) * 100, 1)}%` : "—"}</th><th className="der">{rd(t.vencido)}</th>
+              <th className="der">{t.activos ? `${num((t.atrasados / t.activos) * 100, 1)}%` : "—"}</th><th className="der">{num(suma((x) => x.cartera.recuperados))}</th><th className="der">{rd(t.vencido)}</th>
               <th className="der">{rd(suma((x) => Number(x.cartera.pendiente)))}</th><th className="der">{rd(t.comision)}</th><th className="der">{rd(suma((x) => Number(x.comisionPorPagar)))}</th></tr></tfoot>
           )}
         </table>

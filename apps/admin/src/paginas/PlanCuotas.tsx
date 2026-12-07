@@ -7,7 +7,7 @@ import { VARIABLES_CONTRATO, enlaceWhatsApp, textoRecordatorio } from "@facthome
 interface Cuota { numero: number; vence: string; monto: string; pagado: string; pendiente: string; estado: "PAGADA" | "PARCIAL" | "VENCIDA" | "PENDIENTE"; diasAtraso: number; moraDevengada: string; moraCobrada: string; moraPorCobrar: string }
 interface Plan {
   id: string; numero: number; contrato: string; nombre: string; capital: string; interesPct: string; interes: string; total: string; inicial: string; cuotas: number; frecuencia: string;
-  moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO" | "REFINANCIADO"; facturas?: string[] | null; ventaIds?: string[] | null; refinanciadoEn?: string | null;
+  moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO" | "REFINANCIADO" | "RECUPERADO"; facturas?: string[] | null; ventaIds?: string[] | null; refinanciadoEn?: string | null;
   /** solo algunos productos financiados: lo pagado de contado y cuáles entran en el contrato */
   contado?: string; productos?: { presentacionId: string | null; descripcion: string; cantidad: string; total: string }[] | null;
   /** piezas financiadas con su garantía y sus números de serie */
@@ -91,7 +91,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
         </div>
       )}
       {financiar && <FormFinanciar key={JSON.stringify(financiar)} clienteId={clienteId} saldo={saldo} facturas={financiar === "deuda" ? undefined : financiar.facturas} onCerrar={() => setFinanciar(false)} onListo={() => { setFinanciar(false); setMsg({ t: "Contrato creado. El interés ya está en el estado de cuenta.", tipo: "ok" }); cambio(); }} />}
-      {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : p.estado === "REFINANCIADO" ? `refinanciado en ${p.refinanciadoEn ?? "otro contrato"}` : "cancelado"})`).join(", ")}</p>}
+      {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : p.estado === "REFINANCIADO" ? `refinanciado en ${p.refinanciadoEn ?? "otro contrato"}` : p.estado === "RECUPERADO" ? "mercancía recuperada" : "cancelado"})`).join(", ")}</p>}
       {pago && <PagoContrato clienteId={clienteId} plan={pago.plan} tipo={pago.tipo} onCerrar={() => setPago(null)}
         onListo={(t) => { setPago(null); setMsg({ t, tipo: "ok" }); cambio(); }} />}
       {cuenta && <EstadoCuentaContrato clienteId={clienteId} plan={cuenta} onCerrar={() => setCuenta(null)} />}

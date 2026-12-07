@@ -268,4 +268,48 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(yo.cartera.activos).toBeGreaterThan(0);
     expect((await pedir("GET", `/central/estadisticas/vendedores?desde=${hoy}&hasta=2020-01-01`)).estado).toBeGreaterThanOrEqual(400);
   });
+
+  it("recuperar la mercancía: en cada acta se escoge si el cliente sigue debiendo el resto o si se cierra el contrato con pérdida", async () => {
+    const acta = async (cierre: "SIGUE" | "RECUPERADO") => {
+      const v = await venderAPlazos(plan3, "20000.00");
+      const c = (await contratos()).find((x) => x.ventaId === v.ventaId)!;
+      const rec = ok(await pedir("GET", `/central/cxc/${cliente()}/recuperables?planId=${c.id}`));
+      expect(rec.deuda).toBe(c.pendiente);
+      expect(rec.lineas.length).toBeGreaterThan(0);
+      const a = ok(await pedir("POST", `/central/cxc/${cliente()}/recuperaciones`, { planId: c.id, motivo: "Atraso sin respuesta del cliente", cierre,
+        items: [{ presentacionId: sofa, estadoFisico: "REGULAR", valoracion: "5000.00" }] }));
+      return { c, a };
+    };
+    // 1) Sigue debiendo el resto con sus cuotas
+    const s = await acta("SIGUE");
+    const r1 = ok(await pedir("POST", `/central/cxc/recuperaciones/${s.a.id}/aplicar`, {}));
+    expect(r1.contratoCerrado).toBe(false);
+    const c1 = (await contratos()).find((x) => x.id === s.c.id)!;
+    expect(c1.estado).toBe("ACTIVO");
+    expect(centavos(c1.pendiente)).toBe(centavos(s.c.pendiente) - 500_000);
+    expect(centavos(r1.restaContrato)).toBe(centavos(c1.pendiente));
+    // 2) Se cierra el contrato: lo que falta se da por perdido y la factura queda en cero
+    const k = await acta("RECUPERADO");
+    const debeAntes = centavos(await saldoCliente());
+    const r2 = ok(await pedir("POST", `/central/cxc/recuperaciones/${k.a.id}/aplicar`, {}));
+    expect(r2.contratoCerrado).toBe(true);
+    expect(centavos(r2.perdida)).toBe(centavos(k.c.pendiente) - 500_000);
+    const c2 = (await contratos()).find((x) => x.id === k.c.id)!;
+    expect(c2.estado).toBe("RECUPERADO");
+    expect(centavos(await saldoCliente())).toBe(debeAntes - centavos(k.c.pendiente));
+    const fac = (await q<{ p: string }>("SELECT pendiente::text AS p FROM rpt_cxc_facturas WHERE venta_id = $1", [k.c.ventaId]))[0]!.p;
+    expect(centavos(fac)).toBe(0);
+    // la mercancía entró al almacén «Recuperada» y el acta guarda su resultado
+    const ent = (await q<{ n: string }>("SELECT COUNT(*)::text AS n FROM kardex_movimientos k JOIN almacenes al ON al.id = k.almacen_id WHERE k.documento_id = $1 AND al.nombre = 'Recuperada'", [k.a.id]))[0]!.n;
+    expect(Number(ent)).toBe(1);
+    const lista = ok(await pedir("GET", "/central/cxc/recuperaciones")) as { id: string; cierre: string; perdida: string; deudaContrato: string; porVender: number }[];
+    const fila = lista.find((x) => x.id === k.a.id)!;
+    expect(fila.cierre).toBe("RECUPERADO");
+    expect(fila.deudaContrato).toBe(k.c.pendiente);
+    expect(fila.porVender).toBe(1);
+    // el reporte por vendedor lo cuenta como recuperado
+    const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+    const rep = ok(await pedir("GET", `/central/estadisticas/vendedores?desde=${hoy}&hasta=${hoy}`));
+    expect(rep.vendedores.find((x: { vendedorId: string }) => x.vendedorId === D.admin).cartera.recuperados).toBeGreaterThanOrEqual(1);
+  });
 });
