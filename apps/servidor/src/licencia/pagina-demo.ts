@@ -12,7 +12,7 @@ export const PAGINA_DEMO = /* html */ `<!doctype html>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico">
 <style>
-:root{--fondo:#f3f5f8;--panel:#fff;--borde:#e2e7ee;--texto:#101a24;--suave:#66768a;--pri:#2563eb;--pri2:#60a5fa;--suavepri:#e3f5f2;--ok:#15803d;--oksuave:#e4f6ea;--av:#b45309;--avsuave:#fff1e0;--mal:#b91c1c;--malsuave:#fde8e8;--lateral:#0b1218}
+:root{--fondo:#F7F0E6;--panel:#fff;--borde:#eadfce;--texto:#231B16;--suave:#7a6a5c;--pri:#B44D27;--pri2:#E9A23B;--suavepri:#f8e7da;--ok:#15803d;--oksuave:#e4f6ea;--av:#b45309;--avsuave:#fff1e0;--mal:#b91c1c;--malsuave:#fde8e8;--lateral:#231B16}
 @media (prefers-color-scheme:dark){:root{--fondo:#0f151c;--panel:#172029;--borde:#263341;--texto:#e7edf3;--suave:#93a4b6;--pri:#60a5fa;--suavepri:#12332f;--ok:#4ade80;--oksuave:#12301f;--av:#fbbf24;--avsuave:#3a2a10;--mal:#f87171;--malsuave:#3a1818}}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--fondo);color:var(--texto);-webkit-font-smoothing:antialiased}
@@ -21,17 +21,17 @@ button{font:inherit;cursor:pointer}
 .sc{overflow-x:auto}
 aside{background:var(--lateral);color:#cbd8e5;padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
 .marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;color:#fff;padding:4px 8px 16px;text-decoration:none}
-.marca b{color:#60a5fa}
+.marca b{color:#E9A23B}
 aside nav{display:grid;gap:2px}
 aside h4{margin:14px 8px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6f8396;font-weight:700}
 aside button.nv{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:#cbd8e5;font-size:14.5px}
 aside button.nv:hover{background:rgba(255,255,255,.07)}
-aside button.nv.on{background:rgba(96,165,250,.16);color:#fff}
+aside button.nv.on{background:rgba(233,162,59,.18);color:#fff}
 .top{display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--borde);position:sticky;top:0;z-index:5}
 .top .emp{color:var(--suave);font-size:14px}
 .top .esp{flex:1}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid var(--borde);background:var(--panel);color:var(--texto);font-weight:600;font-size:14px;text-decoration:none}
-.btn.p{background:var(--pri2);border-color:var(--pri2);color:#06182e}
+.btn.p{background:var(--pri2);border-color:var(--pri2);color:#231B16}
 .btn.g{padding:6px 10px;font-size:13px}
 .aviso{background:var(--suavepri);color:var(--pri);padding:8px 24px;font-size:13.5px;border-bottom:1px solid var(--borde)}
 main{padding:22px 24px 60px;max-width:1180px}
@@ -76,7 +76,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
 .tot{display:flex;justify-content:space-between;padding:4px 0;color:var(--suave)}
 .tot.g{color:var(--texto);font-size:22px;font-weight:700;padding-top:10px}
 .pagos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.pagos button{padding:11px 6px;border-radius:10px;border:0;background:var(--pri2);color:#06182e;font-weight:700}
+.pagos button{padding:11px 6px;border-radius:10px;border:0;background:var(--pri2);color:#231B16;font-weight:700}
 .pagos button:disabled{opacity:.4;cursor:not-allowed}
 .vacio{color:var(--suave);padding:14px 0;text-align:center}
 .grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
@@ -86,7 +86,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .chips button{padding:5px 11px;border-radius:999px;border:1px solid var(--borde);background:var(--panel);color:var(--texto);font-size:13px}
 .det{background:var(--fondo);border-radius:12px;padding:14px;margin-top:10px}
-.menu{display:none;position:fixed;bottom:14px;right:14px;z-index:20;padding:12px 16px;border-radius:999px;border:0;background:var(--pri2);color:#06182e;font-weight:700;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+.menu{display:none;position:fixed;bottom:14px;right:14px;z-index:20;padding:12px 16px;border-radius:999px;border:0;background:var(--pri2);color:#231B16;font-weight:700;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:0 40% 0 0;z-index:30;transform:translateX(-105%);transition:transform .2s;height:100vh}aside.ab{transform:none}.menu{display:block}.kpis{grid-template-columns:1fr 1fr}.dos,.pos{grid-template-columns:1fr}.carro{position:static}main{padding:18px 14px 80px}.top{padding:10px 14px}.aviso{padding:8px 14px}.top .emp{display:none}}
 @media(max-width:520px){.kpis{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -99,7 +99,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
     <nav id="nav"></nav>
   </aside>
   <div>
-    <div class="top"><span class="emp">Supermercado Ejemplo · Sucursal Principal</span><span class="esp"></span><a class="btn" href="/">Ver la página</a><a class="btn p" href="/entrar#inicio">Iniciar sesión</a></div>
+    <div class="top"><span class="emp">Mueblería Ejemplo · Sucursal Principal</span><span class="esp"></span><a class="btn" href="/">Ver la página</a><a class="btn p" href="/entrar#inicio">Iniciar sesión</a></div>
     <div class="aviso"><b>Demo con datos de ejemplo.</b> Todo lo que haga aquí es de práctica y se borra al recargar la página.</div>
     <main id="vista"></main>
   </div>
@@ -119,37 +119,39 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
 
   // ---------------- Datos de ejemplo
   var PRODUCTOS = [
-    { sku: "RON001", n: "Ron añejo 700 ml", cat: "Licores", p: 750, c: 520, st: 36, min: 12, itbis: true, cod: "7460001000017" },
-    { sku: "CER001", n: "Cerveza 650 ml", cat: "Licores", p: 150, c: 105, st: 240, min: 120, itbis: true, cod: "7460002000016" },
-    { sku: "REF001", n: "Refresco cola 2 L", cat: "Bebidas", p: 95, c: 68, st: 48, min: 24, itbis: true, cod: "7460003000015" },
-    { sku: "ARR001", n: "Arroz selecto 1 lb", cat: "Despensa", p: 40, c: 32, st: 200, min: 50, itbis: false, cod: "7460004000014" },
-    { sku: "HAB001", n: "Habichuelas rojas 15 oz", cat: "Despensa", p: 65, c: 48, st: 10, min: 24, itbis: false, cod: "7460005000013" },
-    { sku: "AGU001", n: "Agua 5 galones", cat: "Bebidas", p: 120, c: 70, st: 60, min: 20, itbis: false, cod: "7460006000012" },
-    { sku: "PAN001", n: "Pan de agua (unidad)", cat: "Panadería", p: 10, c: 6, st: 150, min: 60, itbis: false, cod: "7460007000011" },
-    { sku: "LEC001", n: "Leche entera 1 L", cat: "Lácteos", p: 85, c: 62, st: 8, min: 24, itbis: false, cod: "7460008000010" },
-    { sku: "ACE001", n: "Aceite vegetal 1 L", cat: "Despensa", p: 190, c: 150, st: 55, min: 20, itbis: true, cod: "7460009000019" }
+    { sku: "SAL001", n: "Sofá 3 plazas Lisboa", cat: "Sala", p: 32995, c: 18500, st: 6, min: 2, itbis: true, cod: "1001" },
+    { sku: "SAL002", n: "Juego de sala seccional Oslo", cat: "Sala", p: 58995, c: 34000, st: 3, min: 1, itbis: true, cod: "1002" },
+    { sku: "SAL003", n: "Butaca reclinable Milán", cat: "Sala", p: 17495, c: 9800, st: 8, min: 2, itbis: true, cod: "1003" },
+    { sku: "COM001", n: "Mesa de comedor Roma 6 puestos", cat: "Comedor", p: 24995, c: 14000, st: 4, min: 1, itbis: true, cod: "2001" },
+    { sku: "COM002", n: "Silla de comedor Roma", cat: "Comedor", p: 3995, c: 2100, st: 30, min: 12, itbis: true, cod: "2002" },
+    { sku: "HAB001", n: "Juego de habitación Valencia queen", cat: "Habitación", p: 64995, c: 38000, st: 1, min: 2, itbis: true, cod: "3001" },
+    { sku: "COL001", n: "Colchón ortopédico queen", cat: "Colchones", p: 21995, c: 12500, st: 9, min: 3, itbis: true, cod: "4001" },
+    { sku: "ELE001", n: "Nevera 18 pies no frost", cat: "Electrodomésticos", p: 46995, c: 31000, st: 5, min: 2, itbis: true, cod: "5001" },
+    { sku: "ELE002", n: "Lavadora 20 libras", cat: "Electrodomésticos", p: 27995, c: 18200, st: 2, min: 3, itbis: true, cod: "5002" }
   ];
   var CLIENTES = [
-    { n: "Colmado Don Pepe", rnc: "131-45678-1", tel: "809-555-0101", lim: 50000, saldo: 18450, mov: [["02 nov", "Factura E320000014", 12300], ["28 oct", "Abono", -5000], ["20 oct", "Factura E320000009", 11150]] },
-    { n: "Ferretería La Esquina", rnc: "101-23456-7", tel: "809-555-0145", lim: 100000, saldo: 0, mov: [["30 oct", "Abono", -42000], ["15 oct", "Factura E320000006", 42000]] },
-    { n: "Ferretería El Progreso", rnc: "130-98765-2", tel: "829-555-0188", lim: 30000, saldo: 27900, mov: [["05 nov", "Factura E320000016", 27900]] },
+    { n: "Juan Pérez", rnc: "001-0000001-1", tel: "809-555-0101", lim: 80000, saldo: 22743, mov: [["02 nov", "Abono cuota 3 · CON-0012", -2843], ["02 oct", "Abono cuota 2 · CON-0012", -2843], ["05 ago", "Contrato CON-0012 · Sofá Lisboa", 28429]] },
+    { n: "Ana Rodríguez", rnc: "001-0000002-2", tel: "829-555-0303", lim: 150000, saldo: 61274, mov: [["30 oct", "Abono cuota 1 · CON-0015", -5570], ["30 sep", "Contrato CON-0015 · Habitación Valencia", 66844]] },
+    { n: "Muebles y Hogar del Norte SRL", rnc: "130-00000-2", tel: "809-555-0202", lim: 300000, saldo: 0, mov: [["30 oct", "Abono", -117990], ["15 oct", "Factura E310000041", 117990]] },
     { n: "Cliente de contado", rnc: "—", tel: "—", lim: 0, saldo: 0, mov: [] }
   ];
   var FACTURAS = [
-    { num: "E320000016", cli: "Ferretería El Progreso", tot: 27900, est: "Aceptado", hora: "05 nov 10:42" },
-    { num: "E320000015", cli: "Cliente de contado", tot: 1245.5, est: "Aceptado", hora: "05 nov 10:15" },
-    { num: "E320000014", cli: "Colmado Don Pepe", tot: 12300, est: "Aceptado", hora: "02 nov 16:03" },
-    { num: "E320000013", cli: "Cliente de contado", tot: 380, est: "Aceptado", hora: "02 nov 11:20" },
-    { num: "E320000012", cli: "Ferretería La Esquina", tot: 8620, est: "Aceptado", hora: "01 nov 18:47" }
+    { num: "E320000016", cli: "Ana Rodríguez", tot: 64995, est: "Aceptado", hora: "05 nov 10:42" },
+    { num: "E320000015", cli: "Cliente de contado", tot: 21995, est: "Aceptado", hora: "05 nov 10:15" },
+    { num: "E310000041", cli: "Muebles y Hogar del Norte SRL", tot: 117990, est: "Aceptado", hora: "02 nov 16:03" },
+    { num: "E320000013", cli: "Juan Pérez", tot: 32995, est: "Aceptado", hora: "02 nov 11:20" },
+    { num: "E320000012", cli: "Cliente de contado", tot: 7990, est: "Aceptado", hora: "01 nov 18:47" }
   ];
-  var DIAS = [["Lun", 41200], ["Mar", 38900], ["Mié", 45600], ["Jue", 52100], ["Vie", 68400], ["Sáb", 79300], ["Dom", 57800]];
-  var SUCURSALES = [{ n: "Sucursal Principal", cajas: ["Caja 1", "Caja 2"], est: "En línea" }, { n: "Sucursal Santiago", cajas: ["Caja 1"], est: "En línea" }, { n: "Almacén Norte", cajas: [], est: "Sin internet · trabajando solo" }];
+  var DIAS = [["Lun", 96200], ["Mar", 74900], ["Mié", 118600], ["Jue", 102100], ["Vie", 168400], ["Sáb", 241300], ["Dom", 87800]];
+  var SUCURSALES = [{ n: "Sucursal Principal", cajas: ["Caja 1", "Caja 2"], est: "En línea" }, { n: "Sucursal Santiago", cajas: ["Caja 1"], est: "En línea" }, { n: "Almacén y entregas", cajas: [], est: "Sin internet · trabajando solo" }];
+  // Planes de financiamiento: interés fijo sobre lo financiado, repartido en cuotas iguales
+  var PLANES = [{ n: "6 meses", cuotas: 6, int: 12, ini: 20 }, { n: "12 meses", cuotas: 12, int: 24, ini: 15 }, { n: "24 semanas", cuotas: 24, int: 14, ini: 25, sem: true }];
   var carro = [];
   var enCaja = { n: 16 };
 
   // ---------------- Pantallas
   var PAGS = [
-    ["Operación", [["resumen", "Resumen"], ["caja", "Caja de venta"], ["facturas", "Facturas"], ["clientes", "Clientes"]]],
+    ["Operación", [["resumen", "Resumen"], ["caja", "Venta"], ["financiamiento", "Financiamiento"], ["facturas", "Facturas"], ["clientes", "Clientes"]]],
     ["Inventario", [["productos", "Productos"], ["existencias", "Existencias"], ["verificador", "Verificador de precios"]]],
     ["Negocio", [["fiscal", "Facturación electrónica"], ["sucursales", "Sucursales y cajas"], ["reportes", "Reportes"]]]
   ];
@@ -177,10 +179,10 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
     var total = DIAS.reduce(function(a, d){ return a + d[1]; }, 0), max = Math.max.apply(null, DIAS.map(function(d){ return d[1]; }));
     var bajo = PRODUCTOS.filter(function(p){ return p.st < p.min; });
     var kp = h("div", { c: "kpis" }, [
-      [ "Ventas de la semana", RD(total), "+8 % vs. la anterior" ], [ "Facturas emitidas", String(FACTURAS.length + 118), "e-CF aceptados" ], [ "Ticket promedio", RD(total / 124), "" ], [ "Por cobrar a clientes", RD(CLIENTES.reduce(function(a, c){ return a + c.saldo; }, 0)), "" ]
+      [ "Ventas de la semana", RD(total), "+8 % vs. la anterior" ], [ "Facturas emitidas", String(FACTURAS.length + 38), "e-CF aceptados" ], [ "Contratos activos", "64", "3 atrasados" ], [ "Se espera cobrar este mes", RD(412650), "" ]
     ].map(function(k){ return h("div", { c: "kpi" }, [h("span", { t: k[0] }), h("b", { t: k[1] }), h("small", { t: k[2] })]); }));
     var barras = h("div", { c: "barras" }, DIAS.map(function(d){ return h("div", null, [h("small", { t: Math.round(d[1] / 1000) + " mil" }), h("i", { style: "height:" + Math.round(d[1] / max * 130) + "px" }), h("small", { t: d[0] })]); }));
-    var top = tabla([{ t: "Más vendidos" }, { t: "Unid.", n: 1 }], [["Cerveza 650 ml", "412"], ["Arroz selecto 1 lb", "305"], ["Refresco cola 2 L", "188"], ["Pan de agua", "176"]]);
+    var top = tabla([{ t: "Más vendidos" }, { t: "Unid.", n: 1 }], [["Colchón ortopédico queen", "14"], ["Sofá 3 plazas Lisboa", "9"], ["Silla de comedor Roma", "24"], ["Nevera 18 pies no frost", "6"]]);
     var alertas = bajo.length ? tabla([{ t: "Por reponer" }, { t: "Hay", n: 1 }, { t: "Mínimo", n: 1 }], bajo.map(function(p){ return [p.n, String(p.st), String(p.min)]; })) : h("p", { c: "vacio", t: "Nada por reponer." });
     return encabezado("Buenos días", "Así va el negocio esta semana.").concat([kp,
       h("div", { c: "dos" }, [h("div", { c: "tarj" }, [h("h3", { t: "Ventas por día" }), barras]), h("div", { c: "tarj" }, [top])]),
@@ -192,7 +194,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
       return h("button", { c: "prod", onclick: function(){ agregar(p); } }, [h("b", { t: p.n }), h("span", { t: RD(p.p) }), h("small", { t: p.itbis ? "Con ITBIS 18 %" : "Exento" })]);
     }))])]);
     var der = h("div", { c: "tarj carro", id: "carro" });
-    return encabezado("Caja de venta", "Pruebe la caja: agregue productos y cobre.").concat([h("div", { c: "pos" }, [izq, der])]);
+    return encabezado("Venta", "Pruebe la venta: agregue muebles y cobre de contado o a plazos.").concat([h("div", { c: "pos" }, [izq, der])]);
   };
   function agregar(p){
     var l = carro.filter(function(x){ return x.p.sku === p.sku; })[0];
@@ -223,7 +225,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
     c.appendChild(h("div", { c: "tot" }, [h("span", { t: "ITBIS 18 %" }), h("span", { t: RD(t.itb) })]));
     c.appendChild(h("div", { c: "tot g" }, [h("span", { t: "Total" }), h("span", { t: RD(t.tot) })]));
     var pagos = h("div", { c: "pagos" });
-    ["Efectivo", "Tarjeta", "Crédito"].forEach(function(m){
+    ["Efectivo", "Tarjeta", "A plazos"].forEach(function(m){
       var b = h("button", { t: m, onclick: function(){ cobrar(m); } }); if (!carro.length) b.disabled = true; pagos.appendChild(b);
     });
     c.appendChild(pagos);
@@ -231,16 +233,45 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
   function cobrar(m){
     var t = totales(); enCaja.n++;
     var num = "E3200000" + enCaja.n;
-    FACTURAS.unshift({ num: num, cli: m === "Crédito" ? "Colmado Don Pepe" : "Cliente de contado", tot: t.tot, est: "Aceptado", hora: "Ahora" });
+    FACTURAS.unshift({ num: num, cli: m === "A plazos" ? "Juan Pérez" : "Cliente de contado", tot: t.tot, est: "Aceptado", hora: "Ahora" });
     carro.forEach(function(l){ l.p.st = Math.max(0, l.p.st - l.q); });
     carro = [];
     var c = $("carro"); c.textContent = "";
     c.appendChild(h("h3", { t: "Venta cobrada" }));
     c.appendChild(h("p", { t: "Pago: " + m + ". Total " + RD(t.tot) + "." }));
+    if (m === "A plazos") {
+      var pl = PLANES[1], ini = Math.ceil(t.tot * pl.ini / 100), fin = t.tot - ini, tot = fin * (1 + pl.int / 100);
+      c.appendChild(h("p", { t: "Plan " + pl.n + ": inicial " + RD(ini) + " y " + pl.cuotas + " cuotas de " + RD(tot / pl.cuotas) + ". El contrato y su tabla de amortización quedan listos para imprimir y firmar." }));
+    }
     c.appendChild(h("p", null, [pil("e-CF " + num + " enviado a la DGII", "ok")]));
     c.appendChild(h("p", { c: "sub", t: "El inventario bajó solo. Mírelo en Existencias y Facturas." }));
     c.appendChild(h("button", { c: "btn p", t: "Nueva venta", onclick: pintarCarro }));
   }
+
+  V.financiamiento = function(){
+    var monto = h("input", { c: "bus", value: "64995", inputmode: "decimal", "aria-label": "Precio" });
+    var plan = h("select", { "aria-label": "Plan" }, PLANES.map(function(p, i){ return h("option", { value: String(i), t: p.n + " · " + p.int + " % de interés" }); }));
+    plan.value = "1";
+    var res = h("div");
+    function pintar(){
+      var pl = PLANES[Number(plan.value)], precio = Math.max(0, Number(monto.value) || 0);
+      var ini = Math.ceil(precio * pl.ini / 100), fin = precio - ini, interes = Math.round(fin * pl.int) / 100, total = fin + interes;
+      var cuota = Math.floor(total / pl.cuotas * 100) / 100, saldo = total, filas = [];
+      for (var i = 1; i <= pl.cuotas; i++) {
+        var m = i === pl.cuotas ? Math.round(saldo * 100) / 100 : cuota;
+        saldo = Math.round((saldo - m) * 100) / 100;
+        var d = new Date(); if (pl.sem) d.setDate(d.getDate() + 7 * i); else d.setMonth(d.getMonth() + i);
+        filas.push([String(i), d.toLocaleDateString("es-DO", { day: "numeric", month: "short", year: "numeric" }), RD(fin / pl.cuotas), RD(interes / pl.cuotas), RD(m), RD(Math.max(0, saldo))]);
+      }
+      res.textContent = "";
+      res.appendChild(h("div", { c: "kpis" }, [["Inicial (" + pl.ini + " %)", RD(ini)], ["Se financia", RD(fin)], ["Interés fijo", RD(interes)], [pl.cuotas + " cuotas de", RD(cuota)]].map(function(k){ return h("div", { c: "kpi" }, [h("span", { t: k[0] }), h("b", { t: k[1] })]); })));
+      res.appendChild(h("div", { c: "tarj" }, [h("h3", { t: "Tabla de amortización del contrato CON-0016" }), tabla([{ t: "Cuota" }, { t: "Vence" }, { t: "Capital", n: 1 }, { t: "Interés", n: 1 }, { t: "Cuota", n: 1 }, { t: "Saldo", n: 1 }], filas)]));
+    }
+    monto.addEventListener("input", pintar); plan.addEventListener("change", pintar); pintar();
+    return encabezado("Financiamiento", "Cada compra a plazos es un contrato: inicial, interés fijo, cuotas, mora, abonos a capital, refinanciamiento y la cartera al día.").concat([
+      h("div", { c: "tarj" }, [h("h3", { t: "Simule un contrato" }), h("div", { style: "display:flex;gap:10px;flex-wrap:wrap" }, [monto, plan])]), res,
+      h("div", { c: "tarj" }, [h("h3", { t: "También incluye" }), h("p", { c: "sub", t: "Varios contratos por cliente, consolidar facturas, financiar solo algunos productos, garante, series y garantía dentro del contrato, cobranza en ruta con la app del cobrador, mora y recuperación de mercancía." })])]);
+  };
 
   V.facturas = function(){
     return encabezado("Facturas", "Comprobantes fiscales electrónicos (e-CF) enviados a la DGII.").concat([h("div", { c: "tarj" }, [tabla(
@@ -256,7 +287,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
       det.appendChild(h("div", { c: "det" }, [h("b", { t: c.n }), h("p", { c: "sub", t: "Tel. " + c.tel }),
         c.mov.length ? tabla([{ t: "Fecha" }, { t: "Detalle" }, { t: "Monto", n: 1 }], c.mov.map(function(m){ return [m[0], m[1], RD(m[2])]; })) : h("p", { c: "vacio", t: "Sin movimientos." })]));
     });
-    return encabezado("Clientes", "Crédito, límites y estado de cuenta. Toque un cliente para ver sus movimientos.").concat([h("div", { c: "tarj" }, [t, det])]);
+    return encabezado("Clientes", "Crédito, contratos y estado de cuenta. Toque un cliente para ver sus movimientos.").concat([h("div", { c: "tarj" }, [t, det])]);
   };
 
   V.productos = function(){
@@ -270,7 +301,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
         l.map(function(p){ return [p.sku, p.n, p.cat, RD(p.c), RD(p.p), Math.round((1 - p.c / (p.itbis ? p.p / 1.18 : p.p)) * 100) + " %", String(p.st)]; })));
     }
     bus.addEventListener("input", pintar); pintar();
-    return encabezado("Productos", "Fichas con códigos de barra, precios por nivel, impuestos y margen.").concat([h("div", { c: "tarj" }, [bus, h("div", { style: "margin-top:12px" }, [cuerpo])])]);
+    return encabezado("Productos", "Fichas con foto, medidas, color y material, precios por nivel, precio mínimo y margen.").concat([h("div", { c: "tarj" }, [bus, h("div", { style: "margin-top:12px" }, [cuerpo])])]);
   };
 
   V.existencias = function(){
@@ -279,7 +310,7 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
       return [p.n, h("div", { c: "hbar" + (bajo ? " bajo" : "") }, [h("i", { style: "width:" + pc + "%" })]), String(p.st), String(p.min), bajo ? pil("Reponer", "mal") : pil("Bien", "ok")];
     });
     return encabezado("Existencias", "Lo que hay en cada sucursal, con aviso cuando baja del mínimo. Cobre en la caja y vuelva: verá cómo baja.").concat([h("div", { c: "tarj" }, [tabla([{ t: "Producto" }, { t: "Nivel" }, { t: "Hay", n: 1 }, { t: "Mínimo", n: 1 }, { t: "Estado" }], f)]),
-      h("div", { c: "tarj" }, [h("h3", { t: "También incluye" }), h("p", { c: "sub", t: "Compras a proveedores, traspasos entre sucursales al costo, conteos físicos a ciegas, ajustes por merma, lotes con vencimiento y kardex con costo promedio." })])]);
+      h("div", { c: "tarj" }, [h("h3", { t: "También incluye" }), h("p", { c: "sub", t: "Compras a proveedores, traspasos entre sucursales al costo, conteos físicos a ciegas, números de serie y garantía, entregas con chofer y firma del cliente, y kardex con costo promedio." })])]);
   };
 
   V.verificador = function(){
@@ -289,11 +320,11 @@ input.bus,select{padding:9px 12px;border:1px solid var(--borde);border-radius:9p
       var p = PRODUCTOS.filter(function(x){ return x.cod === cod.trim() || x.sku.toLowerCase() === cod.trim().toLowerCase(); })[0];
       res.textContent = "";
       if (!p) { res.appendChild(h("p", { c: "sub", t: cod.trim() ? "Ese código no tiene precio." : "Escriba o toque un código para ver su precio." })); return; }
-      res.appendChild(h("b", { t: p.n })); res.appendChild(h("div", { c: "precio", t: RD(p.p) })); res.appendChild(h("p", { c: "sub", t: p.itbis ? "ITBIS incluido" : "Exento de ITBIS" }));
+      res.appendChild(h("b", { t: p.n })); res.appendChild(h("div", { c: "precio", t: RD(p.p) })); res.appendChild(h("p", { c: "sub", t: (p.itbis ? "ITBIS incluido" : "Exento de ITBIS") + " · o inicial de " + RD(p.p * 0.15) + " y 12 cuotas de " + RD(p.p * 0.85 * 1.24 / 12) }));
     }
     ent.addEventListener("input", function(){ ver(ent.value); });
     var chips = h("div", { c: "chips" }, PRODUCTOS.slice(0, 4).map(function(p){ return h("button", { t: p.cod, onclick: function(){ ent.value = p.cod; ver(p.cod); } }); }));
-    return [h("div", { c: "verif" }, encabezado("Verificador de precios", "En pantallas de la tienda y desde el celular del cliente con un QR.").concat([ent, chips, res]))];
+    return [h("div", { c: "verif" }, encabezado("Verificador de precios", "En la tableta del vendedor o desde el celular del cliente con un QR.").concat([ent, chips, res]))];
   };
 
   V.fiscal = function(){
