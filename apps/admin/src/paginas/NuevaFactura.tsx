@@ -2,6 +2,7 @@ import { useFuncionSeguridad } from "../seguridad";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, puede, rd, sesionActual } from "../api";
 import { Aviso, Encabezado, useCatalogo, useDatos } from "../ui";
+import { EstadoSolicitud } from "./SolicitudCredito";
 import { BuscadorLinea } from "./Compras";
 import { MiTurno, type MiTurnoCaja } from "./MiTurno";
 
@@ -447,6 +448,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                   <label className="campo"><span>Nombre</span><input value={gNombre} maxLength={120} onChange={(e) => setGNombre(e.target.value)} /></label>
                   <label className="campo"><span>Cédula del garante</span><input value={gDoc} inputMode="numeric" maxLength={13} placeholder="000-0000000-0" onChange={(e) => setGDoc(e.target.value)} /></label>
                   <label className="campo"><span>Teléfono (opcional)</span><input value={gTel} maxLength={30} onChange={(e) => setGTel(e.target.value)} /></label>
+                  {cliente && <EstadoSolicitud key={cliente.id} base={base} cliente={{ id: cliente.id, nombre: cliente.nombre }} />}
                   {errPrev && n(inicial) > 0 && planVenta && <p className="texto-alerta pequeno">{errPrev}</p>}
                   {prev && (
                     <div className="tv-fila-plazos">
