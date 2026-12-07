@@ -8,7 +8,8 @@ import { aNumero, leerTabla, type Tabla } from "../leerTabla";
  * tiene nuestro formato, así que se elige qué columna es cada dato. Crea los productos (con sus
  * 3 niveles de precio) y, si se pide, carga la existencia inicial con un ajuste que queda en el kardex.
  */
-type Campo = "codigo" | "sku" | "nombre" | "categoria" | "marca" | "costo" | "p1" | "p2" | "p3" | "existencia" | "minimo";
+type Campo = "codigo" | "sku" | "nombre" | "categoria" | "marca" | "costo" | "p1" | "p2" | "p3" | "existencia" | "minimo"
+  | "modelo" | "color" | "material" | "ancho" | "alto" | "fondo" | "garantia" | "series" | "arma" | "pmin";
 const CAMPOS: { id: Campo; t: string; req?: boolean; adivina: RegExp }[] = [
   { id: "nombre", t: "Nombre del producto", req: true, adivina: /nombre|descrip|producto|art[ií]culo|item/i },
   { id: "p1", t: "Precio detalle", req: true, adivina: /detalle|precio ?1|p1|venta|precio|pvp|retail/i },
@@ -20,19 +21,38 @@ const CAMPOS: { id: Campo; t: string; req?: boolean; adivina: RegExp }[] = [
   { id: "categoria", t: "Categoría", adivina: /categor|grupo|familia|depart|l[ií]nea/i },
   { id: "marca", t: "Marca", adivina: /marca|brand|fabric/i },
   { id: "existencia", t: "Existencia inicial", adivina: /exist|stock|cantidad|qty|inventario|saldo|disponible/i },
-  { id: "minimo", t: "Existencia mínima", adivina: /m[ií]n|reorden|punto/i },
+  { id: "minimo", t: "Existencia mínima", adivina: /^(?!.*precio).*(m[ií]n|reorden|punto)/i },
 ];
+/** Mueblería: los datos de la ficha del mueble o electrodoméstico */
+const CAMPOS_MUEBLE: typeof CAMPOS = [
+  { id: "modelo", t: "Modelo", adivina: /modelo|model/i },
+  { id: "color", t: "Color", adivina: /color/i },
+  { id: "material", t: "Material o tela", adivina: /material|tela|acabado/i },
+  { id: "ancho", t: "Ancho (cm)", adivina: /ancho|width/i },
+  { id: "alto", t: "Alto (cm)", adivina: /^alto|altura|height/i },
+  { id: "fondo", t: "Fondo (cm)", adivina: /fondo|profund|depth/i },
+  { id: "garantia", t: "Garantía (meses)", adivina: /garant/i },
+  { id: "series", t: "Lleva número de serie (sí/no)", adivina: /serie/i },
+  { id: "arma", t: "Se arma (sí/no)", adivina: /arma|ensambl/i },
+  { id: "pmin", t: "Precio mínimo", adivina: /precio.*m[ií]n|m[ií]n.*precio/i },
+];
+const esSi = (v: string) => /^(s[ií]|y|yes|x|1|true|verdadero)$/i.test(v.trim());
 const CLAVE_MAPA = "facthome.importar.mapa";
 
-interface Linea { fila: number; sku: string; nombre: string; codigo: string; categoria: string; marca: string; costo: number; p: [number, number, number]; existencia: number; minimo: number; existenteId?: string; error?: string; aviso?: string }
+interface FichaMueble { modelo: string | null; color: string | null; material: string | null; anchoCm: number | null; altoCm: number | null; fondoCm: number | null; seArma: boolean; precioMinimo: number | null }
+interface Linea { fila: number; sku: string; nombre: string; codigo: string; categoria: string; marca: string; costo: number; p: [number, number, number]; existencia: number; minimo: number;
+  garantia: number; series: boolean; mueble?: FichaMueble; existenteId?: string; error?: string; aviso?: string }
 
 const guardarMapa = (m: Record<string, string>) => { try { localStorage.setItem(CLAVE_MAPA, JSON.stringify(m)); } catch { /* sin almacenamiento */ } };
 const leerMapa = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(CLAVE_MAPA) ?? "{}"); } catch { return {}; } };
 
-export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
+export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado, mueble = false }: {
   aux: { impuestos: { id: string; nombre: string; tasa: number }[]; categorias: { id: string; nombre: string }[] };
   recargarAux: () => void; onCerrar: () => void; onTerminado: () => void;
+  /** Mueblería: también lee modelo, color, material, medidas, garantía, series, si se arma y el precio mínimo */
+  mueble?: boolean;
 }) {
+  const campos = mueble ? [...CAMPOS, ...CAMPOS_MUEBLE] : CAMPOS;
   const { sucursales } = useCatalogo();
   const [paso, setPaso] = useState<1 | 2 | 3 | 4>(1);
   const [tabla, setTabla] = useState<Tabla>([]);
@@ -61,7 +81,7 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
     const m: Partial<Record<Campo, number>> = {};
     if (!conTitulos) return m;
     const usados = new Set<number>();
-    for (const c of CAMPOS) {
+    for (const c of campos) {
       const porMemoria = t.findIndex((h, i) => guardado[h.toLowerCase()] === c.id && !usados.has(i));
       const idx = porMemoria >= 0 ? porMemoria : t.findIndex((h, i) => c.adivina.test(h) && !usados.has(i));
       if (idx >= 0) { m[c.id] = idx; usados.add(idx); }
@@ -83,10 +103,14 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
   const poner = (c: Campo, v: string) => setMapa((m) => { const x = { ...m }; if (v === "") delete x[c]; else x[c] = Number(v); return x; });
 
   const plantilla = () => {
-    const csv = "﻿Codigo de barras,SKU,Nombre,Categoria,Marca,Costo,Precio detalle,Precio mayorista,Precio distribuidor,Existencia,Existencia minima\r\n7461234567890,RON-001,Ron Brugal Extra Viejo 700 ml,Licores,Brugal,520,780,740,700,24,6\r\n";
+    const csv = mueble
+      ? "\ufeffSKU,Nombre,Categoria,Marca,Modelo,Color,Material,Ancho cm,Alto cm,Fondo cm,Garantia meses,Lleva serie,Se arma,Costo,Precio detalle,Precio minimo,Existencia,Existencia minima\r\n"
+        + "SOF-001,Sofá 3 plazas Ejemplo,Salas,Marca Ejemplo,Lisboa,Gris,Tela,210,90,95,12,no,no,18000,32995,29000,4,1\r\n"
+        + "NEV-001,Nevera 18 pies Ejemplo,Electrodomésticos,Marca Ejemplo,RT18,Inox,,70,178,72,24,sí,no,30000,42500,39900,2,1\r\n"
+      : "\ufeffCodigo de barras,SKU,Nombre,Categoria,Marca,Costo,Precio detalle,Precio mayorista,Precio distribuidor,Existencia,Existencia minima\r\n7460000000001,PRD-001,Producto de ejemplo,Categoría,Marca,100,150,140,130,10,2\r\n";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    a.download = "plantilla-productos-facthome.csv"; a.click();
+    a.download = mueble ? "plantilla-muebles-facthome.csv" : "plantilla-productos-facthome.csv"; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 
@@ -95,7 +119,7 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
     setMsg(null); setTrabajando(true);
     try {
       const m: Record<string, string> = {};
-      for (const c of CAMPOS) if (mapa[c.id] != null && titulos[mapa[c.id]!]) m[titulos[mapa[c.id]!].toLowerCase()] = c.id;
+      for (const c of campos) if (mapa[c.id] != null && titulos[mapa[c.id]!]) m[titulos[mapa[c.id]!].toLowerCase()] = c.id;
       guardarMapa({ ...leerMapa(), ...m });
 
       const prods = await api<{ id: string; sku: string }[]>("/central/productos?estado=todos");
@@ -110,7 +134,16 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
           fila: i + (filaTitulos ? 2 : 1), sku: val(f, "sku").toUpperCase().slice(0, 30), nombre: val(f, "nombre").slice(0, 120), codigo: "",
           categoria: val(f, "categoria"), marca: val(f, "marca").slice(0, 60), costo: num(f, "costo"),
           p: [num(f, "p1"), num(f, "p2"), num(f, "p3")], existencia: Math.max(0, num(f, "existencia")), minimo: Math.max(0, num(f, "minimo")),
+          garantia: Math.min(120, Math.max(0, Math.round(num(f, "garantia")))), series: esSi(val(f, "series")),
         };
+        if (mueble) {
+          const cm = (c: Campo) => { const v = num(f, c); return v > 0 ? Math.round(v * 10) / 10 : null; };
+          const pm = num(f, "pmin");
+          l.mueble = { modelo: val(f, "modelo").slice(0, 60) || null, color: val(f, "color").slice(0, 40) || null, material: val(f, "material").slice(0, 60) || null,
+            anchoCm: cm("ancho"), altoCm: cm("alto"), fondoCm: cm("fondo"), seArma: esSi(val(f, "arma")), precioMinimo: pm > 0 ? pm : null };
+          if (l.mueble.precioMinimo && l.mueble.precioMinimo > l.p[0]) l.aviso = "El precio mínimo es mayor que el precio detalle: se omitió";
+          if (l.aviso && l.mueble.precioMinimo && l.mueble.precioMinimo > l.p[0]) l.mueble.precioMinimo = null;
+        }
         // El código se guarda tal cual está en el archivo (los ceros a la izquierda cuentan); solo se quita el ".0" que Excel agrega a los números
         if (/^\d+\.0+$/.test(codigo)) codigo = codigo.replace(/\.0+$/, "");
         if (/^\d+(\.\d+)?e\+?\d+$/i.test(codigo)) l.aviso = "El código viene en notación científica (Excel lo estropeó): se omitió. Ponga la columna en formato Texto";
@@ -159,6 +192,7 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
               cuerpo: {
                 sku: l.sku, nombre: l.nombre, marca: l.marca || null, categoriaId: cats.get(l.categoria.toLowerCase()) ?? null,
                 tipo: "INVENTARIABLE", impuestoId, precioIncluyeItbis: incluye, costoReferencia: String(l.costo),
+                garantiaMeses: l.garantia, usaSeries: l.series,
                 presentaciones: [{
                   nombre: "Unidad", factor: "1", codigos: l.codigo ? [l.codigo] : [],
                   precios: { "1": l.p[0].toFixed(2), "2": l.p[1] > 0 ? l.p[1].toFixed(2) : null, "3": l.p[2] > 0 ? l.p[2].toFixed(2) : null },
@@ -168,6 +202,12 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
               },
             });
             creados.push({ id: r.id, costo: l.costo, existencia: l.existencia });
+            // Mueblería: la ficha del mueble (si el archivo trae algún dato de ella)
+            const mu = l.mueble;
+            if (mu && (mu.modelo || mu.color || mu.material || mu.anchoCm || mu.altoCm || mu.fondoCm || mu.seArma || mu.precioMinimo)) {
+              await api(`/central/productos-mueble/${r.id}`, { metodo: "PUT", cuerpo: mu })
+                .catch((e) => fallidos.push({ fila: l.fila, nombre: l.nombre, motivo: `Se creó, pero sin su ficha de mueble: ${(e as Error).message}` }));
+            }
           } catch (e) { fallidos.push({ fila: l.fila, nombre: l.nombre, motivo: (e as Error).message }); }
           setProgreso(Math.round((++hechos / buenas.length) * 100));
         }
@@ -238,7 +278,7 @@ export function ImportarProductos({ aux, recargarAux, onCerrar, onTerminado }: {
             <label className="regla" style={{ marginBottom: 12 }}><input type="checkbox" checked={filaTitulos} onChange={(e) => cambiarTitulos(e.target.checked)} /><span><b>La primera fila son los títulos de las columnas</b></span></label>
             <div className="imp-mapa">
               <span className="cab">Dato en FactHome</span><span className="cab">Columna de su archivo</span><span className="cab">Ejemplo</span>
-              {CAMPOS.map((c) => (
+              {campos.map((c) => (
                 <FilaMapa key={c.id} c={c} valor={mapa[c.id]} nCols={nCols} tituloDe={tituloDe} ejemplo={(i) => datos.slice(0, 3).map((f) => f[i]).filter(Boolean).join("  ·  ")} poner={poner} />
               ))}
             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, rd, num, sucursalPropia } from "../api";
 import { ColeccionesProducto } from "./ColeccionesProducto";
+import { ImportarProductos } from "./ImportarProductos";
 import { Aviso, Encabezado, SelectorProducto, Tabla, useCatalogo, useDatos } from "../ui";
 
 /**
@@ -56,6 +57,7 @@ export function ProductosMueble() {
   const [editando, setEditando] = useState<string | "nuevo" | null>(null);
   const [aviso, setAviso] = useState("");
   const [version, setVersion] = useState(0);
+  const [importar, setImportar] = useState(false);
   const aux = useDatos<Aux>("/central/productos-auxiliares");
   if (!aux.datos) return <div className="cargando">Cargando…</div>;
   return (
@@ -63,12 +65,13 @@ export function ProductosMueble() {
     {editando
     ? <Formulario id={editando === "nuevo" ? null : editando} aux={aux.datos} onCerrar={() => setEditando(null)}
         onGuardado={(nombre) => { setVersion((v) => v + 1); setAviso(`Producto “${nombre}” guardado. Las terminales lo reciben en la próxima sincronización.`); setTimeout(() => setAviso(""), 5000); }} />
-    : <Listado aux={aux.datos} version={version} aviso={aviso} onAbrir={setEditando} />}
+    : <Listado aux={aux.datos} version={version} aviso={aviso} onAbrir={setEditando} onImportar={() => setImportar(true)} />}
+    {importar && <ImportarProductos mueble aux={aux.datos} recargarAux={aux.recargar} onCerrar={() => setImportar(false)} onTerminado={() => setVersion((v) => v + 1)} />}
     </div>
   );
 }
 
-function Listado({ aux, version, aviso, onAbrir }: { aux: Aux; version: number; aviso: string; onAbrir: (id: string | "nuevo") => void }) {
+function Listado({ aux, version, aviso, onAbrir, onImportar }: { aux: Aux; version: number; aviso: string; onAbrir: (id: string | "nuevo") => void; onImportar: () => void }) {
   const [q, setQ] = useState("");
   const [buscar, setBuscar] = useState("");
   const [cat, setCat] = useState("");
@@ -80,6 +83,7 @@ function Listado({ aux, version, aviso, onAbrir }: { aux: Aux; version: number; 
   return (
     <>
       <Encabezado titulo="Productos" descripcion="Muebles y electrodomésticos: ficha, medidas, garantía, series y precios.">
+        <button className="boton" onClick={onImportar} title="Cargar su inventario de muebles y electrodomésticos desde Excel o CSV">Importar desde Excel</button>
         <button className="boton primario" onClick={() => onAbrir("nuevo")}>Nuevo producto</button>
       </Encabezado>
       {aviso && <Aviso texto={aviso} tipo="ok" />}

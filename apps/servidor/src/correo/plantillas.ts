@@ -16,14 +16,15 @@ export const fechaLarga = (aaaammdd: string) =>
 /** El color de la marca puede ser muy claro: para textos y bordes se oscurece si hace falta. */
 function colorLegible(hex: string) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return "#0f766e";
+  if (!m) return "#b44d27";
   let [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
   const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   if (lum > 0.55) { const f = 0.55 / lum; [r, g, b] = [r, g, b].map((x) => Math.round(x * f)); }
   return `#${[r, g, b].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
-const COLOR = { texto: "#1f2933", suave: "#5b6b7c", borde: "#e3e8ee", fondo: "#f4f6f8", rojo: "#b42318", verde: "#067647", ambar: "#b54708" };
+// Colores de FactHome: tinta, texto suave y bordes cálidos sobre crema
+const COLOR = { texto: "#231b16", suave: "#6b5a4e", borde: "#e4d8c8", fondo: "#f7f0e6", rojo: "#b3261e", verde: "#3f6e2e", ambar: "#8a5a00" };
 
 function base(m: Marca, titulo: string, subtitulo: string, cuerpo: string, pie: string, paraCliente = false) {
   const acento = colorLegible(m.color);
@@ -187,7 +188,7 @@ export function correoPrueba(m: Marca, usuario: string) {
 export function correoRecuperacion(m: Marca, nombre: string, codigo: string) {
   const cuerpo = `<p style="font-size:15px;line-height:1.6;margin:0 0 14px">Hola ${esc(nombre)}, use este código para elegir una contraseña nueva. Vale 15 minutos y sirve una sola vez.</p>
 <p style="font-size:30px;letter-spacing:8px;font-weight:700;margin:0 0 14px;font-family:monospace">${esc(codigo)}</p>
-<p style="font-size:13px;line-height:1.6;margin:0;color:#64748b">Si usted no lo pidió, ignore este correo: su contraseña sigue igual.</p>`;
+<p style="font-size:13px;line-height:1.6;margin:0;color:${COLOR.suave}">Si usted no lo pidió, ignore este correo: su contraseña sigue igual.</p>`;
   return {
     asunto: "Código para recuperar su contraseña de FactHome",
     html: base(m, "Recupere su contraseña", "Código de un solo uso", cuerpo, ""),
