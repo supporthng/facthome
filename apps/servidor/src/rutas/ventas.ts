@@ -64,7 +64,9 @@ const VentaSchema = CarritoSchema.extend({
 
 type CarritoBase = z.infer<typeof CarritoSchema>;
 /** `precioLibre` solo lo pone la facturación de administración (con el permiso "venta.precio_libre"): la caja nunca lo recibe */
-type Carrito = Omit<CarritoBase, "items"> & { items: (CarritoBase["items"][number] & { precioLibre?: string; series?: string[] })[];
+type Carrito = Omit<CarritoBase, "items"> & { items: (CarritoBase["items"][number] & { precioLibre?: string; series?: string[];
+  /** Pieza de exhibición o con detalle: se cobra a su precio especial (solo la administración y la tableta del vendedor) */
+  exhibicionId?: string })[];
   /** Venta por cobrar que se está cobrando o revisando: su propio apartado no cuenta contra la existencia (solo lo pone el servidor) */
   excluirApartado?: string };
 
@@ -145,9 +147,23 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
   const nivelVenta = listaCliente ??
     (await c.query("SELECT id FROM listas_precio WHERE empresa_id = $1 AND es_predeterminada", [ctx.empresaId])).rows[0]?.id ?? null;
 
+  // Piezas de exhibición: su precio especial, si siguen disponibles en esta sucursal
+  const idsExh = [...new Set(carrito.items.map((it) => it.exhibicionId).filter((x): x is string => !!x))];
+  const exh = new Map<string, { productoId: string; precio: string; disponible: string; condicion: string; nota: string | null }>(idsExh.length
+    ? (await c.query<{ id: string; productoId: string; precio: string; disponible: string; condicion: string; nota: string | null }>(
+      `SELECT id, producto_id AS "productoId", precio::text, disponible::text, condicion, nota FROM piezas_exhibicion
+        WHERE id = ANY($1::uuid[]) AND sucursal_id = $2 AND activo`, [idsExh, ctx.sucursalId])).rows.map((x) => [x.id, x])
+    : []);
   const prods = carrito.items.map((it, idx) => {
     const p = mapa.get(it.presentacionId);
     if (!p) throw new ErrorNegocio(`Producto de la línea ${idx + 1} no existe o está inactivo`);
+    if (it.exhibicionId) {
+      const x = exh.get(it.exhibicionId);
+      if (!x || x.productoId !== p.productoId) throw new ErrorNegocio(`La pieza de exhibición de ${p.nombre} ya no está disponible en esta sucursal`);
+      const pedidas = carrito.items.filter((y) => y.exhibicionId === it.exhibicionId).reduce((a, y) => a.plus(new Decimal(y.cantidad).mul(mapa.get(y.presentacionId)?.factor ?? 1)), new Decimal(0));
+      if (pedidas.gt(x.disponible)) throw new ErrorNegocio(`De ${p.nombre} solo quedan ${Number(x.disponible)} en exhibición a ese precio`);
+      return { ...p, precio: new Decimal(x.precio).toFixed(2), precioVariable: true };
+    }
     // Precio variable: lo digita el cajero, pero solo dentro del rango definido en el producto
     if (p.precioVariable) {
       if (!it.precioVariable) throw new ErrorNegocio(`Indique el precio de ${p.nombre}`);
@@ -243,7 +259,8 @@ export async function cotizar(c: Pick<PoolClient, "query">, ctx: ContextoCaja, c
  */
 export async function revisarMinimos(c: Pick<PoolClient, "query">, q: Awaited<ReturnType<typeof cotizar>>, items: Carrito["items"]): Promise<string[]> {
   const rebajadas = q.lineas.map((l, i) => ({ l, it: items[i]! }))
-    .filter(({ l, it }) => new Decimal(l.descuentoManual).plus(l.descuentoGeneral).gt(0) || !!it.precioLibre || !!it.precioNuevo);
+    // la pieza de exhibición ya tiene su precio autorizado: solo cuenta si además le dan descuento
+    .filter(({ l, it }) => new Decimal(l.descuentoManual).plus(l.descuentoGeneral).gt(0) || (!!it.precioLibre && !it.exhibicionId) || !!it.precioNuevo);
   if (!rebajadas.length) return [];
   const lim = new Map((await c.query<{ id: string; minimo: string | null; maxPct: string | null }>(
     "SELECT producto_id AS id, precio_minimo::text AS minimo, descuento_max_pct::text AS \"maxPct\" FROM producto_mueble WHERE producto_id = ANY($1::uuid[])",
@@ -479,18 +496,29 @@ export async function registrarVenta(
   const itemIds = L.map(() => uuidv7());
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general,
+                              pieza_exhibicion_id)
      SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::smallint[], $4::uuid[], $5::text[], $6::numeric[], $7::numeric[],
                           $8::numeric[], $9::numeric[], $10::numeric[], $11::numeric[], $12::numeric[], $13::numeric[],
-                          $14::uuid[], $15::numeric[], $16::numeric[], $17::uuid[], $18::numeric[])`,
+                          $14::uuid[], $15::numeric[], $16::numeric[], $17::uuid[], $18::numeric[], $19::uuid[])`,
     [itemIds, L.map(() => ventaId), L.map((l) => l.linea), L.map((l) => l.prod.presentacionId),
      L.map((l) => `${l.prod.nombre} ${l.prod.presentacion}`.trim()), L.map((l) => l.cantidad), L.map((l) => l.prod.factor),
      L.map((l) => l.prod.precio), L.map((l) => l.calc.descuento), L.map((l) => l.prod.tasaItbis), L.map((l) => l.calc.itbis),
      L.map((l) => l.calc.total), L.map((l) => l.prod.costoPromedio), L.map((l) => l.prod.listaPrecioId),
-     L.map((l) => l.descuentoManual), L.map((l) => l.descuentoNivel), vendedores, L.map((l) => l.descuentoGeneral)],
+     L.map((l) => l.descuentoManual), L.map((l) => l.descuentoNivel), vendedores, L.map((l) => l.descuentoGeneral),
+     body.items.map((it) => it.exhibicionId ?? null)],
   );
 
   await guardarSeries(c, { ventaId, sucursalId: ctx.sucursalId, clienteId: body.clienteId ?? null, L, itemIds, items: body.items, exigir: !!opciones.exigirSeries });
+
+  // Piezas de exhibición vendidas: baja lo disponible (si se acabaron, la pieza deja de ofrecerse) y la línea queda ligada a su pieza
+  for (const [i, it] of body.items.entries()) {
+    if (!it.exhibicionId) continue;
+    const und = new Decimal(L[i]!.cantidad).mul(L[i]!.prod.factor);
+    const r = await c.query(
+      `UPDATE piezas_exhibicion SET disponible = disponible - $2, activo = (disponible - $2) > 0 WHERE id = $1 AND activo AND disponible >= $2`, [it.exhibicionId, und.toFixed(3)]);
+    if (!r.rowCount) throw new ErrorNegocio(`La pieza de exhibición de ${L[i]!.prod.nombre} ya se vendió`);
+  }
 
   // Kardex en bloque (el trigger calcula saldo y costo por fila). Los combos descuentan sus componentes.
   const K: { productoId: string; cantidad: string }[] = [];

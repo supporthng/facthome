@@ -233,4 +233,24 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(d.estado).toBe("CANCELADO");
     expect(centavos(await saldoCliente())).toBe(debeAntes - centavos(c.total)); // ni el capital ni el interés quedan debiéndose
   });
+
+  it("una pieza de exhibición se vende a su precio especial y vuelve si se anula la venta", async () => {
+    const prod = (await q<{ id: string }>("SELECT producto_id AS id FROM presentaciones WHERE id = $1", [sofa]))[0]!.id;
+    const p = ok(await pedir("POST", "/central/precios/exhibicion", { sucursalId: D.sucursal, productoId: prod, condicion: "DETALLE", nota: "Rayón en el brazo derecho", precio: 19995, cantidad: 1 }));
+    const items = [{ presentacionId: sofa, cantidad: "1", exhibicionId: p.id }];
+    const cot = ok(await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, items }));
+    expect(centavos(cot.lineas[0].precio)).toBe(1_999_500);
+    const v = ok(await pedir("POST", "/central/facturas", { cajaId: D.caja1, tipoDocumento: "E32", items, pagos: [{ formaPago: "EFECTIVO", monto: cot.total }] }));
+    const linea = (await q<{ e: string }>("SELECT pieza_exhibicion_id::text AS e FROM venta_items WHERE venta_id = $1", [v.id]))[0]!;
+    expect(linea.e).toBe(p.id);
+    const tras = (await q<{ d: string; a: boolean }>("SELECT disponible::text AS d, activo AS a FROM piezas_exhibicion WHERE id = $1", [p.id]))[0]!;
+    expect(Number(tras.d)).toBe(0);
+    expect(tras.a).toBe(false);
+    // otra venta de la misma pieza ya no pasa
+    expect((await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, items })).estado).toBeGreaterThanOrEqual(400);
+    ok(await pedir("POST", `/central/facturas/${v.id}/anular`, { motivo: "Cliente se arrepintió de la compra" }));
+    const vuelve = (await q<{ d: string; a: boolean }>("SELECT disponible::text AS d, activo AS a FROM piezas_exhibicion WHERE id = $1", [p.id]))[0]!;
+    expect(Number(vuelve.d)).toBe(1);
+    expect(vuelve.a).toBe(true);
+  });
 });

@@ -291,7 +291,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     if (permitidas && !permitidas.includes(ctx.sucursalId)) throw new ErrorNegocio("No tiene acceso a esa sucursal", 403);
     return ctx;
   };
-  const ItemsSchema = z.array(z.object({ presentacionId: uuid, cantidad: z.string().regex(/^\d+(\.\d{1,3})?$/, "Cantidad inválida"), descuentoManual: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(), precioVariable: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), precioLibre: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), series: z.array(z.string().trim().min(1).max(60)).max(500).optional(), vendedorId: uuid.optional() })).min(1, "La factura necesita al menos un producto").max(200);
+  const ItemsSchema = z.array(z.object({ presentacionId: uuid, cantidad: z.string().regex(/^\d+(\.\d{1,3})?$/, "Cantidad inválida"), descuentoManual: z.string().regex(/^\d+(\.\d{1,2})?$/, "Descuento inválido").optional(), precioVariable: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), precioLibre: z.string().regex(/^\d+(\.\d{1,2})?$/, "Precio inválido").optional(), series: z.array(z.string().trim().min(1).max(60)).max(500).optional(), vendedorId: uuid.optional(), exhibicionId: uuid.optional() })).min(1, "La factura necesita al menos un producto").max(200);
 
   /**
    * Venta que viene de una cotización: mientras la cotización esté vigente (no rechazada y sin pasar su fecha de validez), sus productos se
@@ -555,10 +555,15 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     if (!base.length) return [];
     const pres = new Map<string, PresentacionVenta>((await pool.query<PresentacionVenta>(`${SQL_PRESENTACION} AND pr.id = ANY($5::uuid[])`,
       [ctx.empresaId, ctx.sucursalId, ctx.almacenId, null, base.map((b) => b.presentacionId)])).rows.map((x) => [x.presentacionId, x]));
+    // Piezas de exhibición o con detalle de esta sucursal, con su precio especial
+    const exh = (await pool.query<{ id: string; productoId: string; condicion: string; nota: string | null; precio: string; disponible: string }>(
+      `SELECT id, producto_id AS "productoId", condicion, nota, precio::text, disponible::text FROM piezas_exhibicion
+        WHERE sucursal_id = $1 AND activo AND disponible > 0 ORDER BY precio`, [ctx.sucursalId])).rows;
     return base.flatMap((b) => {
       const p = pres.get(b.presentacionId);
       if (!p || (f.conExistencia && Number(p.existencia) <= 0 && p.tipo !== "COMBO")) return [];
-      return [{ ...b, nombre: p.nombre, sku: p.sku, precio: p.precio, precioVariable: p.precioVariable, existencia: p.existencia, combo: p.tipo === "COMBO" }];
+      return [{ ...b, nombre: p.nombre, sku: p.sku, precio: p.precio, precioVariable: p.precioVariable, existencia: p.existencia, combo: p.tipo === "COMBO",
+        exhibicion: exh.filter((x) => x.productoId === p.productoId).map(({ productoId: _p, ...x }) => x) }];
     }).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   };
   for (const u of ["/central/facturas/vitrina", "/central/ventas/vitrina"]) app.get(u, vitrina);
