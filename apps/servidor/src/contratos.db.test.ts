@@ -58,6 +58,9 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     plan6 = planes.find((p) => p.nombre === "6 meses")!.id;
     plan3 = planes.find((p) => p.nombre === "3 meses")!.id;
     quincenas = planes.find((p) => p.nombre === "12 quincenas")!.id;
+    // La persona que factura y cobra tiene su turno abierto en la Caja 1
+    await q(`INSERT INTO turnos (id, sucursal_id, caja_id, usuario_id, abierto_en, fondo_inicial)
+             SELECT gen_random_uuid(), $1, $2, $3, now(), 0 WHERE NOT EXISTS (SELECT 1 FROM turnos WHERE caja_id = $2 AND estado = 'ABIERTO')`, [D.sucursal, D.caja1, D.admin]);
     const { crearApp } = await import("./aplicacion.js");
     const { crearToken } = await import("./sesion.js");
     app = await crearApp();
