@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, puede, rd } from "../api";
 import { Aviso, useDatos } from "../ui";
-import { VARIABLES_CONTRATO } from "@facthome/compartido";
+import { VARIABLES_CONTRATO, enlaceWhatsApp, textoRecordatorio } from "@facthome/compartido";
 
 /** Crédito a plazos: plan de cuotas de un cliente, su calendario con la mora, y la configuración de planes y mora. */
 interface Cuota { numero: number; vence: string; monto: string; pagado: string; pendiente: string; estado: "PAGADA" | "PARCIAL" | "VENCIDA" | "PENDIENTE"; diasAtraso: number; moraDevengada: string; moraCobrada: string; moraPorCobrar: string }
@@ -26,6 +26,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
   const [financiar, setFinanciar] = useState<false | "deuda" | { facturas: string[] }>(false);
   const [imprimir, setImprimir] = useState<Plan | null>(null);
   const [legal, setLegal] = useState<Plan | null>(null);
+  const [cuenta, setCuenta] = useState<Plan | null>(null);
   const [pago, setPago] = useState<{ plan: Plan; tipo: "capital" | "saldar" } | null>(null);
   const activos = (r.datos ?? []).filter((p) => p.estado === "ACTIVO");
   const historial = (r.datos ?? []).filter((p) => p.estado !== "ACTIVO");
@@ -73,6 +74,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
           <div className="fila-acciones no-imprimir">
             <button className="boton chico" onClick={() => setImprimir(activo)}>Tabla de amortización</button>
             <button className="boton chico" onClick={() => setLegal(activo)}>Contrato y pagaré</button>
+            <button className="boton chico" onClick={() => setCuenta(activo)}>Estado de cuenta</button>
             {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "capital" })}>Abono a capital</button>}
             {puede("admin.cxc") && activo.ventaId && <button className="boton chico" onClick={() => setPago({ plan: activo, tipo: "saldar" })}>Saldar contrato</button>}
             {puede("admin.cxc") && Number(activo.moraPorCobrar) > 0 && <button className="boton primario chico" onClick={() => mora(activo)}>Cobrar mora ({rd(activo.moraPorCobrar)})</button>}
@@ -92,6 +94,7 @@ export function PlanCuotas({ clienteId, saldo, onCambio, empresa, cliente }: { c
       {historial.length > 0 && <p className="suave pequeno" style={{ marginTop: 6 }}>Contratos cerrados: {historial.map((p) => `${p.contrato} ${p.nombre} (${p.estado === "PAGADO" ? "pagado" : p.estado === "REFINANCIADO" ? `refinanciado en ${p.refinanciadoEn ?? "otro contrato"}` : "cancelado"})`).join(", ")}</p>}
       {pago && <PagoContrato clienteId={clienteId} plan={pago.plan} tipo={pago.tipo} onCerrar={() => setPago(null)}
         onListo={(t) => { setPago(null); setMsg({ t, tipo: "ok" }); cambio(); }} />}
+      {cuenta && <EstadoCuentaContrato clienteId={clienteId} plan={cuenta} onCerrar={() => setCuenta(null)} />}
       {legal && <DocumentoLegal clienteId={clienteId} plan={legal} onCerrar={() => setLegal(null)} />}
       {imprimir && <TablaAmortizacion plan={imprimir} empresa={empresa} cliente={cliente} onCerrar={() => setImprimir(null)} />}
     </div>
@@ -432,6 +435,85 @@ function TextosContrato() {
         </>
       )}
     </>
+  );
+}
+
+interface EstadoCuenta {
+  hoy: string; empresa: { nombre: string; rnc: string | null; telefono: string | null }; cliente: { nombre: string; documento: string | null; telefono: string | null };
+  contrato: string; plan: string; inicio: string; estado: string; capital: string; interes: string; total: string; inicial: string;
+  pagado: string; pendiente: string; vencido: string; cuotasVencidas: number; moraPorCobrar: string; diasAtraso: number;
+  proxima: { numero: number; vence: string; monto: string } | null; calendario: Cuota[];
+  pagos: { fecha: string; concepto: string | null; forma: string | null; monto: string; tipo: string }[];
+}
+/** Estado de cuenta del contrato para el cliente: imprimir o mandar el resumen por WhatsApp */
+function EstadoCuentaContrato({ clienteId, plan, onCerrar }: { clienteId: string; plan: Plan; onCerrar: () => void }) {
+  const d = useDatos<EstadoCuenta>(`/central/cxc/${clienteId}/planes/${plan.id}/estado-cuenta`);
+  const imprimir = () => {
+    document.body.classList.add("imprimir-solo");
+    const quitar = () => { document.body.classList.remove("imprimir-solo"); window.removeEventListener("afterprint", quitar); };
+    window.addEventListener("afterprint", quitar);
+    window.print();
+  };
+  const x = d.datos;
+  const resumenTexto = x ? [
+    `Estado de cuenta ${x.contrato} · ${x.empresa.nombre}`,
+    `${x.cliente.nombre}`,
+    `Total del contrato: ${rd(x.total)}`, `Pagado: ${rd(x.pagado)}`, `Le falta: ${rd(x.pendiente)}`,
+    Number(x.vencido) > 0 ? `Vencido: ${rd(x.vencido)} (${x.cuotasVencidas} cuota${x.cuotasVencidas === 1 ? "" : "s"})` : "Está al día. ¡Gracias!",
+    Number(x.moraPorCobrar) > 0 ? `Recargo por atraso: ${rd(x.moraPorCobrar)}` : "",
+    x.proxima ? `Próxima cuota: ${rd(x.proxima.monto)} el ${dia(x.proxima.vence)}` : "",
+  ].filter(Boolean).join("\n") : "";
+  const wa = x ? enlaceWhatsApp(x.cliente.telefono, resumenTexto) : null;
+  const recordatorio = x ? enlaceWhatsApp(x.cliente.telefono, textoRecordatorio({ empresa: x.empresa.nombre, cliente: x.cliente.nombre, contrato: x.contrato,
+    vencido: x.vencido, cuotasVencidas: x.cuotasVencidas, diasAtraso: x.diasAtraso, proxima: x.proxima, moraPorCobrar: x.moraPorCobrar })) : null;
+  return (
+    <div className="fondo-modal" onMouseDown={onCerrar}>
+      <div className="modal ancho" onMouseDown={(e) => e.stopPropagation()}>
+        <Aviso texto={d.error} />
+        {x && (
+          <div className="tabla-contrato imprimible-solo">
+            <div className="conduce-empresa">{x.empresa.nombre}{x.empresa.rnc ? ` · RNC ${x.empresa.rnc}` : ""}{x.empresa.telefono ? ` · ${x.empresa.telefono}` : ""}</div>
+            <h2 style={{ margin: "2px 0" }}>Estado de cuenta · {x.contrato}</h2>
+            <div className="datos">
+              <div><span className="suave">Cliente:</span> <b>{x.cliente.nombre}</b>{x.cliente.documento ? ` · ${x.cliente.documento}` : ""}</div>
+              <div><span className="suave">Fecha:</span> {dia(x.hoy)}</div>
+              <div><span className="suave">Contrato del:</span> {dia(x.inicio)} · {x.plan}</div>
+              <div><span className="suave">Total del contrato:</span> {rd(x.total)}</div>
+              <div><span className="suave">Pagado:</span> {rd(x.pagado)}</div>
+              <div><span className="suave">Le falta:</span> <b>{rd(x.pendiente)}</b></div>
+              {Number(x.vencido) > 0 && <div className="texto-alerta"><span>Vencido:</span> <b>{rd(x.vencido)}</b> ({x.cuotasVencidas} cuota{x.cuotasVencidas === 1 ? "" : "s"}, {x.diasAtraso} días)</div>}
+              {Number(x.moraPorCobrar) > 0 && <div><span className="suave">Recargo por atraso:</span> {rd(x.moraPorCobrar)}</div>}
+              {x.proxima && <div><span className="suave">Próxima cuota:</span> <b>{rd(x.proxima.monto)}</b> el {dia(x.proxima.vence)}</div>}
+            </div>
+            <table className="tabla">
+              <thead><tr><th>Cuota</th><th>Vence</th><th className="der">Monto</th><th className="der">Pagado</th><th className="der">Falta</th><th>Estado</th></tr></thead>
+              <tbody>{x.calendario.map((c) => (
+                <tr key={c.numero}><td>{c.numero}</td><td>{dia(c.vence)}</td><td className="der">{rd(c.monto)}</td><td className="der">{Number(c.pagado) ? rd(c.pagado) : "—"}</td>
+                  <td className="der">{Number(c.pendiente) ? rd(c.pendiente) : "—"}</td><td>{ESTADO[c.estado][0]}</td></tr>
+              ))}</tbody>
+            </table>
+            {x.pagos.length > 0 && (
+              <>
+                <b style={{ display: "block", marginTop: 10 }}>Pagos recibidos</b>
+                <table className="tabla">
+                  <thead><tr><th>Fecha</th><th>Detalle</th><th className="der">Monto</th></tr></thead>
+                  <tbody>{x.pagos.map((g, i) => (
+                    <tr key={i}><td>{dia(g.fecha)}</td><td>{g.concepto ?? (g.tipo === "ABONO" ? "Abono" : Number(g.monto) > 0 ? "Devolución de mercancía" : "Ajuste")}{g.forma ? ` · ${g.forma.toLowerCase()}` : ""}</td>
+                      <td className="der">{rd(g.monto)}</td></tr>
+                  ))}</tbody>
+                </table>
+              </>
+            )}
+          </div>
+        )}
+        <div className="fila-acciones no-imprimir">
+          <button className="boton primario" disabled={!x} onClick={imprimir}>Imprimir</button>
+          {wa ? <a className="boton" href={wa} target="_blank" rel="noreferrer">Enviar resumen por WhatsApp</a> : x && <span className="suave pequeno">El cliente no tiene un teléfono válido para WhatsApp.</span>}
+          {recordatorio && <a className="boton" href={recordatorio} target="_blank" rel="noreferrer">Recordatorio de cuota</a>}
+          <button className="boton" onClick={onCerrar}>Cerrar</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
