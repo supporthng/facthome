@@ -9,6 +9,8 @@ export interface AbonoParams {
   monto: Decimal; formaPago: string; referencia?: string | null; notas?: string | null;
   /** "CUENTA": paga primero la factura más antigua y el sobrante pasa a la siguiente. "FACTURA": todo a una factura. */
   modo: "CUENTA" | "FACTURA"; ventaId?: string | null;
+  /** Abono a capital de un contrato: queda marcado con el contrato al registrarse (los movimientos no se modifican después) */
+  planId?: string | null;
 }
 export interface Aplicacion { id: string; ventaId: string | null; monto: string }
 
@@ -35,9 +37,9 @@ export async function aplicarAbono(c: PoolClient, p: AbonoParams): Promise<Aplic
   for (const parte of partes) {
     const id = uuidv7();
     await c.query(
-      `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id, forma_pago, referencia, notas)
-       VALUES ($1,$2,$3,'ABONO',$4,$5,$6,$7,$8,$9,$10)`,
-      [id, p.sucursalId, p.clienteId, parte.monto.neg().toFixed(2), parte.ventaId, p.turnoId ?? null, p.usuarioId, p.formaPago, p.referencia ?? null, p.notas ?? null],
+      `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id, forma_pago, referencia, notas, plan_id)
+       VALUES ($1,$2,$3,'ABONO',$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [id, p.sucursalId, p.clienteId, parte.monto.neg().toFixed(2), parte.ventaId, p.turnoId ?? null, p.usuarioId, p.formaPago, p.referencia ?? null, p.notas ?? null, p.planId ?? null],
     );
     hechas.push({ id, ventaId: parte.ventaId, monto: parte.monto.toFixed(2) });
   }
