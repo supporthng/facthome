@@ -84,3 +84,20 @@ export function rebajarCuotas(cuotas: { numero: number; monto: Decimal.Value }[]
   if (out.some((c) => c.monto.lte(0))) throw new Error("El abono deja alguna cuota en cero: use «Acortar el plazo»");
   return out.map((c) => ({ numero: c.numero, monto: c.monto.toFixed(2) }));
 }
+
+/**
+ * Rebaja un monto del calendario desde la última cuota hacia atrás (la cuota queda fija y el contrato termina antes), sin bajar ninguna
+ * cuota de lo que ya tiene pagado. Se usa al devolver mercancía financiada. Devuelve el monto nuevo de cada cuota (0 = se elimina) y lo
+ * que no cupo (si lo devuelto pasa de lo que falta por pagar).
+ */
+export function rebajarDesdeElFinal(cuotas: { numero: number; monto: Decimal.Value; pagado: Decimal.Value }[], rebaja: Decimal.Value) {
+  let resto = r2(dec(rebaja));
+  const out = cuotas.map((c) => ({ numero: c.numero, monto: dec(c.monto), pagado: dec(c.pagado) }));
+  for (let i = out.length - 1; i >= 0 && resto.gt(0); i--) {
+    const cabe = Decimal.max(0, out[i]!.monto.minus(out[i]!.pagado));
+    const quita = Decimal.min(resto, cabe);
+    out[i]!.monto = out[i]!.monto.minus(quita);
+    resto = resto.minus(quita);
+  }
+  return { cuotas: out.map((c) => ({ numero: c.numero, monto: c.monto.toFixed(2) })), sobra: resto.toFixed(2) };
+}

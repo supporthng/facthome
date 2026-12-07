@@ -421,7 +421,7 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
       const quedan = (await c.query<{ n: number }>("SELECT count(*)::int AS n FROM cxc_cuotas WHERE plan_id = $1", [id])).rows[0].n;
       const monto = new Decimal(b.monto);
       const nota = `Abono a capital ${codigoContrato(p.numero)} (${modo === "PLAZO" ? "acorta el plazo" : "baja la cuota"})`;
-      await c.query("UPDATE cxc_planes SET cuotas = $2, notas = COALESCE(notas || ' · ', '') || $3 WHERE id = $1", [id, quedan, `${nota}: RD$ ${monto.toFixed(2)} el ${hoyRD()}`]);
+      await c.query("UPDATE cxc_planes SET cuotas = GREATEST($2::int, 1), notas = COALESCE(notas || ' · ', '') || $3 WHERE id = $1", [id, quedan, `${nota}: RD$ ${monto.toFixed(2)} el ${hoyRD()}`]);
       const pago = await pagarFactura(c, p, empresaId, usuarioDe(req), monto, b, nota, true);
       if (quedan === 0 || (await estadoContrato(c, p, hoyRD(), false)).pagadoCompleto) await c.query("UPDATE cxc_planes SET estado = 'PAGADO', cerrado_en = now() WHERE id = $1", [id]);
       return { ...pago, cuotasQuedan: quedan, modo };
