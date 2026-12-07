@@ -261,10 +261,9 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   }, [aPlazos, planesVenta.datos, planVenta, cot?.total]); // eslint-disable-line react-hooks/exhaustive-deps
   // «Enviar a caja»: alguna caja de la sucursal tiene su turno abierto (cualquiera la cobra)
   const puedeEnviar = !!cajaSel && !!cajas.datos?.some((c) => c.sucursalId === cajaSel.sucursalId && c.tipo !== "FACTURACION");
-  // «Cobrar aquí»: con el turno de caja de quien factura en esta sucursal, o con la caja de facturación (no lleva turno)
+  // «Cobrar aquí»: solo con el turno de caja que abrió quien factura, en esta sucursal (apertura y cierre, como en la caja)
   const miCajaTurno = cajaSel ? cajas.datos?.find((c) => c.sucursalId === cajaSel.sucursalId && esMia(c.cajaId)) : undefined;
-  const cajaFacturacion = cajaSel ? cajas.datos?.find((c) => c.sucursalId === cajaSel.sucursalId && c.tipo === "FACTURACION") : undefined;
-  const cajaCobro = soloEnviar ? undefined : (miCajaTurno ?? cajaFacturacion);
+  const cajaCobro = soloEnviar ? undefined : miCajaTurno;
   const puedeCobrarAqui = !!cajaCobro;
   const sinTurnoAqui = !soloEnviar && !!miTurno.datos && !cajaCobro;
   const cambio = pagos.reduce((a, p) => a + (p.forma === "EFECTIVO" && n(p.recibido) > montoDe(p) ? n(p.recibido) - montoDe(p) : 0), 0);
@@ -404,7 +403,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         ? <select value={cajaSel?.sucursalId ?? ""} onChange={(e) => setCajaId(sucursalesEnvio.find((c) => c.sucursalId === e.target.value)?.cajaId ?? "")}>
             {sucursalesEnvio.map((c) => <option key={c.sucursalId} value={c.sucursalId}>{c.sucursal}</option>)}</select>
         : <span className="en-linea"><b>{cajaSel?.sucursal ?? (cajas.datos ? "No hay cajas abiertas" : "…")}</b></span>}
-      <span className="suave pequeno" style={{ fontWeight: "normal" }}>{cajaCobro ? `Cobra aquí (${cajaCobro.tipo === "FACTURACION" ? "facturación" : cajaCobro.caja}) o envíela a cualquier caja` : "La cobra cualquier caja de la sucursal"}</span>
+      <span className="suave pequeno" style={{ fontWeight: "normal" }}>{cajaCobro ? `Cobra aquí con su turno (${cajaCobro.caja}) o envíela a cualquier caja` : "La cobra cualquier caja de la sucursal"}</span>
     </label>
   );
   const bloqueCliente = (
@@ -535,8 +534,10 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       <div className="nv-titulo">
         {!soloEnviar && <h1>Nueva venta</h1>}
         {!soloEnviar && miTurno.datos && (miCajaTurno
-          ? <span className="nv-turno ok">Turno de caja abierto en esta PC</span>
-          : <span className="nv-turno alerta">Sin turno de caja en esta PC</span>)}
+          ? <span className="nv-turno ok">Su turno está abierto en {miCajaTurno.caja}</span>
+          : <span className="nv-turno alerta">Sin turno de caja: no puede cobrar aquí</span>)}
+        {!soloEnviar && miTurno.datos && miCajaTurno && (
+          <button className="boton chico" onClick={() => setAbriendoTurno((v) => !v)} title="Cuadre (reporte X) y cierre del turno">{abriendoTurno ? "Ocultar turno" : "Mi turno · cerrar"}</button>)}
       </div>
 
       <Aviso texto={cajas.error || msg} />
@@ -712,7 +713,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         <div className="nv-fondo" role="dialog" aria-modal="true" aria-label="Facturar y cobrar">
           <div className="nv-dialogo">
             <div className="nv-dialogo-cab">
-              <div><p className="nv-antetitulo">{cajaCobro ? (cajaCobro.tipo === "FACTURACION" ? "Facturación" : cajaCobro.caja) : "Caja"} · Facturar y cobrar</p><h2>{cliente?.nombre ?? "Venta de mostrador"}</h2></div>
+              <div><p className="nv-antetitulo">{cajaCobro?.caja ?? "Caja"} · Facturar y cobrar</p><h2>{cliente?.nombre ?? "Venta de mostrador"}</h2></div>
               <button className="boton fantasma" aria-label="Cerrar" onClick={() => setCobrando(false)}>✕</button>
             </div>
             <label className="campo"><span>Comprobante fiscal</span>
