@@ -279,7 +279,7 @@ function MatrizPermisos() {
 
 /** Rol «Encargado»: aprueba en la caja (descuentos, anulaciones, retiros, cerrar la caja con turno abierto) y maneja productos, precios e inventario.
  *  Las sucursales que ve las decide el usuario (sin limitarlas, ve todas). */
-const PLANTILLA_ENCARGADO = ["venta.crear", "venta.descuento", "venta.precio", "venta.anular", "venta.corregir", "cliente.precio", "caja.retiro", "caja.gasto",
+const PLANTILLA_ENCARGADO = ["venta.crear", "venta.descuento", "venta.precio", "venta.bajo_minimo", "venta.anular", "venta.corregir", "cliente.precio", "caja.retiro", "caja.gasto",
   "caja.salir", "cxc.abono", "admin.productos", "admin.precios", "admin.inventario", "admin.traspasos", "admin.recibir"];
 
 /** Rol «Cajero de cobros» (mueblería): vende, cobra abonos en caja y, en la administración, ve las cuentas de los clientes, cobra y da seguimiento a la mora.

@@ -23,12 +23,12 @@ interface Fila { id: string; numero: string; items: { presentacionId: string; ca
   /** Mueblería: la venta nace de un apartado y lo ya abonado entra como pago previo */
   apartadoId: string | null; pagoPrevio: string;
   /** Descuento de toda la factura (RD$), que se reparte entre las líneas */
-  descuentoGeneral: string; financiarLineas: number[] | null; }
+  descuentoGeneral: string; financiarLineas: number[] | null; minimoAutorizadoPor: string | null; }
 const COLS = `id, numero::text, items, cliente_id AS "clienteId", notas, motivo_descuento AS "motivoDescuento", creada_por AS "creadaPor", total::text,
   plan_id AS "planId", inicial::text, to_char(primera_cuota,'YYYY-MM-DD') AS "primeraCuota",
   jsonb_build_object('nombre', garante_nombre, 'documento', garante_documento, 'telefono', garante_telefono) AS garante,
   excepciones, excepcion_motivo AS "excepcionMotivo", excepcion_por AS "excepcionPor",
-  apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio", descuento_general::text AS "descuentoGeneral", financiar_lineas AS "financiarLineas"`;
+  apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio", descuento_general::text AS "descuentoGeneral", financiar_lineas AS "financiarLineas", minimo_autorizado_por AS "minimoAutorizadoPor"`;
 
 export async function rutasPorCobrar(app: FastifyInstance) {
   const usuarioDe = (req: unknown) => ((req as { sesionCaja?: { u?: string } }).sesionCaja?.u) ?? null;
@@ -135,7 +135,9 @@ export async function rutasPorCobrar(app: FastifyInstance) {
       }
       const v = await registrarVenta(c, cajaId, {
         usuarioId, clienteId: f.clienteId ?? undefined, tipoDocumento: b.tipoDocumento, notas: `Venta por cobrar #${f.numero}${f.notas ? ` · ${f.notas}` : ""}`.slice(0, 300),
-        items: f.items, descuentoGeneral: Number(f.descuentoGeneral) > 0 ? new Decimal(f.descuentoGeneral).toFixed(2) : undefined, excluirApartado: f.id, pagos, ...(autorizacionCredito ? { autorizacionCredito } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
+        items: f.items, descuentoGeneral: Number(f.descuentoGeneral) > 0 ? new Decimal(f.descuentoGeneral).toFixed(2) : undefined, excluirApartado: f.id, pagos, ...(autorizacionCredito ? { autorizacionCredito } : {}),
+        // El precio bajo el mínimo ya lo autorizó un supervisor cuando el vendedor envió la venta
+        ...(f.minimoAutorizadoPor ? { autorizacionMinimo: autorizacionDirecta(f.minimoAutorizadoPor, "Supervisor (al enviar la venta)", "venta.bajo_minimo", cajaId) } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!f.excepcionPor });
       const ventaId = (v as { id: string }).id;
       await c.query("UPDATE ventas_por_cobrar SET estado = 'COBRADA', cerrada_en = now(), cerrada_por = $2, venta_id = $3 WHERE id = $1", [id, usuarioId, ventaId]);

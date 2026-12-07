@@ -153,7 +153,7 @@ export async function rutasFacturas(app: FastifyInstance) {
   /** El supervisor teclea su PIN y obtiene una aprobación para una acción concreta. */
   app.post("/cajas/:cajaId/autorizar", async (req) => {
     const { cajaId } = z.object({ cajaId: uuid }).parse(req.params);
-    const b = z.object({ pin: z.string().regex(/^\d{4,8}$/, "PIN de 4 a 8 dígitos"), permiso: z.enum(["venta.descuento", "venta.precio", "venta.anular", "venta.corregir", "cliente.precio", "caja.retiro", "caja.gasto", "caja.salir", "caja.cambiar_servidor", "venta.credito"]) }).parse(req.body);
+    const b = z.object({ pin: z.string().regex(/^\d{4,8}$/, "PIN de 4 a 8 dígitos"), permiso: z.enum(["venta.descuento", "venta.precio", "venta.bajo_minimo", "venta.anular", "venta.corregir", "cliente.precio", "caja.retiro", "caja.gasto", "caja.salir", "caja.cambiar_servidor", "venta.credito"]) }).parse(req.body);
     // Sin sesión de cajero (cerrar FactHome desde la pantalla del PIN) se limitan los intentos, igual que al entrar
     const sinSesion = !(req as typeof req & { sesionCaja?: unknown }).sesionCaja;
     const llave = `autorizar:${cajaId}`;
@@ -173,7 +173,7 @@ export async function rutasFacturas(app: FastifyInstance) {
    */
   app.post("/cajas/:cajaId/autorizar-propio", async (req) => {
     const { cajaId } = z.object({ cajaId: uuid }).parse(req.params);
-    const b = z.object({ permiso: z.enum(["venta.descuento", "venta.precio", "venta.anular", "venta.corregir", "cliente.precio", "caja.retiro", "caja.gasto", "caja.salir", "venta.credito"]) }).parse(req.body);
+    const b = z.object({ permiso: z.enum(["venta.descuento", "venta.precio", "venta.bajo_minimo", "venta.anular", "venta.corregir", "cliente.precio", "caja.retiro", "caja.gasto", "caja.salir", "venta.credito"]) }).parse(req.body);
     const s = (req as typeof req & { sesionCaja?: { u: string; p: string[] } }).sesionCaja;
     if (!s) throw new ErrorNegocio("Su sesión en la caja terminó: vuelva a entrar con su PIN", 401);
     const tiene = s.p.includes("*") || s.p.includes(b.permiso) || (b.permiso === "caja.salir" && s.p.includes("venta.anular"));
