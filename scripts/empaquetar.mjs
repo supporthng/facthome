@@ -7,7 +7,7 @@
 import { execSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const raiz = fileURLToPath(new URL("..", import.meta.url));
 const { version } = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8"));
@@ -170,27 +170,16 @@ if (makensis) {
     p.on("error", fallo);
     p.on("exit", (c) => (c === 0 ? ok() : fallo(new Error(`makensis terminó con código ${c}`))));
   });
-  const { EDICIONES } = await import(pathToFileURL(join(raiz, "packages/compartido/dist/index.js")).href);
   const setup = join(salida, `FactHome-Setup.exe`);
-  // Trabajos: el instalador general (obligatorio), el de Caja, uno por edición y la limpieza de Caja.
+  // Trabajos: el instalador general (obligatorio), el de una sola PC (Mono Caja), el de Caja y la limpieza de Caja.
+  // (Los instaladores por edición y el «individual» venían de FactPOS: FactHome es Mueblería y el general ya la instala.
+  //  La edición Departamentos de la fase 2 tendrá el suyo cuando llegue.)
   // Si falla un opcional solo se avisa y no impide publicar lo demás; si falla el general, se detiene.
   const trabajos = [
     { obligatorio: true, nombre: "FactHome-Setup.exe", correr: async () => { await armar([`-DSALIDA=${setup}`]); console.log(`Listo: ${relative(raiz, setup)} (${mb(setup)} MB)`); } },
-    // Mono Caja = una sola PC (negocios pequeños): servidor + caja + administración sin preguntar qué es el equipo. El tipo de negocio es Mueblería, salvo en el instalador de cada edición.
-    // FactHome Mueblería como producto aparte: su propia carpeta (C:\FactHome-Muebleria) y su propio nombre en Programas y características
-    { nombre: "el instalador individual de FactHome Mueblería", correr: async () => {
-      const f = join(salida, `FactHome-Individual-Muebleria-Setup.exe`);
-      await armar([`-DSALIDA=${f}`, "-DAPARTE=1", "-DNOMBRE=FactHome Mueblería", "-DNEGOCIO_FIJO=MUEBLERIA", "-DMODO_ELEGIR=1", "-DCARPETA=C:\\FactHome-Muebleria", "-DREGNOMBRE=FactHome Muebleria", "-DINSTANCIA=Muebleria"]);
-      console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, una sola PC o varias a elegir, C:\\FactHome-Muebleria)`);
-    } },
+    // Mono Caja = una sola PC (negocios pequeños): servidor + caja + administración sin preguntar qué es el equipo. El tipo de negocio es Mueblería.
     { nombre: "el instalador de Mono Caja", correr: async () => { const f = join(salida, `FactHome-MonoCaja-Setup.exe`); await armar([`-DSALIDA=${f}`, "-DUNA_PC=1"]); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, una sola PC)`); } },
     { nombre: "el instalador de Caja", correr: async () => { const f = join(salida, `FactHome-Caja-Setup.exe`); await armar([`-DSALIDA=${f}`, "-DTIPO_FIJO=caja"]); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, solo Caja)`); } },
-    // Un instalador por edición (FactHome-Muebleria-Setup.exe…): mismo programa, con el tipo de negocio ya fijado y el nombre de la edición.
-    ...EDICIONES.map((ed) => ({ nombre: `el instalador de ${ed.nombre}`, correr: async () => {
-      const f = join(salida, `FactHome-${ed.slug}-Setup.exe`.replace(/^FactHome-(.)/, (_, c) => `FactHome-${c.toUpperCase()}`));
-      await armar([`-DSALIDA=${f}`, `-DNOMBRE=${ed.nombre}`, `-DNEGOCIO_FIJO=${ed.tipoNegocio}`]);
-      console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, ${ed.nombre})`);
-    } })),
     { nombre: "el desinstalador de Caja", correr: async () => { const f = join(salida, `FactHome-Caja-Limpiar.exe`); await armar([`-DSALIDA=${f}`], "LimpiarCaja.nsi"); console.log(`Listo: ${relative(raiz, f)} (${mb(f)} MB, limpieza de Caja)`); } },
   ];
   // Hasta 4 a la vez (cada compresión usa un núcleo y bastante memoria)

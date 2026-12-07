@@ -243,13 +243,16 @@ Notas:
 2. Cuentas por pagar, reportes 606/607/608.
 3. Respaldos automáticos de la base de cada sucursal.
 
-### Un instalador por edición
+### Instaladores
 
-`npm run empaquetar` arma, además de `FactHome-Setup.exe` (estándar), un instalador por cada edición de `ediciones.ts`
-(`FactHome-Muebleria-Setup.exe`, `FactHome-Farmacia-Setup.exe`, `FactHome-Bar-restaurante-Setup.exe`, `FactHome-Auto-detailing-Setup.exe`).
-Es el mismo programa: trae el tipo de negocio ya fijado y el nombre de la edición en el asistente. La licencia sigue decidiendo la
-edición al activar. El portal los ofrece con `?edicion=<slug>` en la descarga (`/licencias/descargar-instalador?edicion=farmacia`);
-sin edición, o si no existe, entrega el estándar.
+`npm run empaquetar` arma cuatro instaladores de Windows, todos de la edición Mueblería:
+
+- `FactHome-Setup.exe`: el general; pregunta qué es el equipo (servidor principal, servidor de sucursal, caja o administración).
+- `FactHome-MonoCaja-Setup.exe`: una sola PC (servidor, caja y administración sin preguntar).
+- `FactHome-Caja-Setup.exe`: solo la caja.
+- `FactHome-Caja-Limpiar.exe`: quita una caja del equipo.
+
+Los instaladores por edición e «individual» de FactPOS ya no se arman. La edición Departamentos (fase 2) tendrá el suyo.
 
 ### Probar varias ediciones a la vez en la misma computadora
 
