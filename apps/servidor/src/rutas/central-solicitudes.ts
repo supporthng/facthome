@@ -93,7 +93,7 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
   app.get("/central/cxc/solicitudes", async (req) => {
     const { estado } = z.object({ estado: z.enum(["PENDIENTE", "APROBADA", "RECHAZADA", "TODAS"]).default("PENDIENTE") }).parse(req.query);
     return (await pool.query(
-      `SELECT ${COLS} ${DESDE} WHERE s.empresa_id = $1 AND ($2 = 'TODAS' OR s.estado = $2) ORDER BY s.creado_en DESC LIMIT 200`, [empresaDe(req), estado])).rows;
+      `SELECT ${COLS} ${DESDE} WHERE s.empresa_id = $1 AND ($2::text = 'TODAS' OR s.estado = $2::text) ORDER BY s.creado_en DESC LIMIT 200`, [empresaDe(req), estado])).rows;
   });
   app.post("/central/cxc/solicitudes/:id/revisar", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
@@ -108,8 +108,8 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
     if (!b.aprobar && !(b.motivo && b.motivo.length >= 3)) throw new ErrorNegocio("Indique por qué se rechaza");
     const meses = (await pool.query<{ m: number }>("SELECT solicitud_meses AS m FROM credito_config WHERE empresa_id = $1", [empresaId])).rows[0]?.m ?? 12;
     await pool.query(
-      `UPDATE solicitudes_credito SET estado = $2, limite_aprobado = $3, motivo = $4, revisado_por = $5, revisado_en = now(),
-              vence = CASE WHEN $2 = 'APROBADA' THEN (now() AT TIME ZONE 'America/Santo_Domingo')::date + make_interval(months => $6::int) END
+      `UPDATE solicitudes_credito SET estado = $2::text, limite_aprobado = $3, motivo = $4, revisado_por = $5, revisado_en = now(),
+              vence = CASE WHEN $2::text = 'APROBADA' THEN (now() AT TIME ZONE 'America/Santo_Domingo')::date + make_interval(months => $6::int) END
         WHERE id = $1`, [id, b.aprobar ? "APROBADA" : "RECHAZADA", b.aprobar ? b.limite : null, b.motivo ?? null, usuarioDe(req), meses]);
     if (b.aprobar) await pool.query("UPDATE clientes SET limite_credito = $2 WHERE id = $1", [s.cliente_id, b.limite]);
     return { ok: true };
