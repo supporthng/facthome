@@ -632,30 +632,23 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
   const host = typeof location !== "undefined" ? location.host : "";
   const rol = enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración";
   return (
-    <div className="entrar entrar-dividida">
-      <aside className="entrar-lado" aria-hidden="true">
-        <div className="entrar-lado-marca"><SimboloFactHome tamano={40} fondo /><span>Fact<b>Home</b></span></div>
-        <div className="entrar-lado-centro">
-          <h2>Ventas, inventario y facturación electrónica en un solo panel.</h2>
-          <p>Controla todas tus tiendas y cajas desde cualquier lugar, con respaldo y trabajo sin internet en cada sucursal.</p>
-          <pre className="entrar-consola"><code>
-<span className="c-suave">$</span> conectar <span className="c-acento">{host || "servidor"}</span>{"\n"}
-<span className={seguro ? "c-ok" : "c-alerta"}>{seguro ? "✔" : "!"}</span> {seguro ? "canal cifrado (TLS)" : "canal sin cifrar"}{"\n"}
-<span className="c-ok">✔</span> verificación en 2 pasos disponible{"\n"}
-<span className="c-suave">›</span> esperando credenciales<span className="cursor">_</span>
-          </code></pre>
-        </div>
-        <ul className="entrar-etiquetas">
-          <li>e-CF · DGII</li><li>Multi-sucursal</li><li>Funciona sin internet</li><li>Respaldos cifrados</li>
-        </ul>
-      </aside>
-      <main className="entrar-forma">
+    <div className="entrar entrar-casa">
+      {/* La F es la casa: el símbolo en grande, de figura (decorativo) */}
+      <svg className="entrar-casa-simbolo" viewBox="0 0 512 512" aria-hidden="true">
+        <path d="M156 402 V202 L256 118 L356 202" fill="none" stroke="#F7F0E6" strokeWidth="46" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M156 292 H272" fill="none" stroke="#E9A23B" strokeWidth="46" strokeLinecap="round" />
+      </svg>
+      <div className="entrar-casa-marca">
+        <span className="entrar-casa-nombre">Fact<b>Home</b></span>
+        <span>Para la tienda que vende muebles y electrodomésticos a plazos.</span>
+      </div>
+      <main className="entrar-casa-tarjeta">
         {recuperando ? <RecuperarClave servidor={servidor} usuarioInicial={usuario} onVolver={(m) => { setRecuperando(false); if (m) setMsg(m); }} /> : (
         <form className="tarjeta-entrar" onSubmit={entrar}>
-          <span className="entrar-movil"><SimboloFactHome tamano={56} fondo /></span>
           <div className="entrar-titulo">
             <small>{rol}</small>
-            <h1>Iniciar sesión</h1>
+            <h1>{enPortal ? "Iniciar sesión" : "Bienvenido de vuelta"}</h1>
+            {!enPortal && <p>Entre con su usuario de la tienda.</p>}
           </div>
           <label className="campo"><span>{enPortal ? "Correo" : "Usuario"}</span><input autoFocus value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} /></label>
           <label className="campo"><span>Contraseña</span><input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="current-password" /></label>

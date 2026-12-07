@@ -1387,41 +1387,33 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .55; cu
 .pn-sucursales li > div:first-child span { font-size: 12px; }
 .pn-sucursales .pn-meter { grid-column: 1 / -1; margin-top: 0; }
 
-/* ===== Pantalla de entrada: panel dividido, estilo técnico ===== */
-.entrar.entrar-dividida { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); place-items: stretch; padding: 0; min-height: 100vh; background: var(--fondo); }
-.entrar-lado { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 40px 48px; color: #f7f0e6;
-  background:
-    radial-gradient(700px 420px at 12% 0%, rgba(180, 77, 39, .34), transparent 62%),
-    radial-gradient(600px 420px at 100% 100%, rgba(233, 162, 59, .16), transparent 60%),
-    linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px) 0 0 / 36px 36px,
-    linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px) 0 0 / 36px 36px,
-    #231b16; }
-.entrar-lado-marca { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
-.entrar-lado-marca b { color: #d9774f; }
-.entrar-lado-centro { max-width: 520px; }
-.entrar-lado-centro h2 { margin: 0 0 14px; font-size: clamp(26px, 2.6vw, 36px); line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
-.entrar-lado-centro p { margin: 0 0 24px; color: #c9b8a8; font-size: 16px; line-height: 1.55; }
-.entrar-consola { margin: 0; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.10); background: rgba(18, 13, 11, .72); backdrop-filter: blur(4px);
-  font: 13.5px/1.75 ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace; color: #eadfd2; overflow: auto; white-space: pre; }
-.entrar-consola code { font: inherit; }
-.entrar-consola .c-suave { color: #9c8a7c; } .entrar-consola .c-ok { color: #34d399; } .entrar-consola .c-alerta { color: #fbbf24; } .entrar-consola .c-acento { color: #e9a23b; }
-.entrar-consola .cursor { display: inline-block; color: #e9a23b; animation: parpadeo 1.1s steps(1) infinite; }
-@keyframes parpadeo { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .entrar-consola .cursor { animation: none; } }
-.entrar-etiquetas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.entrar-etiquetas li { padding: 5px 11px; border-radius: 999px; font-size: 12.5px; color: #b6c5d4; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); }
-.entrar-forma { display: grid; place-items: center; padding: 32px 24px; background: var(--fondo); }
-.entrar-dividida .tarjeta-entrar { width: min(400px, 100%); background: transparent; border: 0; box-shadow: none; padding: 0; gap: 10px; }
-.entrar-titulo small { display: block; color: var(--suave); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; margin-bottom: 4px; }
-.entrar-titulo h1 { margin: 0 0 14px; font-size: 30px; letter-spacing: -.02em; font-weight: 700; color: var(--texto); }
-.entrar-dividida .campo input, .entrar-dividida .campo select { padding: 11px 12px; border-radius: 10px; }
-.entrar-dividida .campo input:focus, .entrar-dividida .campo select:focus { outline: 2px solid color-mix(in srgb, var(--primario) 55%, transparent); outline-offset: 1px; border-color: var(--primario); }
-.entrar-pie { margin: 14px 0 0; text-align: center; color: var(--suave); font: 12px ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; }
-.entrar-movil { display: none; margin-bottom: 8px; }
+/* ===== Pantalla de entrada: «la casa» (fondo tinta, el símbolo en grande, tarjeta crema) ===== */
+.entrar.entrar-casa { position: relative; overflow: hidden; min-height: 100vh; padding: 32px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: flex-end; background: #231b16; color: #f7f0e6; }
+.entrar-casa-simbolo { position: absolute; left: -3vw; top: 50%; transform: translateY(-62%); width: min(50vw, 84vh); height: auto; pointer-events: none; }
+.entrar-casa-marca { position: absolute; left: 64px; bottom: 56px; max-width: 460px; display: flex; flex-direction: column; gap: 8px;
+  font-size: 17px; line-height: 1.45; color: #b9a797; }
+.entrar-casa-nombre { font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; color: #f7f0e6; }
+.entrar-casa-nombre b { color: #d9774f; font-weight: 800; }
+/* La tarjeta es crema en los dos temas: se fijan aquí los colores de sus campos */
+.entrar-casa-tarjeta { position: relative; z-index: 1; width: min(440px, 100%); margin-right: clamp(0px, 7vw, 96px); padding: 44px 40px; box-sizing: border-box;
+  border-radius: 16px; background: #f7f0e6; color: #231b16; color-scheme: light;
+  --fondo: #f7f0e6; --panel: #ffffff; --borde: #e4d8c8; --borde-fuerte: #e4d8c8; --texto: #231b16; --suave: #6b5a4e; --primario: #b44d27; --texto-sobre-primario: #ffffff; }
+.entrar-casa .tarjeta-entrar { width: 100%; background: transparent; border: 0; box-shadow: none; padding: 0; gap: 10px; }
+.entrar-titulo small { display: block; color: var(--suave); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; margin-bottom: 4px; }
+.entrar-titulo h1 { margin: 0 0 4px; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; color: var(--texto); }
+.entrar-titulo p { margin: 0 0 14px; color: var(--suave); font-size: 15px; }
+.entrar.entrar-casa .tarjeta-entrar .campo input, .entrar.entrar-casa .tarjeta-entrar .campo select { padding: 12px 14px; font-size: 15px; border-radius: 10px; background: #fff; color: #231b16; }
+.entrar-casa .campo input:focus, .entrar-casa .campo select:focus { outline: 2px solid #b44d27; outline-offset: 1px; border-color: #b44d27; }
+.entrar-casa .boton.primario { min-height: 48px; font-size: 16px; font-weight: 700; }
+.entrar-pie { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--borde); text-align: center; color: var(--suave); font-size: 12px; }
 @media (max-width: 860px) {
-  .entrar.entrar-dividida { grid-template-columns: 1fr; }
-  .entrar-lado { display: none; }
-  .entrar-movil { display: block; }
+  .entrar.entrar-casa { flex-direction: column; justify-content: center; gap: 24px; padding: 24px 16px; }
+  .entrar-casa-simbolo { position: static; transform: none; width: 96px; }
+  .entrar-casa-marca { position: static; align-items: center; text-align: center; font-size: 15px; }
+  .entrar-casa-nombre { font-size: 32px; }
+  .entrar-casa-tarjeta { margin: 0; padding: 32px 24px; }
+}
 }
 
 /* ── Inicio del portal del proveedor ── */
