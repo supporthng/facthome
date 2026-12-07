@@ -41,7 +41,8 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const r = ok(await pedir("POST", "/central/facturas", {
       cajaId: D.caja1, clienteId: cliente(), tipoDocumento: "E32", items,
       pagos: [{ formaPago: "EFECTIVO", monto: inicial }],
-      financiamiento: { planId, inicial, garante: { nombre: "Pedro Garante", documento: "00100000009" } },
+      // La cédula de la demostración es inventada (no pasa la validación): el administrador aprueba la excepción con su motivo
+      financiamiento: { planId, inicial, garante: { nombre: "Pedro Garante", documento: "00100000009" }, motivoExcepcion: "Cliente conocido de la tienda" },
     }));
     return { ventaId: r.id as string, total: cot.total as string };
   };
