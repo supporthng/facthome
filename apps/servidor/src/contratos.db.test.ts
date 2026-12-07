@@ -317,7 +317,9 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     // La Caja 2 también tiene turno abierto
     await q(`INSERT INTO turnos (id, sucursal_id, caja_id, usuario_id, abierto_en, fondo_inicial)
              SELECT gen_random_uuid(), $1, $2, $3, now(), 0 WHERE NOT EXISTS (SELECT 1 FROM turnos WHERE caja_id = $2 AND estado = 'ABIERTO')`, [D.sucursal, D.caja2, D.admin]);
-    const items = [{ presentacionId: sofa, cantidad: "1" }];
+    // (los sofás ya se vendieron en las pruebas anteriores: se usa la mesa de centro)
+    const mesa = (await q<{ id: string }>("SELECT pr.id FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE p.empresa_id = $1 AND p.sku = 'SAL004'", [D.empresa]))[0]!.id;
+    const items = [{ presentacionId: mesa, cantidad: "1" }];
     const env = ok(await pedir("POST", "/central/por-cobrar", { cajaId: D.caja1, items }));
     const ve = async (caja: string) => (ok(await pedir("GET", `/cajas/${caja}/por-cobrar`)) as { id: string }[]).some((x) => x.id === env.id);
     expect(await ve(D.caja1)).toBe(true);
