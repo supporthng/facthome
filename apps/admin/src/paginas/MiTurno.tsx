@@ -10,9 +10,8 @@ const DENOM = [2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1];
 const hora = (iso: string) => new Date(iso).toLocaleString("es-DO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /**
- * Modo «una sola persona factura y cobra»: abrir y cerrar el turno sin salir de la administración.
+ * Abrir y cerrar el turno de caja sin salir de la administración, para cobrar en la pantalla de facturar.
  * El efectivo de lo que se cobra entra a este turno y al cerrarlo se cuadra igual que en la caja (cierre ciego).
- * Si el modo no está activo no se muestra nada.
  */
 export function MiTurno({ onCambio }: { onCambio?: () => void }) {
   const d = useDatos<{ modo: boolean; cajas: MiTurnoCaja[] }>("/central/mi-turno");

@@ -639,11 +639,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     b.items = cz.items;
     if (cz.numero) b.notas = `Cotización ${cz.numero}${b.notas ? ` · ${b.notas}` : ""}`.slice(0, 300);
     if (b.tipoDocumento === "SIN") await exigirSinComprobante(b.cajaId);
-    // Venta a plazos: solo en el modo «una sola persona»; se valida el plan y quién puede aprobar las excepciones del cliente
+    // Venta a plazos cobrada aquí (la inicial): se valida el plan y quién puede aprobar las excepciones del cliente
     let plazos: { ev: Awaited<ReturnType<typeof evaluarFinanciamiento>>; motivo: string | null; por: string | null } | null = null;
     if (b.financiamiento) {
-      const modo = (await pool.query<{ u: boolean }>("SELECT una_sola_persona AS u FROM empresas WHERE id = $1", [empresaDe(req)])).rows[0]?.u;
-      if (!modo) throw new ErrorNegocio("La venta a plazos desde la administración requiere el modo «una sola persona factura y cobra»");
       if (b.pagos.some((p) => p.formaPago === "CREDITO")) throw new ErrorNegocio("En una venta a plazos se cobra solo la inicial; el resto queda a crédito solo");
       const rq = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false));
       const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: rq.total, f: b.financiamiento, lineas: rq.lineas as LineaVenta[] });
@@ -675,14 +673,9 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       if (!b.motivoPrecio || b.motivoPrecio.length < 5) throw new ErrorNegocio("Indique el motivo del cambio de precio (mínimo 5 caracteres).");
     }
     const r = await enTransaccion(async (c) => {
-      // Caja de «Facturación» (tienda sin punto de venta): su turno se abre solo, sin fondo, la primera vez que se factura
-      if ((await c.query("SELECT 1 FROM cajas WHERE id = $1 AND tipo = 'FACTURACION'", [b.cajaId])).rowCount) {
-        await c.query("SELECT 1 FROM cajas WHERE id = $1 FOR UPDATE", [b.cajaId]);
-        await c.query(
-          `INSERT INTO turnos (id, sucursal_id, caja_id, usuario_id, abierto_en, fondo_inicial)
-           SELECT $1, ca.sucursal_id, ca.id, $3, now(), 0 FROM cajas ca WHERE ca.id = $2
-              AND NOT EXISTS (SELECT 1 FROM turnos t WHERE t.caja_id = ca.id AND t.estado = 'ABIERTO')`, [uuidv7(), b.cajaId, usuarioId]);
-      }
+      // Para cobrar hay que tener el turno de caja abierto por quien cobra (apertura y cierre, como en la caja)
+      const miTurno = await c.query("SELECT 1 FROM turnos WHERE caja_id = $1 AND estado = 'ABIERTO' AND usuario_id = $2", [b.cajaId, usuarioId]);
+      if (!miTurno.rowCount) throw new ErrorNegocio("Para cobrar abra su turno de caja (y ciérrelo al terminar). Si no, envíe la venta a caja.", 409);
       const pagosVenta = plazos ? [...b.pagos, { formaPago: "CREDITO" as const, monto: plazos.ev.financiado }] : b.pagos;
       const saldoAntes = plazos ? new Decimal((await c.query("SELECT COALESCE(SUM(monto),0) AS s FROM cxc_movimientos WHERE cliente_id = $1", [b.clienteId])).rows[0].s) : new Decimal(0);
       const venta = await registrarVenta(c, b.cajaId, {
