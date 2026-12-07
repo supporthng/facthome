@@ -53,6 +53,7 @@ const MoraRecuperacion = lazy(() => import("./paginas/MoraRecuperacion").then((m
 const Ubicaciones = lazy(() => import("./paginas/Ubicaciones").then((m) => ({ default: m.Ubicaciones })));
 const PlanesFinanciamiento = lazy(() => import("./paginas/PlanesFinanciamiento").then((m) => ({ default: m.PlanesFinanciamiento })));
 const Estadisticas = lazy(() => import("./paginas/Estadisticas").then((m) => ({ default: m.Estadisticas })));
+const VentasVendedor = lazy(() => import("./paginas/VentasVendedor").then((m) => ({ default: m.VentasVendedor })));
 import { EstadoSistema } from "./paginas/InicioCifras";
 import { PuestaEnMarcha } from "./paginas/PuestaEnMarcha";
 const Inventario = lazy(() => import("./paginas/Inventario").then((m) => ({ default: m.Inventario })));
@@ -135,6 +136,7 @@ const SECCIONES = [
   { id: "padron", titulo: "Padrón de RNC (DGII)", grupo: "Fiscal", C: Padron, i: "padron", p: ["admin.fiscal"] },
   { id: "certificacion", titulo: "Certificación DGII", grupo: "Fiscal", C: CertificacionEmpresa, i: "fiscal", p: ["admin.fiscal"] },
   { id: "estadisticas", titulo: "Estadísticas", grupo: "Reportes", C: Estadisticas, i: "reportes", p: ["admin.reportes"] },
+  { id: "ventas-vendedor", titulo: "Ventas por vendedor", grupo: "Reportes", C: VentasVendedor, i: "reportes", p: ["admin.reportes"] },
   { id: "reportes", titulo: "Reportes", grupo: "Reportes", C: Reportes, i: "reportes", p: ["admin.reportes"] },
   { id: "empresa", titulo: "Datos de la empresa", grupo: "Negocio", C: DatosEmpresa, i: "ajustes", p: ["admin.config"] },
   { id: "sucursales", titulo: "Sucursales y terminales", grupo: "Negocio", C: Sucursales, i: "sucursales", p: ["admin.config"] },
@@ -222,6 +224,7 @@ const DESCRIPCION: Record<string, string> = {
   cxc: "Clientes a crédito, abonos y estados de cuenta",
   planes: "Plazos de financiamiento, interés, inicial mínima y mora",
   entregas: "Programar entregas a clientes, asignar chofer, documento de entrega y hoja de ruta del día",
+  "ventas-vendedor": "Contado, crédito y contratos de cada vendedor, su cartera atrasada y su comisión",
   "piezas-exhibicion": "Muebles del piso de venta o con algún detalle, a un precio especial que se cobra desde la vitrina",
   "solicitudes-credito": "La ficha del cliente antes de financiarle: aprobarla con un límite o rechazarla",
   "cartera-contratos": "Lo que deben los contratos de financiamiento, cuánto está atrasado y lo que se espera cobrar por semana y por mes",
