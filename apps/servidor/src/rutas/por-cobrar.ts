@@ -10,7 +10,8 @@ import { crearPlanDeVenta, emitirRecibo, partirFinanciado, type LineaVenta, type
 import { devengarComision } from "./comision.js";
 
 /**
- * Ventas por cobrar (lado de la caja): las que la administración envió a esta caja.
+ * Ventas por cobrar (lado de la caja): las que los vendedores enviaron a la sucursal. No se envían a una caja en particular:
+ * todas las cajas de la sucursal las ven y la venta queda registrada en la caja que la cobra.
  * El cajero revisa la venta, elige comprobante y forma de pago y cobra. El precio libre y los descuentos
  * ya fueron autorizados al enviarla (permiso + motivo); aquí se recalcula todo con el motor de la venta.
  */
@@ -34,8 +35,8 @@ export async function rutasPorCobrar(app: FastifyInstance) {
   const usuarioDe = (req: unknown) => ((req as { sesionCaja?: { u?: string } }).sesionCaja?.u) ?? null;
   const cargar = async (cajaId: string, id: string): Promise<Fila> => {
     const r = await pool.query(
-      `SELECT ${COLS} FROM ventas_por_cobrar WHERE id = $1 AND caja_id = $2 AND estado = 'PENDIENTE'`, [id, cajaId]);
-    if (!r.rowCount) throw new ErrorNegocio("Esa venta ya no está pendiente en esta caja", 404);
+      `SELECT ${COLS} FROM ventas_por_cobrar WHERE id = $1 AND sucursal_id = (SELECT sucursal_id FROM cajas WHERE id = $2) AND estado = 'PENDIENTE'`, [id, cajaId]);
+    if (!r.rowCount) throw new ErrorNegocio("Esa venta ya no está pendiente (otra caja pudo haberla cobrado)", 404);
     return r.rows[0] as Fila;
   };
 
@@ -45,7 +46,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
       `SELECT v.id, v.numero::text, v.total::text, v.notas, v.creada_en AS "creadaEn", cl.nombre AS cliente, u.nombre AS vendedor, jsonb_array_length(v.items) AS lineas,
               v.inicial::text AS inicial, (v.plan_id IS NOT NULL) AS "aPlazos", (v.apartado_id IS NOT NULL) AS "deApartado"
          FROM ventas_por_cobrar v LEFT JOIN clientes cl ON cl.id = v.cliente_id LEFT JOIN usuarios u ON u.id = v.creada_por
-        WHERE v.caja_id = $1 AND v.estado = 'PENDIENTE' ORDER BY v.creada_en`, [cajaId]);
+        WHERE v.sucursal_id = (SELECT sucursal_id FROM cajas WHERE id = $1) AND v.estado = 'PENDIENTE' ORDER BY v.creada_en`, [cajaId]);
     return r.rows;
   });
 
@@ -84,8 +85,8 @@ export async function rutasPorCobrar(app: FastifyInstance) {
     await exigirLicenciaParaVender();
     if (b.tipoDocumento === "SIN") await exigirSinComprobante(cajaId);
     const venta = await enTransaccion(async (c) => {
-      const r = await c.query(`SELECT ${COLS} FROM ventas_por_cobrar WHERE id = $1 AND caja_id = $2 AND estado = 'PENDIENTE' FOR UPDATE`, [id, cajaId]);
-      if (!r.rowCount) throw new ErrorNegocio("Esa venta ya fue cobrada o anulada", 409);
+      const r = await c.query(`SELECT ${COLS} FROM ventas_por_cobrar WHERE id = $1 AND sucursal_id = (SELECT sucursal_id FROM cajas WHERE id = $2) AND estado = 'PENDIENTE' FOR UPDATE`, [id, cajaId]);
+      if (!r.rowCount) throw new ErrorNegocio("Esa venta ya fue cobrada (quizás en otra caja) o anulada", 409);
       const f = r.rows[0] as Fila;
       const ctx = await contextoCaja(cajaId, c);
       // Venta a plazos: la caja cobra solo la inicial; el resto lo pone el servidor a crédito
@@ -140,7 +141,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
         ...(f.minimoAutorizadoPor ? { autorizacionMinimo: autorizacionDirecta(f.minimoAutorizadoPor, "Supervisor (al enviar la venta)", "venta.bajo_minimo", cajaId) } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!f.excepcionPor });
       const ventaId = (v as { id: string }).id;
-      await c.query("UPDATE ventas_por_cobrar SET estado = 'COBRADA', cerrada_en = now(), cerrada_por = $2, venta_id = $3 WHERE id = $1", [id, usuarioId, ventaId]);
+      await c.query("UPDATE ventas_por_cobrar SET estado = 'COBRADA', cerrada_en = now(), cerrada_por = $2, venta_id = $3, caja_id = $4 WHERE id = $1", [id, usuarioId, ventaId, cajaId]);
       if (f.apartadoId) await c.query("UPDATE apartados SET estado = 'COMPLETADO', venta_id = $2, cerrado_en = now(), cerrado_por = $3, venta_por_cobrar_id = NULL WHERE id = $1 AND estado = 'ACTIVO'", [f.apartadoId, ventaId, usuarioId]);
       if (!f.planId) {
         // Venta sin plan: comisión sobre lo que entró de verdad (el crédito simple se comisiona al cobrarlo)
@@ -173,7 +174,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
   /** El cajero la devuelve (no se cobra): queda anulada y no mueve inventario */
   app.post("/cajas/:cajaId/por-cobrar/:id/anular", async (req) => {
     const { cajaId, id } = z.object({ cajaId: uuid, id: uuid }).parse(req.params);
-    const r = await pool.query("UPDATE ventas_por_cobrar SET estado = 'ANULADA', cerrada_en = now(), cerrada_por = $3 WHERE id = $1 AND caja_id = $2 AND estado = 'PENDIENTE'", [id, cajaId, usuarioDe(req)]);
+    const r = await pool.query("UPDATE ventas_por_cobrar SET estado = 'ANULADA', cerrada_en = now(), cerrada_por = $3 WHERE id = $1 AND sucursal_id = (SELECT sucursal_id FROM cajas WHERE id = $2) AND estado = 'PENDIENTE'", [id, cajaId, usuarioDe(req)]);
     if (!r.rowCount) throw new ErrorNegocio("Esa venta ya no está pendiente", 404);
     await pool.query("UPDATE apartados SET venta_por_cobrar_id = NULL WHERE venta_por_cobrar_id = $1 AND estado = 'ACTIVO'", [id]); // el apartado sigue activo
     return { ok: true };

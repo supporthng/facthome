@@ -162,7 +162,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   const nivelCliente = cliente?.nivel ?? catalogo?.nivelPredeterminado ?? 1;
   // Precios 2 y 3 como % de descuento sobre el precio 1: se muestra el precio 1 y el descuento se marca en cada línea
   const descNivelPct = catalogo?.descuentosNivel?.[String(nivelCliente)] ?? null;
-  // Ventas que la oficina envió a esta caja para cobrar (se consulta cada 15 s)
+  // Ventas que los vendedores enviaron a la sucursal para cobrar (las ven todas sus cajas) (se consulta cada 15 s)
   const [porCobrarN, setPorCobrarN] = useState(0);
   useEffect(() => {
     let vivo = true;
