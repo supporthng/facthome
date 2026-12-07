@@ -149,6 +149,21 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(centavos(await saldoCliente())).toBe(centavos(nuevo.total));
   });
 
+  it("el contrato legal y el pagaré salen llenos con los datos del contrato", async () => {
+    const c = (await contratos()).find((x) => x.estado === "ACTIVO")!;
+    const d = ok(await pedir("GET", `/central/cxc/${cliente()}/planes/${c.id}/documento`));
+    expect(d.textoContrato).toContain(c.contrato);
+    expect(d.textoContrato).toContain("Juan");
+    expect(d.textoContrato).toContain("Sofá 3 plazas Lisboa"); // las piezas de sus facturas
+    expect(d.textoContrato).toContain("________________"); // el contrato refinanciado no tiene garante: queda la raya para llenarlo a mano
+    expect(d.textoPagare).toMatch(/PESOS DOMINICANOS CON \d{2}\/100/);
+    expect(d.textoContrato + d.textoPagare).not.toContain("{{");
+    // la empresa puede poner su propio texto
+    ok(await pedir("PUT", "/central/cxc/config/contrato", { contrato: "Contrato {{contrato}} de {{cliente}} por RD$ {{total}}", pagare: null }));
+    const d2 = ok(await pedir("GET", `/central/cxc/${cliente()}/planes/${c.id}/documento`));
+    expect(d2.textoContrato.startsWith(`Contrato ${c.contrato} de `)).toBe(true);
+  });
+
   it("la cartera de contratos cuadra con los contratos activos y espera cobrar todas sus cuotas", async () => {
     const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");
     const k = ok(await pedir("GET", "/central/cxc/cartera-contratos"));
