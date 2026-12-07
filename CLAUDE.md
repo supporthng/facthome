@@ -62,9 +62,10 @@ Departamentos lo enciende.
   montar el portal y configurar en él `CLOUDFLARE_API_TOKEN` (Tunnel › Edit y DNS › Edit),
   `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_ZONE_ID` de facthome.app (el dueño los pone; nunca en el repo).
   No publicar instaladores ni apps hasta que el portal responda.
-- **Llaves de licencias:** `LLAVE_PUBLICA_PROVEEDOR` está vacía (no se usa la de FactPOS). El dueño
-  corre en su PC `node scripts/generar-llaves-licencia.mjs`, pega la pública en
-  `apps/servidor/src/licencia/nucleo.ts` y pone la privada en `LICENCIAS_CLAVE_PRIVADA` del portal.
+- **Llaves de licencias:** automáticas. El portal genera su par Ed25519 la primera vez que firma, guarda la
+  privada cifrada en su base (`licencias_llave`, con `SESION_SECRETO` o `CLAVE_ACCESO` de las variables del servidor)
+  y entrega la pública con cada licencia; cada instalación la fija al activar. `LICENCIAS_CLAVE_PRIVADA` y
+  `LLAVE_PUBLICA_PROVEEDOR` siguen sirviendo si se ponen, pero no hacen falta.
 - **Onetech** (onetechrd.com) también vende FactHome: la integración del portal con sus precios y activaciones
   se queda (ediciones de FactHome: `base` y `muebleria`).
 - Prefijos propios: clave de licencia `FHS-`, número de licencia `FHOM-`, código de conexión `FH-`,

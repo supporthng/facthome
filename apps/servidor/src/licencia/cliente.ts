@@ -9,7 +9,8 @@ import { z } from "zod";
 import { uuidv7, edicionPorId } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { config } from "../config.js";
-import { evaluarLicencia, type ResultadoLicencia } from "./nucleo.js";
+import { evaluarLicencia, fijarLlavePublica, type ResultadoLicencia } from "./nucleo.js";
+import { recibirLlavePublica } from "./llaves.js";
 import { syncActiva } from "../sync/sucursal.js";
 
 /**
@@ -37,8 +38,8 @@ interface FilaLicencia {
 }
 
 export async function filaLicencia(): Promise<FilaLicencia> {
-  const r = await pool.query<FilaLicencia>("SELECT instalacion_id, token, secreto, prueba_desde, ultimo_contacto, ultimo_error FROM licencia WHERE id = 1");
-  if (r.rows[0]) return r.rows[0];
+  const r = await pool.query<FilaLicencia & { llave_publica: string | null }>("SELECT instalacion_id, token, secreto, prueba_desde, ultimo_contacto, ultimo_error, llave_publica FROM licencia WHERE id = 1");
+  if (r.rows[0]) { fijarLlavePublica(r.rows[0].llave_publica); return r.rows[0]; }
   await pool.query("INSERT INTO licencia (id, instalacion_id) VALUES (1, $1) ON CONFLICT (id) DO NOTHING", [uuidv7()]);
   return (await pool.query<FilaLicencia>("SELECT instalacion_id, token, secreto, prueba_desde, ultimo_contacto, ultimo_error FROM licencia WHERE id = 1")).rows[0];
 }
@@ -141,8 +142,9 @@ export async function llamarPortal<T>(ruta: string, cuerpo: unknown, tiempoMs = 
   } catch {
     throw new ErrorNegocio("No hay conexión con el portal de licencias de FactHome. Revise el internet e intente de nuevo.", 502);
   }
-  const d = await r.json().catch(() => ({})) as T & { error?: string };
+  const d = await r.json().catch(() => ({})) as T & { error?: string; llavePublica?: string };
   if (!r.ok) throw new ErrorNegocio(d.error ?? `El portal de licencias respondió ${r.status}`, r.status >= 500 ? 502 : r.status);
+  await recibirLlavePublica(d.llavePublica); // la primera vez queda fijada; después debe ser la misma
   return d;
 }
 
@@ -374,11 +376,13 @@ export async function renovarSiToca(log?: (m: string) => void) {
 /** Para la sincronización: lo que baja a las sucursales (sin el secreto). */
 export async function licenciaParaSucursal() {
   const f = await filaLicencia();
-  return { token: f.token, instalacionId: f.instalacion_id, pruebaDesde: f.prueba_desde };
+  const k = (await pool.query<{ k: string | null }>("SELECT llave_publica AS k FROM licencia WHERE id = 1")).rows[0]?.k ?? null;
+  return { token: f.token, instalacionId: f.instalacion_id, pruebaDesde: f.prueba_desde, llavePublica: k };
 }
 /** En la sucursal: guarda la licencia que mandó su nube. */
-export async function guardarLicenciaDeCentral(l: { token: string | null; instalacionId: string; pruebaDesde: string } | undefined) {
+export async function guardarLicenciaDeCentral(l: { token: string | null; instalacionId: string; pruebaDesde: string; llavePublica?: string | null } | undefined) {
   if (!l) return;
+  if (l.llavePublica) await pool.query("UPDATE licencia SET llave_publica = $1 WHERE id = 1 AND llave_publica IS NULL", [l.llavePublica]).then(() => fijarLlavePublica(l.llavePublica));
   await pool.query(
     `INSERT INTO licencia (id, instalacion_id, token, prueba_desde) VALUES (1, $1, $2, $3)
      ON CONFLICT (id) DO UPDATE SET instalacion_id = $1, token = $2, prueba_desde = $3, ultimo_contacto = now(), actualizado_en = now()

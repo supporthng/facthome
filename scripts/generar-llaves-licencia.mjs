@@ -2,6 +2,9 @@
 /**
  * Genera el par de llaves Ed25519 de las licencias de FactHome.
  *
+ * YA NO HACE FALTA: el portal genera y guarda su propio par la primera vez que firma una licencia
+ * (apps/servidor/src/licencia/llaves.ts). Este script queda solo para quien prefiera manejar la llave a mano.
+ *
  * Correr UNA vez, en la PC del dueño (nunca en un servidor compartido ni en un chat):
  *
  *   node scripts/generar-llaves-licencia.mjs [archivo-de-la-llave-privada]
