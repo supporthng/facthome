@@ -22,7 +22,8 @@ interface Cotizacion {
 }
 interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string;
   /** producto de precio libre dentro de un rango (flete, armado…): el precio se escribe en la línea y es obligatorio */ precioVar?: { min: string | null; max: string | null };
-  /** la línea es un cargo de la factura */ cargo?: "FLETE" | "ARMADO" }
+  /** la línea es un cargo de la factura */ cargo?: "FLETE" | "ARMADO";
+  /** pieza de exhibición o con detalle: se cobra a su precio especial */ exhibicion?: { id: string; precio: string; nota: string | null; condicion: string } }
 interface PrevPlazos { plan: { nombre: string; cuotas: number; frecuencia: string; interesPct: string }; total: string; /** lo que se paga hoy */ inicial: string; contado: string; inicialFinanciado: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string; excepciones: string[]; puedeAprobar: boolean }
 interface PagoF { id: string; forma: (typeof FORMAS)[number][0]; monto: string; recibido: string; referencia: string }
 
@@ -148,7 +149,8 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [errMinimo, setErrMinimo] = useState("");
   const general = () => ({ ...(montoGeneral > 0 ? { descuentoGeneral: montoGeneral.toFixed(2) } : {}), ...deCotizacion(), ...(aprobMinimo ? { autorizacionMinimo: aprobMinimo.token } : {}) });
   const items = () => validas.map((l) => ({ presentacionId: l.presentacionId, cantidad: l.cantidad, ...(n(l.descuento) > 0 ? { descuentoManual: n(l.descuento).toFixed(2) } : {}),
-    ...(l.precioVar ? (n(l.precio) > 0 ? { precioVariable: n(l.precio).toFixed(2) } : {}) : puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}) }));
+    ...(l.precioVar ? (n(l.precio) > 0 ? { precioVariable: n(l.precio).toFixed(2) } : {}) : puedeLibre && n(l.precio) > 0 ? { precioLibre: n(l.precio).toFixed(2) } : {}), ...(l.usaSeries ? { series: seriesDe(l) } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}),
+    ...(l.exhibicion ? { exhibicionId: l.exhibicion.id } : {}) }));
   // Precios del servidor: se recalculan al cambiar productos, cantidades o cliente
   useEffect(() => {
     if (!cajaId || !validas.length) { setCot(null); setErrCot(""); return; }
@@ -168,11 +170,22 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     if (el) { el.focus(); el.select(); setFoco(null); }
   }, [foco, lineas]);
 
+  /** Pieza de exhibición: va en su propia línea, a su precio especial (una a la vez) */
+  const agregarExhibicion = (presentacionId: string, x: NonNullable<LineaF["exhibicion"]>) => {
+    const p = productos.find((y) => y.presentaciones.some((pr) => pr.id === presentacionId));
+    if (!p) return;
+    const ya = lineas.find((l) => l.exhibicion?.id === x.id);
+    if (ya) { setLineas((ls) => ls.map((l) => (l.clave === ya.clave ? { ...l, cantidad: String(n(l.cantidad) + 1) } : l))); return; }
+    const clave = crypto.randomUUID();
+    setLineas((ls) => [...ls, { clave, presentacionId, nombre: `${p.nombre} · ${x.condicion === "DETALLE" ? "con detalle" : "de exhibición"}`, cantidad: "1", descuento: "", precio: "",
+      usaSeries: !!p.usaSeries, series: "", vendedorId: "", exhibicion: x }]);
+    setFoco(clave);
+  };
   const agregar = (presentacionId: string) => {
     const p = productos.find((x) => x.presentaciones.some((pr) => pr.id === presentacionId));
     const pr = p?.presentaciones.find((x) => x.id === presentacionId);
     if (!p || !pr) return;
-    const ya = lineas.find((l) => l.presentacionId === presentacionId);
+    const ya = lineas.find((l) => l.presentacionId === presentacionId && !l.exhibicion);
     if (ya) { setLineas((ls) => ls.map((l) => (l.clave === ya.clave ? { ...l, cantidad: String(n(l.cantidad) + 1) } : l))); return; }
     const clave = crypto.randomUUID();
     setLineas((ls) => [...ls, { clave, presentacionId, nombre: `${p.nombre}${pr.nombre !== "Unidad" ? ` · ${pr.nombre}` : ""}`, cantidad: "1", descuento: "", precio: "", usaSeries: !!p.usaSeries, series: "", vendedorId: vendedor,
@@ -571,6 +584,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                 <tr key={l.clave}>
                   <td className="suave">{i + 1}</td>
                   <td><b>{l.nombre}</b>{l.cargo && <span className="pastilla" style={{ marginLeft: 6 }}>Cargo</span>}
+                    {l.exhibicion && <div className="suave pequeno">Precio especial {rd(l.exhibicion.precio)}{l.exhibicion.nota ? ` · ${l.exhibicion.nota}` : ""}</div>}
                     {l.usaSeries && <textarea rows={Math.min(4, Math.max(1, n(l.cantidad)))} value={l.series} placeholder={`Serie (${n(l.cantidad)}): una por renglón o separadas por coma`}
                       style={{ display: "block", width: "100%", marginTop: 4 }} aria-label="Series"
                       onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, series: e.target.value.toUpperCase() } : x)))} />}
@@ -584,7 +598,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                     ? <td className="der" style={{ width: 130 }}><input className="numero" inputMode="decimal" value={l.precio} placeholder="Escriba el precio" aria-label={`Precio de ${l.nombre}`}
                         title={l.precioVar.min || l.precioVar.max ? `Entre ${rd(l.precioVar.min ?? 0)} y ${rd(l.precioVar.max ?? 0)}` : undefined}
                         onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, precio: limpiar(e.target.value) } : x)))} /></td>
-                    : puedeLibre
+                    : puedeLibre && !l.exhibicion
                     ? <td className="der" style={{ width: 130 }}><input className="numero" inputMode="decimal" value={l.precio} placeholder={c?.precio ? n(c.precio).toFixed(2) : "…"} aria-label="Precio"
                         onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, precio: limpiar(e.target.value) } : x)))} /></td>
                     : <td className="der">{c?.precio ? rd(c.precio) : "…"}</td>}
@@ -605,7 +619,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         )}
       </section>
 
-      {vitrina && cajaId && <Vitrina base={base} cajaId={cajaId} enVenta={lineas.map((l) => l.presentacionId)} onAgregar={agregar} onCerrar={() => setVitrina(false)} />}
+      {vitrina && cajaId && <Vitrina base={base} cajaId={cajaId} enVenta={lineas.map((l) => l.presentacionId)} onAgregar={agregar} onAgregarExhibicion={agregarExhibicion} onCerrar={() => setVitrina(false)} />}
       {(cot?.bajoMinimo?.length ?? 0) > 0 && (
         <div className="panel" style={{ margin: "6px 0" }}>
           <b className="texto-alerta">Pasa del precio mínimo o del descuento máximo:</b>
@@ -760,9 +774,11 @@ export function BorradoresVenta({ base, onAbrir }: { base: "/central/facturas" |
 interface PiezaVitrina {
   presentacionId: string; nombre: string; sku: string; imagen: string | null; categoria: string | null; modelo: string | null; color: string | null; material: string | null;
   ancho: string | null; alto: string | null; fondo: string | null; seArma: boolean | null; garantiaMeses: number; precio: string | null; precioVariable: boolean; existencia: string; combo: boolean;
+  exhibicion?: { id: string; condicion: string; nota: string | null; precio: string; disponible: string }[];
 }
 /** Vitrina: catálogo con fotos para enseñarle al cliente (pensada para la tableta del vendedor). Tocar «Agregar» pone la pieza en la venta. */
-function Vitrina({ base, cajaId, enVenta, onAgregar, onCerrar }: { base: string; cajaId: string; enVenta: string[]; onAgregar: (presentacionId: string) => void; onCerrar: () => void }) {
+function Vitrina({ base, cajaId, enVenta, onAgregar, onAgregarExhibicion, onCerrar }: { base: string; cajaId: string; enVenta: string[]; onAgregar: (presentacionId: string) => void;
+  onAgregarExhibicion: (presentacionId: string, x: { id: string; precio: string; nota: string | null; condicion: string }) => void; onCerrar: () => void }) {
   const [q, setQ] = useState("");
   const [buscar, setBuscar] = useState("");
   const [categoria, setCategoria] = useState("");
@@ -800,6 +816,10 @@ function Vitrina({ base, cajaId, enVenta, onAgregar, onCerrar }: { base: string;
                   {detalle(x) && <span className="suave pequeno">{detalle(x)}</span>}
                   <span style={{ fontSize: 18 }}><b>{x.precioVariable ? "Precio a convenir" : x.precio ? rd(x.precio) : "Sin precio"}</b></span>
                   <span className={Number(x.existencia) > 0 ? "suave pequeno" : "texto-alerta pequeno"}>{Number(x.existencia) > 0 ? `Hay ${Number(x.existencia)}` : "Agotado"}</span>
+                  {(x.exhibicion ?? []).map((e) => (
+                    <button key={e.id} className="boton chico" title={e.nota ?? undefined} onClick={() => { onAgregarExhibicion(x.presentacionId, e); setVer(null); }}>
+                      {e.condicion === "DETALLE" ? "Con detalle" : "De exhibición"} · <b>{rd(e.precio)}</b>{Number(e.disponible) > 1 ? ` (${Number(e.disponible)})` : ""}</button>
+                  ))}
                   <button className="boton primario chico" style={{ marginTop: "auto" }} disabled={!x.precio && !x.precioVariable} onClick={() => agregar(x)}>
                     {enVenta.includes(x.presentacionId) ? "Agregar otra" : "Agregar a la venta"}</button>
                 </div>
@@ -816,6 +836,10 @@ function Vitrina({ base, cajaId, enVenta, onAgregar, onCerrar }: { base: string;
               {medidas(ver) && <p style={{ margin: "4px 0" }}>Medidas (ancho × fondo × alto): {medidas(ver)}</p>}
               {ver.seArma && <p style={{ margin: "4px 0" }}>Se arma en la casa del cliente.</p>}
               {ver.garantiaMeses > 0 && <p style={{ margin: "4px 0" }}>Garantía: {ver.garantiaMeses} {ver.garantiaMeses === 1 ? "mes" : "meses"}</p>}
+              {(ver.exhibicion ?? []).map((e) => (
+                <p key={e.id} style={{ margin: "4px 0" }}>{e.condicion === "DETALLE" ? "Pieza con detalle" : "Pieza de exhibición"}: <b>{rd(e.precio)}</b>{e.nota ? ` · ${e.nota}` : ""}{" "}
+                  <button className="boton chico" onClick={() => { onAgregarExhibicion(ver.presentacionId, e); setVer(null); }}>Agregar esta pieza</button></p>
+              ))}
               <p style={{ fontSize: 22, margin: "6px 0" }}><b>{ver.precioVariable ? "Precio a convenir" : ver.precio ? rd(ver.precio) : "Sin precio"}</b> <span className="suave pequeno">{Number(ver.existencia) > 0 ? `· hay ${Number(ver.existencia)}` : "· agotado"}</span></p>
               <div className="fila-acciones">
                 <button className="boton primario" disabled={!ver.precio && !ver.precioVariable} onClick={() => agregar(ver)}>Agregar a la venta</button>

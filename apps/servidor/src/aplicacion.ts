@@ -70,6 +70,7 @@ import { rutasCentralEntregas } from "./rutas/central-entregas.js";
 import { rutasCentralAtrasados } from "./rutas/central-atrasados.js";
 import { rutasCentralCartera } from "./rutas/central-cartera.js";
 import { rutasCentralSolicitudes } from "./rutas/central-solicitudes.js";
+import { rutasCentralExhibicion } from "./rutas/central-exhibicion.js";
 import { rutasCentralServicio } from "./rutas/central-servicio.js";
 import { rutasServicioPublico } from "./rutas/servicio-publico.js";
 import { rutasCentralUbicaciones } from "./rutas/central-ubicaciones.js";
@@ -335,6 +336,7 @@ export async function crearApp() {
     await app.register(rutasCentralCxcPlanes);
     await app.register(rutasCentralCartera);
     await app.register(rutasCentralSolicitudes);
+    await app.register(rutasCentralExhibicion);
     await app.register(rutasCentralRecuperaciones);
     await app.register(rutasCentralEntregas);
     await app.register(rutasCentralAtrasados);

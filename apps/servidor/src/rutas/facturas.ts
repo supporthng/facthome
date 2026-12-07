@@ -80,12 +80,20 @@ export async function anularVenta(c: PoolClient, a: { cajaId: string; ventaId: s
 
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general,
+                              pieza_exhibicion_id)
      SELECT gen_random_uuid(), $1, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-            descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general
+            descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general,
+            pieza_exhibicion_id
        FROM venta_items WHERE venta_id = $2`,
     [ncId, ventaId],
   );
+
+  // Piezas de exhibición que vuelven: se pueden ofrecer otra vez a su precio especial
+  await c.query(
+    `UPDATE piezas_exhibicion p SET disponible = LEAST(p.cantidad, p.disponible + x.und), activo = true
+       FROM (SELECT pieza_exhibicion_id AS id, SUM(cantidad * factor) AS und FROM venta_items WHERE venta_id = $1 AND pieza_exhibicion_id IS NOT NULL GROUP BY 1) x
+      WHERE p.id = x.id`, [ncId]);
 
   // La mercancía regresa al inventario: exactamente lo que salió con la factura original
   // (incluye los componentes de los combos)
@@ -304,15 +312,22 @@ export async function devolverParcial(c: PoolClient, a: { cajaId: string; ventaI
   // Líneas devueltas (misma numeración de línea que la factura, para llevar la cuenta de lo ya devuelto)
   await c.query(
     `INSERT INTO venta_items (id, venta_id, linea, presentacion_id, descripcion, cantidad, factor, precio_unitario,
-                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general)
+                              descuento, tasa_itbis, itbis, total, costo_unitario, lista_precio_id, descuento_manual, descuento_nivel, vendedor_id, descuento_general,
+                              pieza_exhibicion_id)
      SELECT gen_random_uuid(), $1, i.linea, i.presentacion_id, i.descripcion, d.cant, i.factor, i.precio_unitario,
             d.descuento, i.tasa_itbis, d.itbis, d.total, i.costo_unitario, i.lista_precio_id,
             ROUND(i.descuento_manual * d.cant / i.cantidad, 2), ROUND(i.descuento_nivel * d.cant / i.cantidad, 2), i.vendedor_id,
-            ROUND(i.descuento_general * d.cant / i.cantidad, 2)
+            ROUND(i.descuento_general * d.cant / i.cantidad, 2), i.pieza_exhibicion_id
        FROM venta_items i
        JOIN unnest($3::int[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[]) AS d(linea, cant, total, itbis, descuento) ON d.linea = i.linea
       WHERE i.venta_id = $2`,
     [ncId, ventaId, dev.map((d) => d.i.linea), dev.map((d) => d.cant.toString()), dev.map((d) => d.total.toFixed(2)), dev.map((d) => d.itbis.toFixed(2)), dev.map((d) => d.descuento.toFixed(2))]);
+
+  // Piezas de exhibición que vuelven: se pueden ofrecer otra vez a su precio especial
+  await c.query(
+    `UPDATE piezas_exhibicion p SET disponible = LEAST(p.cantidad, p.disponible + x.und), activo = true
+       FROM (SELECT pieza_exhibicion_id AS id, SUM(cantidad * factor) AS und FROM venta_items WHERE venta_id = $1 AND pieza_exhibicion_id IS NOT NULL GROUP BY 1) x
+      WHERE p.id = x.id`, [ncId]);
 
   // Inventario: por producto, la parte de lo vendido que se devuelve (misma proporción en cada lote)
   await c.query(

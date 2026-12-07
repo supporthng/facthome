@@ -44,6 +44,7 @@ const ServicioTecnico = lazy(() => import("./paginas/ServicioTecnico").then((m) 
 const ClientesAtrasados = lazy(() => import("./paginas/ClientesAtrasados").then((m) => ({ default: m.ClientesAtrasados })));
 const CarteraContratos = lazy(() => import("./paginas/CarteraContratos").then((m) => ({ default: m.CarteraContratos })));
 const SolicitudesCredito = lazy(() => import("./paginas/SolicitudCredito").then((m) => ({ default: m.SolicitudesCredito })));
+const PiezasExhibicion = lazy(() => import("./paginas/PiezasExhibicion").then((m) => ({ default: m.PiezasExhibicion })));
 const Entregas = lazy(() => import("./paginas/Entregas").then((m) => ({ default: m.Entregas })));
 const Apartados = lazy(() => import("./paginas/Apartados").then((m) => ({ default: m.Apartados })));
 const OrdenesCompra = lazy(() => import("./paginas/OrdenesCompra").then((m) => ({ default: m.OrdenesCompra })));
@@ -111,6 +112,7 @@ const SECCIONES = [
   { id: "ajustes", titulo: "Ajustes", grupo: "Inventario", C: Ajustes, i: "ajustes", p: ["admin.inventario"] },
   { id: "kardex", titulo: "Kardex", grupo: "Inventario", C: Kardex, i: "kardex", p: ["admin.inventario"] },
   { id: "precios", titulo: "Precios", grupo: "Precios", C: Precios, i: "precios", p: ["admin.precios"] },
+  { id: "piezas-exhibicion", titulo: "Piezas de exhibición", grupo: "Precios", C: PiezasExhibicion, i: "productos", p: ["admin.precios"] },
   { id: "verificador", titulo: "Verificador de precios", grupo: "Precios", C: Verificador, i: "precios", p: ["admin.precios"] },
   { id: "cxc", titulo: "Cuentas por cobrar", grupo: "Finanzas", C: Cxc, i: "cxc", p: ["admin.cxc", "admin.cobros", "admin.reportes"] },
   { id: "planes", titulo: "Planes de financiamiento", grupo: "Finanzas", C: PlanesFinanciamiento, i: "cxc", p: ["admin.cxc"] },
@@ -220,6 +222,7 @@ const DESCRIPCION: Record<string, string> = {
   cxc: "Clientes a crédito, abonos y estados de cuenta",
   planes: "Plazos de financiamiento, interés, inicial mínima y mora",
   entregas: "Programar entregas a clientes, asignar chofer, documento de entrega y hoja de ruta del día",
+  "piezas-exhibicion": "Muebles del piso de venta o con algún detalle, a un precio especial que se cobra desde la vitrina",
   "solicitudes-credito": "La ficha del cliente antes de financiarle: aprobarla con un límite o rechazarla",
   "cartera-contratos": "Lo que deben los contratos de financiamiento, cuánto está atrasado y lo que se espera cobrar por semana y por mes",
   atrasados: "Quién debe y cuántos días lleva atrasado: 1 a 30, 31 a 60, 61 a 90 y más de 90 días",
