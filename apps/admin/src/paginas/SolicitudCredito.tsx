@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { api, puede, rd } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
+import { reducirImagen } from "../imagen";
 
 /**
  * Solicitud de crédito: la ficha de evaluación del cliente antes de financiarle (dónde vive, dónde trabaja, cuánto gana, referencias).
@@ -10,6 +11,7 @@ export interface Solicitud {
   id: string; clienteId: string; cliente: string; documento: string | null; telefono: string | null; estado: "PENDIENTE" | "APROBADA" | "RECHAZADA";
   datos: Datos; limiteSolicitado: string | null; limiteAprobado: string | null; motivo: string | null; vence: string | null;
   creadoEn: string; revisadoEn: string | null; creadoPor: string | null; revisadoPor: string | null; limiteActual: string; debeHoy: string; contratosActivos: number;
+  tieneCedula: boolean;
 }
 interface Datos {
   direccion?: string; sector?: string; ciudad?: string; vivienda?: "PROPIA" | "ALQUILADA" | "FAMILIAR"; tiempoResidencia?: string; telefono2?: string;
@@ -46,7 +48,17 @@ export function FormSolicitud({ base, cliente, onCerrar, onListo }: { base: stri
   });
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [cedula, setCedula] = useState<{ frente?: string; dorso?: string }>({});
   const num = (v: string) => v.replace(/[^\d.]/g, "");
+  const foto = (lado: "frente" | "dorso", etiqueta: string) => (
+    <label className="campo" style={{ width: 200 }}><span>{etiqueta}</span>
+      {cedula[lado] ? <img src={cedula[lado]} alt={etiqueta} style={{ width: 190, borderRadius: 6, border: "1px solid var(--borde, #ddd)" }} /> : null}
+      <input type="file" accept="image/*" capture="environment" onChange={async (e) => {
+        const f = e.target.files?.[0]; e.target.value = "";
+        if (!f) return;
+        try { const d = await reducirImagen(f); setCedula((x) => ({ ...x, [lado]: d })); setError(""); } catch (err) { setError((err as Error).message); }
+      }} /></label>
+  );
   const campo = (k: keyof Datos, etiqueta: string, ancho = 220) => (
     <label className="campo"><span>{etiqueta}</span><input value={(d[k] as string) ?? ""} onChange={(e) => setD({ ...d, [k]: e.target.value })} style={{ width: ancho }} /></label>
   );
@@ -61,6 +73,7 @@ export function FormSolicitud({ base, cliente, onCerrar, onListo }: { base: stri
       await api(`${base}/solicitudes-credito`, { cuerpo: {
         clienteId: cliente.id, ...(Number(limiteTxt) > 0 ? { limiteSolicitado: Number(limiteTxt) } : {}),
         datos: { ...datos, ingresos: Number(ingresosTxt) || 0, ...(Number(otrosTxt) > 0 ? { otrosIngresos: Number(otrosTxt) } : {}), referencias: refs },
+        cedula,
       } });
       onListo();
     } catch (e) { setError((e as Error).message); setEnviando(false); }
@@ -98,6 +111,8 @@ export function FormSolicitud({ base, cliente, onCerrar, onListo }: { base: stri
           </div>
         ))}
         {d.referencias.length < 4 && <button className="boton chico" onClick={() => setD({ ...d, referencias: [...d.referencias, { nombre: "", telefono: "", relacion: "" }] })}>Otra referencia</button>}
+        <b style={{ display: "block", marginTop: 8 }}>Cédula</b>
+        <div className="fila-acciones" style={{ flexWrap: "wrap", marginTop: 4, alignItems: "flex-start" }}>{foto("frente", "Frente")}{foto("dorso", "Dorso")}</div>
         <label className="campo" style={{ marginTop: 8 }}><span>Notas</span><textarea rows={2} value={d.notas ?? ""} onChange={(e) => setD({ ...d, notas: e.target.value })} style={{ width: "100%" }} /></label>
         <Aviso texto={error} />
         <div className="fila-acciones">
@@ -115,6 +130,11 @@ export function SolicitudesCredito() {
   const r = useDatos<Solicitud[]>(`/central/cxc/solicitudes?estado=${estado}`);
   const cfg = useDatos<{ exigir: boolean; meses: number }>("/central/cxc/config/solicitudes");
   const [ver, setVer] = useState<Solicitud | null>(null);
+  const [fotos, setFotos] = useState<{ frente: string | null; dorso: string | null } | null>(null);
+  const verCedula = async (id: string) => {
+    try { setFotos(await api<{ frente: string | null; dorso: string | null }>(`/central/cxc/solicitudes/${id}/cedula`)); }
+    catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
+  };
   const [limite, setLimite] = useState("");
   const [motivo, setMotivo] = useState("");
   const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
@@ -161,7 +181,7 @@ export function SolicitudesCredito() {
                 <td className="der">{rd(s.datos.ingresos + (s.datos.otrosIngresos ?? 0))}</td>
                 <td className="der">{s.limiteSolicitado ? rd(s.limiteSolicitado) : "—"}</td>
                 <td>{s.estado === "APROBADA" ? <span className="texto-ok">Aprobada · {rd(s.limiteAprobado ?? 0)}</span> : s.estado === "RECHAZADA" ? <span className="texto-alerta">Rechazada</span> : "Pendiente"}</td>
-                <td className="der"><button className="boton chico" onClick={() => { setVer(s); setLimite(s.limiteSolicitado ? String(Number(s.limiteSolicitado)) : ""); setMotivo(""); }}>Ver</button></td>
+                <td className="der"><button className="boton chico" onClick={() => { setFotos(null); setVer(s); setLimite(s.limiteSolicitado ? String(Number(s.limiteSolicitado)) : ""); setMotivo(""); }}>Ver</button></td>
               </tr>
             ))}
           </tbody>
@@ -184,6 +204,13 @@ export function SolicitudesCredito() {
             <b>Referencias</b>
             <ul style={{ margin: "4px 0 8px 18px", padding: 0 }}>{ver.datos.referencias.map((x, i) => <li key={i}>{x.nombre} · {x.telefono}{x.relacion ? ` · ${x.relacion}` : ""}</li>)}</ul>
             {ver.datos.notas && <p><span className="suave">Notas:</span> {ver.datos.notas}</p>}
+            {ver.tieneCedula && (fotos
+              ? <div className="fila-acciones" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
+                  {fotos.frente && <a href={fotos.frente} target="_blank" rel="noreferrer"><img src={fotos.frente} alt="Cédula, frente" style={{ width: 300, borderRadius: 8 }} /></a>}
+                  {fotos.dorso && <a href={fotos.dorso} target="_blank" rel="noreferrer"><img src={fotos.dorso} alt="Cédula, dorso" style={{ width: 300, borderRadius: 8 }} /></a>}
+                </div>
+              : puedeRevisar && <button className="boton chico" onClick={() => verCedula(ver.id)}>Ver cédula</button>)}
+            {!ver.tieneCedula && <p className="suave pequeno">Sin fotos de la cédula.</p>}
             <p className="suave pequeno">Enviada por {ver.creadoPor ?? "—"} el {fecha(ver.creadoEn)}.{ver.revisadoEn ? ` Revisada por ${ver.revisadoPor ?? "—"} el ${fecha(ver.revisadoEn)}${ver.motivo ? `: ${ver.motivo}` : ""}.` : ""}</p>
             {ver.estado === "PENDIENTE" && puedeRevisar ? (
               <div className="fila-acciones" style={{ flexWrap: "wrap", alignItems: "end" }}>
