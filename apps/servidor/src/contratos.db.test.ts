@@ -35,8 +35,8 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
   }[];
 
   /** Vende un sofá a plazos desde la administración (modo «una sola persona»): la caja cobra la inicial y lo demás queda en el contrato */
-  const venderAPlazos = async (planId: string, inicial: string, cantidad = "1") => {
-    const items = [{ presentacionId: sofa, cantidad }];
+  const venderAPlazos = async (planId: string, inicial: string, cantidad = "1", presentacionId = sofa) => {
+    const items = [{ presentacionId, cantidad }];
     const cot = ok(await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, clienteId: cliente(), items }));
     const r = ok(await pedir("POST", "/central/facturas", {
       cajaId: D.caja1, clienteId: cliente(), tipoDocumento: "E32", items,
@@ -362,7 +362,9 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     try {
       const turno = ok(await pedir("GET", "/central/mi-turno"));
       expect(turno.cajas.some((c: { cajaId: string; turno: { esMio: boolean } | null }) => c.cajaId === D.caja1 && c.turno?.esMio)).toBe(true);
-      const v = await venderAPlazos(plan3, "20000.00"); // cobra la inicial aquí y deja el contrato
+      // (los sofás ya se vendieron en las pruebas anteriores: se usa el colchón)
+      const colchon = (await q<{ id: string }>("SELECT pr.id FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE p.empresa_id = $1 AND p.sku = 'COL001'", [D.empresa]))[0]!.id;
+      const v = await venderAPlazos(plan3, "15000.00", "1", colchon); // cobra la inicial aquí y deja el contrato
       expect(v.ventaId).toBeTruthy();
     } finally {
       await q("UPDATE empresas SET una_sola_persona = true WHERE id = $1", [D.empresa]);
