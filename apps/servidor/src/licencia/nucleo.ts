@@ -67,10 +67,15 @@ export function firmarLicencia(datos: DatosLicencia, llavePrivadaB64: string) {
 }
 
 let publica: ReturnType<typeof createPublicKey> | null = null;
+/** La pública que el portal entregó (y que esta instalación fijó): se usa si el código no trae LLAVE_PUBLICA_PROVEEDOR. */
+let llaveFijada: string | null = null;
+export function fijarLlavePublica(k: string | null | undefined) {
+  if (k && k !== llaveFijada) { llaveFijada = k; publica = null; }
+}
 export function leerLicencia(token: string): DatosLicencia {
   const [cuerpo, firma] = token.trim().split(".");
   if (!cuerpo || !firma) throw new Error("La licencia no tiene el formato correcto");
-  const llavePublica = process.env.LICENCIAS_CLAVE_PUBLICA || LLAVE_PUBLICA_PROVEEDOR;
+  const llavePublica = process.env.LICENCIAS_CLAVE_PUBLICA || LLAVE_PUBLICA_PROVEEDOR || llaveFijada;
   if (!llavePublica) throw new Error("FactHome aún no tiene llave de licencias configurada");
   publica ??= createPublicKey({ key: Buffer.from(llavePublica, "base64"), format: "der", type: "spki" });
   if (!verify(null, Buffer.from(cuerpo), publica, Buffer.from(firma, "base64url"))) throw new Error("La firma de la licencia no es válida");

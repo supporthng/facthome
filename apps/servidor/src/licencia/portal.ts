@@ -1,5 +1,5 @@
 import { ipCliente } from "../seguridad-web.js";
-import { createHash, createPrivateKey, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,7 @@ import { PAGINA_DEMO } from "./pagina-demo.js";
 import { preciosOnetech, sincronizarPrecios } from "./precios-onetech.js";
 import { verificarSoftware } from "../fiscal/verificacion-software.js";
 import { firmarLicencia, leerLicencia, DIAS_AVISO, DIAS_GRACIA, type DatosLicencia } from "./nucleo.js";
+import { llavesPortal } from "./llaves.js";
 
 /**
  * PORTAL DEL PROVEEDOR (MODO=portal) — p. ej. https://facthome.app
@@ -51,15 +52,6 @@ const RESERVADAS = new Set(["central", "licencias", "salud", "assets", "iconos",
 export const CODIGO_CONEXION = /^FH-[2-9A-HJKMNP-Z]{6}$/;
 export const slugValido = (s: string) => /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(s) && !RESERVADAS.has(s) && !/^fh-?[a-z0-9]{6}$/.test(s);
 
-function llavePrivada() {
-  const k = process.env.LICENCIAS_CLAVE_PRIVADA;
-  if (!k) throw new ErrorNegocio("El portal no tiene LICENCIAS_CLAVE_PRIVADA configurada (Vercel › Environment Variables)", 503);
-  // Tolera comillas, saltos de línea, espacios o formato PEM al pegarla en Vercel
-  const limpia = k.replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/["'\s]/g, "");
-  try { createPrivateKey({ key: Buffer.from(limpia, "base64"), format: "der", type: "pkcs8" }); }
-  catch { throw new ErrorNegocio("LICENCIAS_CLAVE_PRIVADA del portal no es válida (debe ser la llave privada Ed25519 PKCS#8 en base64). Corríjala en Vercel › Environment Variables.", 503); }
-  return limpia;
-}
 
 interface FilaLicencia {
   id: string; cliente_id: string; sucursales: number; modulos: string[]; vence: string; estado: string;
@@ -82,12 +74,12 @@ async function versionHabilitada(l: { version_aprobada: string | null; actualiza
   return !!todas || !!l.actualiza_siempre || (!!l.version_aprobada && cmpVersion(l.version_aprobada, version) >= 0);
 }
 
-function emitir(l: FilaLicencia, instalacion: string) {
+async function emitir(l: FilaLicencia, instalacion: string) {
   const datos: DatosLicencia = {
     v: 1, id: l.id, cliente: { id: l.cliente_id, nombre: l.nombre, slug: l.slug, rnc: l.rnc },
     instalacion, sucursales: l.sucursales, ...(l.plan_cajas ? { cajas: l.plan_cajas } : {}), modulos: l.modulos, ...(l.plan_nombre ? { plan: l.plan_nombre } : {}), ...(l.edicion ? { edicion: l.edicion } : {}), emitida: new Date().toISOString(), vence: l.vence,
   };
-  return firmarLicencia(datos, llavePrivada());
+  return firmarLicencia(datos, (await llavesPortal()).privada);
 }
 
 const evento = (c: { query: typeof pool.query }, e: { licenciaId?: string | null; clienteId?: string | null; tipo: string; detalle?: unknown; usuarioId?: string | null }) =>
@@ -137,6 +129,8 @@ async function guardarUsoEcf(licenciaId: string, ecf: z.infer<typeof contacto>["
 }
 
 export async function rutasPortal(app: FastifyInstance) {
+  /** La llave pública de licencias de este portal (las instalaciones la fijan al activar) */
+  app.get("/licencias/llave-publica", async () => ({ llavePublica: (await llavesPortal()).publica }));
   // ================================================================ PÚBLICAS (nube de cada cliente)
   app.post("/licencias/activar", async (req) => {
     const b = contacto.extend({ clave: z.string().trim().min(16).max(40) }).parse(req.body);
@@ -165,7 +159,7 @@ export async function rutasPortal(app: FastifyInstance) {
       for (const m of b.ecf?.meses ?? [])
         await c.query(`INSERT INTO portal_ecf_uso (licencia_id, mes, emitidos) VALUES ($1,$2,$3)
                        ON CONFLICT (licencia_id, mes) DO UPDATE SET emitidos = EXCLUDED.emitidos, actualizado_en = now()`, [l.id, m.mes, m.emitidos]);
-      return { licencia: emitir(l, b.instalacionId), secreto, cliente: { nombre: l.nombre, slug: l.slug } };
+      return { licencia: await emitir(l, b.instalacionId), llavePublica: (await llavesPortal()).publica, secreto, cliente: { nombre: l.nombre, slug: l.slug } };
     });
   });
 
@@ -186,7 +180,7 @@ export async function rutasPortal(app: FastifyInstance) {
       [b.instalacionId, b.version ?? null, b.sucursalesEnUso ?? null]);
     await guardarUsoEcf(l.id, b.ecf).catch(() => undefined);
     if (l.estado !== "ACTIVA" || !l.cliente_activo) throw new ErrorNegocio("Esta licencia está suspendida. Comuníquese con su proveedor.", 403);
-    return { licencia: emitir(l, b.instalacionId) };
+    return { licencia: await emitir(l, b.instalacionId), llavePublica: (await llavesPortal()).publica };
   });
 
   // -------- Traslado a otro equipo: se mueve el servidor completo (licencia + base de datos + configuración).
@@ -234,7 +228,7 @@ export async function rutasPortal(app: FastifyInstance) {
       await c.query("UPDATE portal_instalaciones SET secreto_hash = $2, ultimo_contacto = now() WHERE id = $1", [b.instalacionId, huella(secreto)]);
       if (b.apiUrl) await c.query("UPDATE portal_clientes SET api_url = $2 WHERE id = $1", [l.cliente_id, b.apiUrl]);
       await evento(c, { licenciaId: l.id, clienteId: l.cliente_id, tipo: "TRASLADO_COMPLETADO", detalle: { instalacion: b.instalacionId, version: b.version } });
-      return { licencia: emitir(l, b.instalacionId), secreto };
+      return { licencia: await emitir(l, b.instalacionId), llavePublica: (await llavesPortal()).publica, secreto };
     });
   });
 
@@ -326,7 +320,7 @@ export async function rutasPortal(app: FastifyInstance) {
       if (!l || l.instalacion_id !== b.instalacionId) return { estado: "LIBERADA" };
       if (l.estado !== "ACTIVA" || !l.cliente_activo) return { estado: "SUSPENDIDA" };
       await pool.query("UPDATE portal_licencias SET ultimo_contacto = now(), version_app = $2, sucursales_en_uso = $3 WHERE id = $1", [l.id, b.version ?? null, b.sucursalesEnUso ?? null]);
-      return { estado: "ASIGNADA", licencia: emitir(l, b.instalacionId) };
+      return { estado: "ASIGNADA", licencia: await emitir(l, b.instalacionId), llavePublica: (await llavesPortal()).publica };
     }
     return { estado: ex.estado };
   });
@@ -428,7 +422,7 @@ export async function rutasPortal(app: FastifyInstance) {
     const token = String(req.headers["x-licencia"] ?? "");
     if (token) {
       try {
-        const d = leerLicencia(token);
+        const d = (await llavesPortal(), leerLicencia(token));
         const l = (await pool.query<FilaLicencia>(`${SELECT_LIC} WHERE l.id = $1`, [d.id])).rows[0];
         if (l && !(await versionHabilitada(l, r.version))) return { version: null, notas: null, publicada: null };
       } catch { /* licencia ilegible: lo decide /descargar */ }
@@ -444,7 +438,7 @@ export async function rutasPortal(app: FastifyInstance) {
     const token = String(req.headers["x-licencia"] ?? "");
     if (token) {
       let d: DatosLicencia;
-      try { d = leerLicencia(token); } catch { throw new ErrorNegocio("Licencia inválida", 401); }
+      try { d = (await llavesPortal(), leerLicencia(token)); } catch { throw new ErrorNegocio("Licencia inválida", 401); }
       const l = (await pool.query<FilaLicencia>(`${SELECT_LIC} WHERE l.id = $1`, [d.id])).rows[0];
       if (!l || l.estado !== "ACTIVA" || !l.cliente_activo) throw new ErrorNegocio("La licencia no está activa: comuníquese con su proveedor", 403);
       if (l.instalacion_id && l.instalacion_id !== d.instalacion) throw new ErrorNegocio("Licencia de otra instalación", 403);
@@ -460,7 +454,7 @@ export async function rutasPortal(app: FastifyInstance) {
     // El paquete de actualización solo se entrega a quien el proveedor se la habilitó (los instaladores completos no se restringen)
     const tipoPedido = String((req.query as { tipo?: string }).tipo ?? "");
     if (token && v && tipoPedido !== "setup" && tipoPedido !== "caja" && tipoPedido !== "unapc" && tipoPedido !== "monocaja") {
-      const l = (await pool.query<FilaLicencia>(`${SELECT_LIC} WHERE l.id = $1`, [leerLicencia(token).id])).rows[0];
+      const l = (await pool.query<FilaLicencia>(`${SELECT_LIC} WHERE l.id = $1`, [(await llavesPortal(), leerLicencia(token)).id])).rows[0];
       if (l && !(await versionHabilitada(l, v.version))) throw new ErrorNegocio("Esta versión todavía no está habilitada para su empresa. Su proveedor se la enviará.", 403);
     }
     // tipo=setup: el instalador completo (FactHome-Setup.exe); por omisión, el paquete de actualización (.zip)

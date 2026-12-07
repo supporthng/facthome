@@ -14,7 +14,7 @@
     "vercel-build": "cd ../.. && npm install -w @facthome/admin --include=dev --no-audit --no-fund && npm run build -w @facthome/compartido && npm run build -w @facthome/servidor && npm run build -w @facthome/admin && node scripts/embeber-admin.mjs --src && node scripts/vercel-compartido.mjs && node scripts/migrar-en-vercel.mjs",
     "padron": "tsx src/padron-cli.ts",
     "test": "vitest run",
-    "test:db": "vitest run src/contratos.db.test.ts"
+    "test:db": "vitest run --no-file-parallelism db.test"
   },
   "dependencies": {
     "@facthome/compartido": "0.1.0",
