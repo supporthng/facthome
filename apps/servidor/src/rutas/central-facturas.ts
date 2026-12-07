@@ -9,7 +9,7 @@ import { registrarVenta, cotizar, resumen, exigirSinComprobante, exigirSeriesPre
 import { contextoCaja, sucursalPropia } from "../contexto.js";
 import { exigirLicenciaParaVender } from "../licencia/cliente.js";
 import { autorizacionDirecta } from "../autorizacion.js";
-import { FinanciamientoSchema, evaluarFinanciamiento, crearPlanDeVenta, emitirRecibo } from "./venta-plazos.js";
+import { FinanciamientoSchema, evaluarFinanciamiento, crearPlanDeVenta, emitirRecibo, type LineaVenta } from "./venta-plazos.js";
 import { Decimal } from "decimal.js";
 import { devengarComision } from "./comision.js";
 import { enviarCorreo, correoListo } from "../correo/transporte.js";
@@ -390,10 +390,10 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     }
     const id = uuidv7();
     // Venta a plazos: plan, inicial y garante. Si el cliente no cumple, solo un supervisor con «Vender a crédito» la puede enviar.
-    let fin: { planId: string; inicial: string; primera: string | null; garante: { nombre: string; documento: string; telefono: string | null } | null; excepciones: string[]; motivo: string | null; por: string | null } | null = null;
+    let fin: { planId: string; inicial: string; lineas: number[] | null; primera: string | null; garante: { nombre: string; documento: string; telefono: string | null } | null; excepciones: string[]; motivo: string | null; por: string | null } | null = null;
     if (b.financiamiento) {
-      if (new Decimal(pagoPrevio).gt(b.financiamiento.inicial)) throw new ErrorNegocio(`La inicial no puede ser menor que lo ya abonado en el apartado (RD$ ${new Decimal(pagoPrevio).toFixed(2)}).`);
-      const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: (q as { total: string }).total, f: b.financiamiento });
+      const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: (q as { total: string }).total, f: b.financiamiento, lineas: (q as { lineas: LineaVenta[] }).lineas });
+      if (new Decimal(pagoPrevio).gt(ev.inicial)) throw new ErrorNegocio(`Lo que se paga hoy no puede ser menor que lo ya abonado en el apartado (RD$ ${new Decimal(pagoPrevio).toFixed(2)}).`);
       let motivo: string | null = null, por: string | null = null;
       if (ev.excepciones.length) {
         if (!tienePermiso(permisos(req), "venta.credito")) throw new ErrorNegocio(`El crédito necesita la decisión de un supervisor: ${ev.excepciones.join("; ")}.`, 403);
@@ -402,17 +402,17 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
         por = usuarioDe(req);
       }
       const g = b.financiamiento.garante;
-      fin = { planId: ev.plan.id, inicial: ev.inicial, primera: b.financiamiento.primeraCuota ?? null, garante: g && g.nombre ? { nombre: g.nombre, documento: g.documento, telefono: g.telefono ?? null } : null, excepciones: ev.excepciones, motivo, por };
+      fin = { planId: ev.plan.id, inicial: ev.inicial, lineas: b.financiamiento.lineas?.length && ev.productos ? b.financiamiento.lineas : null, primera: b.financiamiento.primeraCuota ?? null, garante: g && g.nombre ? { nombre: g.nombre, documento: g.documento, telefono: g.telefono ?? null } : null, excepciones: ev.excepciones, motivo, por };
     }
     const numero = await enTransaccion(async (c) => {
       await c.query("SELECT pg_advisory_xact_lock(hashtext('por_cobrar:' || $1))", [ctx.sucursalId]);
       const r = await c.query<{ numero: string }>(
         `INSERT INTO ventas_por_cobrar (id, sucursal_id, numero, caja_id, cliente_id, items, total, notas, motivo_descuento, motivo_precio, creada_por,
                                         plan_id, inicial, primera_cuota, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, apartado_id, pago_previo,
-                                        descuento_general)
-         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING numero::text`,
+                                        descuento_general, financiar_lineas)
+         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING numero::text`,
         [id, ctx.sucursalId, b.cajaId, b.clienteId ?? null, JSON.stringify(b.items), (q as { total: string }).total, b.notas ?? null, b.motivoDescuento ?? null, b.motivoPrecio ?? null, usuarioDe(req),
-         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0"]);
+         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0", fin?.lineas ?? null]);
       if (b.apartadoId) await c.query("UPDATE apartados SET venta_por_cobrar_id = $2 WHERE id = $1 AND venta_por_cobrar_id IS NULL", [b.apartadoId, id]);
       return r.rows[0].numero;
     });
@@ -424,15 +424,19 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
   /** Planes de financiamiento activos: el vendedor los elige (solo el administrador los crea y cambia el interés) */
   app.get("/central/por-cobrar/planes", async (req) => {
     const r = await pool.query(
-      `SELECT id, nombre, cuotas, frecuencia, interes_pct::text AS "interesPct", inicial_min_pct::text AS "inicialMinPct", monto_minimo::text AS "montoMinimo"
+      `SELECT id, nombre, cuotas, frecuencia, interes_pct::text AS "interesPct", inicial_min_pct::text AS "inicialMinPct", monto_minimo::text AS "montoMinimo",
+              inicial_tipo AS "inicialTipo", inicial_min_monto::text AS "inicialMinMonto"
          FROM cxc_planes_catalogo WHERE empresa_id = $1 AND activo ORDER BY cuotas, nombre`, [empresaDe(req)]);
     return r.rows;
   });
 
   /** Vista previa del crédito mientras el vendedor arma la venta: cuota, interés, total y qué requisitos faltan (sin guardar nada) */
   app.post("/central/por-cobrar/plazos/previsualizar", async (req) => {
-    const b = z.object({ clienteId: uuid.optional(), total: z.string().regex(/^\d+(\.\d{1,2})?$/), financiamiento: FinanciamientoSchema }).parse(req.body);
-    const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: b.total, f: b.financiamiento });
+    const b = z.object({
+      clienteId: uuid.optional(), total: z.string().regex(/^\d+(\.\d{1,2})?$/), financiamiento: FinanciamientoSchema,
+      lineas: z.array(z.object({ total: z.string().regex(/^-?\d+(\.\d{1,2})?$/), descripcion: z.string().max(200).optional() })).max(500).optional(),
+    }).parse(req.body);
+    const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: b.total, f: b.financiamiento, lineas: b.lineas });
     return { ...ev, puedeAprobar: tienePermiso(permisos(req), "venta.credito") };
   });
 
@@ -567,9 +571,11 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const modo = (await pool.query<{ u: boolean }>("SELECT una_sola_persona AS u FROM empresas WHERE id = $1", [empresaDe(req)])).rows[0]?.u;
       if (!modo) throw new ErrorNegocio("La venta a plazos desde la administración requiere el modo «una sola persona factura y cobra»");
       if (b.pagos.some((p) => p.formaPago === "CREDITO")) throw new ErrorNegocio("En una venta a plazos se cobra solo la inicial; el resto queda a crédito solo");
-      const tot = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false)).total;
-      const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: tot, f: b.financiamiento });
-      if (!b.pagos.reduce((a, x) => a.plus(x.monto), new Decimal(0)).eq(ev.inicial)) throw new ErrorNegocio(`La inicial acordada es RD$ ${new Decimal(ev.inicial).toFixed(2)}: cobre exactamente ese monto`);
+      const rq = resumen(await cotizar(pool, ctxCaja, { clienteId: b.clienteId, items: b.items, descuentoGeneral: b.descuentoGeneral }, false));
+      const ev = await evaluarFinanciamiento(pool, { empresaId: empresaDe(req), clienteId: b.clienteId, total: rq.total, f: b.financiamiento, lineas: rq.lineas as LineaVenta[] });
+      if (!b.pagos.reduce((a, x) => a.plus(x.monto), new Decimal(0)).eq(ev.inicial)) throw new ErrorNegocio(Number(ev.contado) > 0
+        ? `Hoy se cobran RD$ ${new Decimal(ev.inicial).toFixed(2)} (RD$ ${ev.contado} de contado + RD$ ${ev.inicialFinanciado} de inicial): cobre exactamente ese monto`
+        : `La inicial acordada es RD$ ${new Decimal(ev.inicial).toFixed(2)}: cobre exactamente ese monto`);
       let motivo: string | null = null, por: string | null = null;
       if (ev.excepciones.length) {
         if (!tienePermiso(permisos(req), "venta.credito")) throw new ErrorNegocio(`El crédito necesita la decisión de un supervisor: ${ev.excepciones.join("; ")}.`, 403);
@@ -622,6 +628,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
         empresaId: ctxCaja.empresaId, sucursalId: ctxCaja.sucursalId, clienteId: b.clienteId!, ventaId, usuarioId, planId: plazos.ev.plan.id, financiado: plazos.ev.financiado, inicial: plazos.ev.inicial,
         primeraCuota: b.financiamiento!.primeraCuota ?? null, garante: b.financiamiento!.garante?.nombre ? { nombre: b.financiamiento!.garante.nombre, documento: b.financiamiento!.garante.documento, telefono: b.financiamiento!.garante.telefono ?? null } : null,
         excepciones: plazos.ev.excepciones, excepcionMotivo: plazos.motivo, excepcionPor: plazos.por, notas: "Venta a plazos desde la administración",
+        contado: plazos.ev.contado, productos: plazos.ev.productos,
       });
       const turno = (await c.query<{ id: string }>("SELECT id FROM turnos WHERE caja_id = $1 AND estado = 'ABIERTO'", [b.cajaId])).rows[0];
       const saldoDespues = new Decimal((await c.query("SELECT COALESCE(SUM(monto),0) AS s FROM cxc_movimientos WHERE cliente_id = $1", [b.clienteId])).rows[0].s);

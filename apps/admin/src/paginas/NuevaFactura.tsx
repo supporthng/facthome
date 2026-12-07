@@ -20,7 +20,7 @@ interface Cotizacion {
 interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string;
   /** producto de precio libre dentro de un rango (flete, armado…): el precio se escribe en la línea y es obligatorio */ precioVar?: { min: string | null; max: string | null };
   /** la línea es un cargo de la factura */ cargo?: "FLETE" | "ARMADO" }
-interface PrevPlazos { plan: { nombre: string; cuotas: number; frecuencia: string; interesPct: string }; total: string; inicial: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string; excepciones: string[]; puedeAprobar: boolean }
+interface PrevPlazos { plan: { nombre: string; cuotas: number; frecuencia: string; interesPct: string }; total: string; /** lo que se paga hoy */ inicial: string; contado: string; inicialFinanciado: string; financiado: string; interes: string; totalAPagar: string; cuotaMonto: string; excepciones: string[]; puedeAprobar: boolean }
 interface PagoF { id: string; forma: (typeof FORMAS)[number][0]; monto: string; recibido: string; referencia: string }
 
 const TIPOS: { id: string; nombre: string; fiscal: boolean; pideCliente: boolean }[] = [
@@ -176,7 +176,14 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const t = TIPOS.find((x) => x.id === tipo)!;
   const total = n(cot?.total);
   const plazosUnico = modoUnico && aPlazos; // una sola persona: lo que se cobra ahora es la inicial; el resto queda a crédito con su plan
-  const aCobrar = plazosUnico ? n(inicial) : total;
+  // Financiar solo algunos productos: los no marcados se pagan de contado junto con la inicial
+  const [sinFinanciar, setSinFinanciar] = useState<string[]>([]);
+  const idxFinanciados = lineas.map((l, i) => (sinFinanciar.includes(l.clave) ? -1 : i)).filter((i) => i >= 0);
+  const parcial = aPlazos && sinFinanciar.length > 0 && lineas.some((l) => sinFinanciar.includes(l.clave));
+  const baseFin = parcial && cot ? idxFinanciados.reduce((a, i) => a + n(cot.lineas[i]?.total), 0) : total;
+  const contado = Math.round((total - baseFin) * 100) / 100;
+  const pagaHoy = Math.round((contado + n(inicial)) * 100) / 100;
+  const aCobrar = plazosUnico ? pagaHoy : total;
   const unico = pagos.length === 1;
   const montoDe = (p: PagoF) => (unico ? aCobrar : n(p.monto));
   const pagado = pagos.reduce((a, p) => a + montoDe(p), 0);
@@ -191,14 +198,17 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const montoCredito = pagos.filter((p) => p.forma === "CREDITO").reduce((a, p) => a + montoDe(p), 0);
   const planElegido = planes.datos?.find((p) => p.id === planId);
   // Venta a plazos (solo en la pantalla del vendedor): plan del catálogo, inicial y garante; la caja cobra solo la inicial
-  const planesVenta = useDatos<{ id: string; nombre: string; cuotas: number; frecuencia: string; interesPct: string; inicialMinPct: string; montoMinimo: string }[]>("/central/por-cobrar/planes");
+  const planesVenta = useDatos<{ id: string; nombre: string; cuotas: number; frecuencia: string; interesPct: string; inicialMinPct: string; montoMinimo: string; inicialTipo?: "PCT" | "FIJA"; inicialMinMonto?: string }[]>("/central/por-cobrar/planes");
+  /** Inicial mínima de un plan sobre lo que se financia: % o monto fijo */
+  const minimaDe = (p: { inicialMinPct: string; inicialTipo?: "PCT" | "FIJA"; inicialMinMonto?: string }, base: number) =>
+    p.inicialTipo === "FIJA" ? n(p.inicialMinMonto) : Math.ceil(base * n(p.inicialMinPct)) / 100;
   const [planVenta, setPlanVenta] = useState("");
   const [gNombre, setGNombre] = useState(""); const [gDoc, setGDoc] = useState(""); const [gTel, setGTel] = useState("");
   const [motivoCredito, setMotivoCredito] = useState("");
   const [prev, setPrev] = useState<PrevPlazos | null>(null);
   const [errPrev, setErrPrev] = useState("");
   const financiamiento = () => ({
-    planId: planVenta, inicial: n(inicial).toFixed(2),
+    planId: planVenta, inicial: n(inicial).toFixed(2), ...(parcial ? { lineas: idxFinanciados } : {}),
     garante: { nombre: gNombre.trim(), documento: gDoc.trim(), ...(gTel.trim() ? { telefono: gTel.trim() } : {}) },
     ...(motivoCredito.trim() ? { motivoExcepcion: motivoCredito.trim() } : {}),
   });
@@ -207,20 +217,21 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     let vivo = true;
     const t = setTimeout(async () => {
       try {
-        const r = await api<PrevPlazos>("/central/por-cobrar/plazos/previsualizar", { cuerpo: { clienteId: cliente.id, total: cot.total, financiamiento: financiamiento() } });
+        const r = await api<PrevPlazos>("/central/por-cobrar/plazos/previsualizar", { cuerpo: { clienteId: cliente.id, total: cot.total, financiamiento: financiamiento(),
+          ...(parcial ? { lineas: cot.lineas.map((l) => ({ total: l.total })) } : {}) } });
         if (vivo) { setPrev(r); setErrPrev(""); }
       } catch (e) { if (vivo) { setPrev(null); setErrPrev((e as Error).message); } }
     }, 350);
     return () => { vivo = false; clearTimeout(t); };
-  }, [aPlazos, planVenta, cliente?.id, cot?.total, inicial, gNombre, gDoc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aPlazos, planVenta, cliente?.id, cot?.total, inicial, gNombre, gDoc, sinFinanciar.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const planSel = planesVenta.datos?.find((p) => p.id === planVenta);
-  const inicialMinima = planSel && cot ? Math.ceil(n(cot.total) * n(planSel.inicialMinPct)) / 100 : 0;
+  const inicialMinima = planSel && cot ? minimaDe(planSel, baseFin) : 0;
   // Con un solo plan en el catálogo no hay nada que elegir: se deja puesto, con la inicial mínima, para vender en menos pasos
   useEffect(() => {
     const unico = planesVenta.datos?.length === 1 ? planesVenta.datos[0] : null;
     if (!aPlazos || !unico || planVenta) return;
     setPlanVenta(unico.id);
-    if (cot && !n(inicial)) setInicial((Math.ceil(n(cot.total) * n(unico.inicialMinPct)) / 100 || "").toString());
+    if (cot && !n(inicial)) setInicial((minimaDe(unico, baseFin) || "").toString());
   }, [aPlazos, planesVenta.datos, planVenta, cot?.total]); // eslint-disable-line react-hooks/exhaustive-deps
   const puedeEnviar = !!cajaSel && cajaSel.tipo !== "FACTURACION" && !modoUnico;
   // «Cobrar aquí» exige un turno de caja abierto en esta PC (modo una sola persona) o la caja de facturación sin punto de venta.
@@ -316,7 +327,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         ...(aPlazos ? { financiamiento: financiamiento() } : {}),
       } });
       void borrarBorrador();
-      setEnviada(`Venta #${r.numero} enviada a ${cajaSel?.caja ?? "la caja"}: el cajero la verá en «Por cobrar»${aPlazos ? ` y cobrará la inicial de ${rd(n(inicial))}` : ""}.`);
+      setEnviada(`Venta #${r.numero} enviada a ${cajaSel?.caja ?? "la caja"}: el cajero la verá en «Por cobrar»${aPlazos ? ` y cobrará ${contado > 0 ? `${rd(pagaHoy)} (contado + inicial)` : `la inicial de ${rd(pagaHoy)}`}` : ""}.`);
       setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
       setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
       ventaId.current = crypto.randomUUID();
@@ -407,11 +418,23 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                 <>
                   {!cliente && <p className="suave pequeno">Elija primero el cliente: el crédito se registra a su nombre.</p>}
                   <label className="campo"><span>Plan</span>
-                    <select value={planVenta} onChange={(e) => { setPlanVenta(e.target.value); const p = planesVenta.datos?.find((x) => x.id === e.target.value); if (p && cot && !n(inicial)) setInicial((Math.ceil(n(cot.total) * n(p.inicialMinPct)) / 100 || "").toString()); }}>
+                    <select value={planVenta} onChange={(e) => { setPlanVenta(e.target.value); const p = planesVenta.datos?.find((x) => x.id === e.target.value); if (p && cot && !n(inicial)) setInicial((minimaDe(p, baseFin) || "").toString()); }}>
                       <option value="">Elija el plan…</option>
                       {(planesVenta.datos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre} · {n(p.interesPct) > 0 ? `${n(p.interesPct)} % de interés` : "sin interés"}</option>)}
                     </select></label>
-                  <label className="campo"><span>Inicial (RD$){planSel && n(planSel.inicialMinPct) > 0 ? ` · mínimo ${n(planSel.inicialMinPct)} % = ${rd(inicialMinima)}` : ""}</span>
+                  {lineas.length > 1 && (
+                    <div className="campo"><span>Productos a financiar</span>
+                      {lineas.map((l, i) => (
+                        <label key={l.clave} className="interruptor" style={{ display: "flex" }}>
+                          <input type="checkbox" checked={!sinFinanciar.includes(l.clave)}
+                            onChange={(e) => setSinFinanciar((x) => (e.target.checked ? x.filter((k) => k !== l.clave) : [...x, l.clave]))} />
+                          <span>{l.nombre}{cot?.lineas[i] ? ` · ${rd(cot.lineas[i]!.total)}` : ""}</span>
+                        </label>
+                      ))}
+                      {parcial && <span className="suave pequeno">Se financia {rd(baseFin)}; lo demás ({rd(contado)}) se paga hoy de contado junto con la inicial.</span>}
+                    </div>
+                  )}
+                  <label className="campo"><span>Inicial (RD$){planSel && inicialMinima > 0 ? ` · mínimo ${planSel.inicialTipo === "FIJA" ? "" : `${n(planSel.inicialMinPct)} % = `}${rd(inicialMinima)}` : ""}</span>
                     <input className="numero" inputMode="decimal" value={inicial} onChange={(e) => setInicial(limpiar(e.target.value))} /></label>
                   <h4 style={{ margin: "8px 0 2px" }}>Garante</h4>
                   <label className="campo"><span>Nombre</span><input value={gNombre} maxLength={120} onChange={(e) => setGNombre(e.target.value)} /></label>
@@ -420,7 +443,9 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                   {errPrev && n(inicial) > 0 && planVenta && <p className="texto-alerta pequeno">{errPrev}</p>}
                   {prev && (
                     <div className="tv-fila-plazos">
-                      <div className="tv-fila"><span>{soloEnviar ? "Inicial (la cobra la caja)" : "Inicial (se cobra abajo)"}</span><b>{rd(prev.inicial)}</b></div>
+                      {n(prev.contado) > 0 && <div className="tv-fila"><span>De contado (no se financia)</span><span>{rd(prev.contado)}</span></div>}
+                      {n(prev.contado) > 0 && <div className="tv-fila"><span>Inicial</span><span>{rd(prev.inicialFinanciado)}</span></div>}
+                      <div className="tv-fila"><span>{n(prev.contado) > 0 ? (soloEnviar ? "Se paga hoy (lo cobra la caja)" : "Se paga hoy (se cobra abajo)") : soloEnviar ? "Inicial (la cobra la caja)" : "Inicial (se cobra abajo)"}</span><b>{rd(prev.inicial)}</b></div>
                       <div className="tv-fila"><span>Se financia</span><span>{rd(prev.financiado)}</span></div>
                       <div className="tv-fila"><span>{n(prev.plan.interesPct) > 0 ? `Interés ${n(prev.plan.interesPct)} %` : "Sin interés"}</span><span>{rd(prev.interes)}</span></div>
                       <div className="tv-fila"><span>{prev.plan.cuotas} cuotas de</span><b>{rd(prev.cuotaMonto)}</b></div>
@@ -586,7 +611,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         )}
         {(puedeEnviar || soloEnviar) && (
           <button className="boton nv-enviar" disabled={!puedeEnviar || !!problemaEnviar || guardando} title={problemaEnviar || undefined} onClick={enviar}>
-            {guardando ? "Enviando…" : aPlazos && n(inicial) > 0 ? `Enviar a caja · inicial ${rd(n(inicial))}` : "Enviar a caja"}
+            {guardando ? "Enviando…" : aPlazos && n(inicial) > 0 ? `Enviar a caja · ${contado > 0 ? "hoy" : "inicial"} ${rd(pagaHoy)}` : "Enviar a caja"}
           </button>
         )}
         <button className="boton" disabled={!lineas.length || guardando} onClick={() => void guardarBorrador()} title="Guarda la venta para terminarla después">Guardar borrador</button>

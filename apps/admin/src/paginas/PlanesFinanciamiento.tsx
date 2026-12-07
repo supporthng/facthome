@@ -7,12 +7,12 @@ import { Aviso, Encabezado, useDatos } from "../ui";
  * y el monto mínimo a financiar. Más la mora por atraso. Es el mismo catálogo que usa Cuentas por cobrar.
  * El interés es fijo sobre el monto financiado y se reparte en cuotas iguales.
  */
-interface Plan { id: string; nombre: string; cuotas: number; frecuencia: "SEMANAL" | "QUINCENAL" | "MENSUAL"; interesPct: string; inicialMinPct: string; montoMinimo: string; activo: boolean }
-interface Borrador { id: string | null; nombre: string; cuotas: string; frecuencia: Plan["frecuencia"]; interesPct: string; inicialMinPct: string; montoMinimo: string; activo: boolean }
+interface Plan { id: string; nombre: string; cuotas: number; frecuencia: "SEMANAL" | "QUINCENAL" | "MENSUAL"; interesPct: string; inicialMinPct: string; montoMinimo: string; inicialTipo: "PCT" | "FIJA"; inicialMinMonto: string; activo: boolean }
+interface Borrador { id: string | null; nombre: string; cuotas: string; frecuencia: Plan["frecuencia"]; interesPct: string; inicialMinPct: string; montoMinimo: string; inicialTipo: "PCT" | "FIJA"; inicialMinMonto: string; activo: boolean }
 
 const FREC: Record<Plan["frecuencia"], string> = { SEMANAL: "Semanal", QUINCENAL: "Quincenal", MENSUAL: "Mensual" };
 const POR_ANIO: Record<Plan["frecuencia"], number> = { SEMANAL: 52, QUINCENAL: 24, MENSUAL: 12 };
-const VACIO: Borrador = { id: null, nombre: "", cuotas: "", frecuencia: "MENSUAL", interesPct: "", inicialMinPct: "", montoMinimo: "", activo: true };
+const VACIO: Borrador = { id: null, nombre: "", cuotas: "", frecuencia: "MENSUAL", interesPct: "", inicialMinPct: "", montoMinimo: "", inicialTipo: "PCT", inicialMinMonto: "", activo: true };
 const decimal = (v: string) => v.replace(/[^\d.]/g, "");
 const redondeo = (v: number) => Math.round(v * 100) / 100;
 const duracion = (p: { cuotas: number; frecuencia: Plan["frecuencia"] }) => {
@@ -33,6 +33,7 @@ export function PlanesFinanciamiento() {
   const cuerpo = (x: Borrador) => ({
     nombre: x.nombre.trim(), cuotas: Number(x.cuotas), frecuencia: x.frecuencia, interesPct: Number(x.interesPct || 0),
     inicialMinPct: Number(x.inicialMinPct || 0), montoMinimo: Number(x.montoMinimo || 0), activo: x.activo,
+    inicialTipo: x.inicialTipo, inicialMinMonto: Number(x.inicialMinMonto || 0),
   });
   const guardar = async () => {
     if (!b) return;
@@ -44,7 +45,7 @@ export function PlanesFinanciamiento() {
   };
   const alternar = async (p: Plan) => {
     try {
-      await api(`/central/cxc/config/planes/${p.id}`, { metodo: "PUT", cuerpo: { nombre: p.nombre, cuotas: p.cuotas, frecuencia: p.frecuencia, interesPct: Number(p.interesPct), inicialMinPct: Number(p.inicialMinPct), montoMinimo: Number(p.montoMinimo), activo: !p.activo } });
+      await api(`/central/cxc/config/planes/${p.id}`, { metodo: "PUT", cuerpo: { nombre: p.nombre, cuotas: p.cuotas, frecuencia: p.frecuencia, interesPct: Number(p.interesPct), inicialMinPct: Number(p.inicialMinPct), montoMinimo: Number(p.montoMinimo), inicialTipo: p.inicialTipo, inicialMinMonto: Number(p.inicialMinMonto), activo: !p.activo } });
       cat.recargar();
     } catch (e) { setMsg({ t: (e as Error).message, tipo: "error" }); }
   };
@@ -83,11 +84,11 @@ export function PlanesFinanciamiento() {
                 <td className="der">{duracion(p)}</td>
                 <td>{FREC[p.frecuencia]}</td>
                 <td className="der"><b>{num(p.interesPct, 2)} %</b></td>
-                <td className="der">{num(p.inicialMinPct, 2)} %</td>
+                <td className="der">{p.inicialTipo === "FIJA" ? rd(p.inicialMinMonto) : `${num(p.inicialMinPct, 2)} %`}</td>
                 <td className="der">{Number(p.montoMinimo) > 0 ? rd(p.montoMinimo) : "—"}</td>
                 <td>{p.activo ? <span className="pastilla recibida">Activo</span> : <span className="pastilla">Inactivo</span>}</td>
                 <td className="der">{editar && <>
-                  <button className="boton chico" onClick={() => setB({ id: p.id, nombre: p.nombre, cuotas: String(p.cuotas), frecuencia: p.frecuencia, interesPct: String(Number(p.interesPct)), inicialMinPct: String(Number(p.inicialMinPct)), montoMinimo: String(Number(p.montoMinimo)), activo: p.activo })}>Editar</button>{" "}
+                  <button className="boton chico" onClick={() => setB({ id: p.id, nombre: p.nombre, cuotas: String(p.cuotas), frecuencia: p.frecuencia, interesPct: String(Number(p.interesPct)), inicialMinPct: String(Number(p.inicialMinPct)), montoMinimo: String(Number(p.montoMinimo)), inicialTipo: p.inicialTipo ?? "PCT", inicialMinMonto: String(Number(p.inicialMinMonto ?? 0)), activo: p.activo })}>Editar</button>{" "}
                   <button className="boton chico" onClick={() => alternar(p)}>{p.activo ? "Desactivar" : "Activar"}</button>
                 </>}</td>
               </tr>
@@ -108,7 +109,11 @@ export function PlanesFinanciamiento() {
           </div>
           <div className="fila-acciones" style={{ alignItems: "end", flexWrap: "wrap" }}>
             <label className="campo"><span>Interés total (%)</span><input inputMode="decimal" value={b.interesPct} onChange={(e) => setB({ ...b, interesPct: decimal(e.target.value) })} style={{ width: 110 }} /></label>
-            <label className="campo"><span>Inicial mínima (%)</span><input inputMode="decimal" value={b.inicialMinPct} onChange={(e) => setB({ ...b, inicialMinPct: decimal(e.target.value) })} style={{ width: 110 }} /></label>
+            <label className="campo"><span>Inicial mínima</span>
+              <select value={b.inicialTipo} onChange={(e) => setB({ ...b, inicialTipo: e.target.value as Borrador["inicialTipo"] })}><option value="PCT">% de lo financiado</option><option value="FIJA">Monto fijo</option></select></label>
+            {b.inicialTipo === "PCT"
+              ? <label className="campo"><span>Inicial mínima (%)</span><input inputMode="decimal" value={b.inicialMinPct} onChange={(e) => setB({ ...b, inicialMinPct: decimal(e.target.value) })} style={{ width: 110 }} /></label>
+              : <label className="campo"><span>Inicial mínima (RD$)</span><input inputMode="decimal" value={b.inicialMinMonto} onChange={(e) => setB({ ...b, inicialMinMonto: decimal(e.target.value) })} style={{ width: 130 }} /></label>}
             <label className="campo"><span>Monto mínimo a financiar</span><input inputMode="decimal" value={b.montoMinimo} onChange={(e) => setB({ ...b, montoMinimo: decimal(e.target.value) })} style={{ width: 150 }} /></label>
           </div>
           {Number(b.cuotas) > 0 && Number(b.interesPct) > 0 && (

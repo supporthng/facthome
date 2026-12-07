@@ -6,7 +6,9 @@ import { Aviso, useDatos } from "../ui";
 interface Cuota { numero: number; vence: string; monto: string; pagado: string; pendiente: string; estado: "PAGADA" | "PARCIAL" | "VENCIDA" | "PENDIENTE"; diasAtraso: number; moraDevengada: string; moraCobrada: string; moraPorCobrar: string }
 interface Plan {
   id: string; numero: number; contrato: string; nombre: string; capital: string; interesPct: string; interes: string; total: string; inicial: string; cuotas: number; frecuencia: string;
-  moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO" | "REFINANCIADO"; facturas?: string[] | null; ventaIds?: string[] | null; refinanciadoEn?: string | null; notas: string | null; creadoEn: string; ventaId: string | null; factura: string | null;
+  moraPct: string; diasGracia: number; estado: "ACTIVO" | "PAGADO" | "CANCELADO" | "REFINANCIADO"; facturas?: string[] | null; ventaIds?: string[] | null; refinanciadoEn?: string | null;
+  /** solo algunos productos financiados: lo pagado de contado y cuáles entran en el contrato */
+  contado?: string; productos?: { presentacionId: string | null; descripcion: string; cantidad: string; total: string }[] | null; notas: string | null; creadoEn: string; ventaId: string | null; factura: string | null;
   garanteNombre: string | null; garanteDocumento: string | null; garanteTelefono: string | null;
   calendario: Cuota[]; pagado: string; pendiente: string; moraPorCobrar: string; vencidas: number;
 }
@@ -181,6 +183,7 @@ function TablaAmortizacion({ plan, empresa, cliente, onCerrar }: { plan: Plan; e
             {cliente?.telefono && <div><span className="suave">Teléfono:</span> {cliente.telefono}</div>}
             <div><span className="suave">Fecha:</span> {new Date(plan.creadoEn).toLocaleDateString("es-DO", { timeZone: "America/Santo_Domingo" })}</div>
             {plan.facturas && plan.facturas.length > 1 ? <div><span className="suave">Facturas:</span> {plan.facturas.join(", ")}</div> : plan.factura && <div><span className="suave">Factura:</span> {plan.factura}</div>}
+            {Number(plan.contado ?? 0) > 0 && <div><span className="suave">Pagado de contado (no financiado):</span> {rd(plan.contado!)}</div>}
             {Number(plan.inicial) > 0 && <div><span className="suave">Inicial pagada:</span> {rd(plan.inicial)}</div>}
             <div><span className="suave">Financiado:</span> {rd(plan.capital)}</div>
             <div><span className="suave">Interés fijo:</span> {plan.interesPct}% · {rd(plan.interes)}</div>
@@ -189,6 +192,15 @@ function TablaAmortizacion({ plan, empresa, cliente, onCerrar }: { plan: Plan; e
             {Number(plan.moraPct) > 0 && <div><span className="suave">Mora:</span> {plan.moraPct}% mensual sobre la cuota vencida{plan.diasGracia ? ` después de ${plan.diasGracia} días de gracia` : ""}</div>}
             {plan.garanteNombre && <div><span className="suave">Garante:</span> {plan.garanteNombre}{plan.garanteDocumento ? ` · ${plan.garanteDocumento}` : ""}{plan.garanteTelefono ? ` · ${plan.garanteTelefono}` : ""}</div>}
           </div>
+          {plan.productos && plan.productos.length > 0 && (
+            <>
+              <b>Productos financiados</b>
+              <table className="tabla" style={{ marginBottom: 10 }}>
+                <thead><tr><th>Producto</th><th className="der">Cant.</th><th className="der">Total</th></tr></thead>
+                <tbody>{plan.productos.map((x, i) => <tr key={i}><td>{x.descripcion}</td><td className="der">{Number(x.cantidad)}</td><td className="der">{rd(x.total)}</td></tr>)}</tbody>
+              </table>
+            </>
+          )}
           <table className="tabla">
             <thead><tr><th>Cuota</th><th>Vence</th><th className="der">Capital</th><th className="der">Interés</th><th className="der">Cuota</th><th className="der">Saldo</th></tr></thead>
             <tbody>{filas.map((f) => (

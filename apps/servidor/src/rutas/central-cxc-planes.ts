@@ -48,23 +48,25 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
 
   app.get("/central/cxc/config/planes", async (req) => {
     const r = await pool.query(
-      `SELECT id, nombre, cuotas, frecuencia, interes_pct::text AS "interesPct", inicial_min_pct::text AS "inicialMinPct", monto_minimo::text AS "montoMinimo", activo FROM cxc_planes_catalogo WHERE empresa_id = $1 ORDER BY activo DESC, cuotas, nombre`, [empresaDe(req)]);
+      `SELECT id, nombre, cuotas, frecuencia, interes_pct::text AS "interesPct", inicial_min_pct::text AS "inicialMinPct", monto_minimo::text AS "montoMinimo", inicial_tipo AS "inicialTipo", inicial_min_monto::text AS "inicialMinMonto", activo FROM cxc_planes_catalogo WHERE empresa_id = $1 ORDER BY activo DESC, cuotas, nombre`, [empresaDe(req)]);
     return r.rows;
   });
-  const PlanCatalogo = z.object({ nombre: z.string().trim().min(2).max(60), cuotas: z.number().int().min(1).max(60), frecuencia: FRECUENCIA, interesPct: z.number().min(0).max(300), inicialMinPct: z.number().min(0).max(100).optional(), montoMinimo: z.number().min(0).max(100000000).optional(), activo: z.boolean().default(true) });
+  const PlanCatalogo = z.object({ nombre: z.string().trim().min(2).max(60), cuotas: z.number().int().min(1).max(60), frecuencia: FRECUENCIA, interesPct: z.number().min(0).max(300), inicialMinPct: z.number().min(0).max(100).optional(), montoMinimo: z.number().min(0).max(100000000).optional(), activo: z.boolean().default(true),
+    /** Inicial mínima: % de lo financiado (PCT) o monto fijo (FIJA) */
+    inicialTipo: z.enum(["PCT", "FIJA"]).optional(), inicialMinMonto: z.number().min(0).max(100000000).optional() });
   app.post("/central/cxc/config/planes", async (req, rep) => {
     const b = PlanCatalogo.parse(req.body);
     const id = uuidv7();
-    await pool.query("INSERT INTO cxc_planes_catalogo (id, empresa_id, nombre, cuotas, frecuencia, interes_pct, activo, inicial_min_pct, monto_minimo) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-      [id, empresaDe(req), b.nombre, b.cuotas, b.frecuencia, b.interesPct, b.activo, b.inicialMinPct ?? 0, b.montoMinimo ?? 0]);
+    await pool.query("INSERT INTO cxc_planes_catalogo (id, empresa_id, nombre, cuotas, frecuencia, interes_pct, activo, inicial_min_pct, monto_minimo, inicial_tipo, inicial_min_monto) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+      [id, empresaDe(req), b.nombre, b.cuotas, b.frecuencia, b.interesPct, b.activo, b.inicialMinPct ?? 0, b.montoMinimo ?? 0, b.inicialTipo ?? "PCT", b.inicialMinMonto ?? 0]);
     rep.code(201);
     return { id };
   });
   app.put("/central/cxc/config/planes/:id", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const b = PlanCatalogo.parse(req.body);
-    const r = await pool.query("UPDATE cxc_planes_catalogo SET nombre=$3, cuotas=$4, frecuencia=$5, interes_pct=$6, activo=$7, inicial_min_pct=COALESCE($8, inicial_min_pct), monto_minimo=COALESCE($9, monto_minimo) WHERE id=$1 AND empresa_id=$2",
-      [id, empresaDe(req), b.nombre, b.cuotas, b.frecuencia, b.interesPct, b.activo, b.inicialMinPct ?? null, b.montoMinimo ?? null]);
+    const r = await pool.query("UPDATE cxc_planes_catalogo SET nombre=$3, cuotas=$4, frecuencia=$5, interes_pct=$6, activo=$7, inicial_min_pct=COALESCE($8, inicial_min_pct), monto_minimo=COALESCE($9, monto_minimo), inicial_tipo=COALESCE($10, inicial_tipo), inicial_min_monto=COALESCE($11, inicial_min_monto) WHERE id=$1 AND empresa_id=$2",
+      [id, empresaDe(req), b.nombre, b.cuotas, b.frecuencia, b.interesPct, b.activo, b.inicialMinPct ?? null, b.montoMinimo ?? null, b.inicialTipo ?? null, b.inicialMinMonto ?? null]);
     if (!r.rowCount) throw new ErrorNegocio("Plan no encontrado", 404);
     return { ok: true };
   });
@@ -211,7 +213,7 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     await refrescarEstado(pool, clienteId);
     const ps = await pool.query(
       `SELECT p.id, p.numero, p.cliente_id, p.venta_id, p.nombre, p.capital::text, p.interes_pct::text AS "interesPct", p.interes::text, p.total::text, p.cuotas, p.frecuencia,
-              p.mora_pct::text, p.mora_pct::text AS "moraPct", p.dias_gracia, p.dias_gracia AS "diasGracia", p.inicial::text,
+              p.mora_pct::text, p.mora_pct::text AS "moraPct", p.dias_gracia, p.dias_gracia AS "diasGracia", p.inicial::text, p.contado::text, p.productos,
               p.estado, p.notas, p.creado_en, p.creado_en AS "creadoEn", p.venta_id AS "ventaId", p.garante_nombre AS "garanteNombre", p.garante_documento AS "garanteDocumento",
               p.garante_telefono AS "garanteTelefono", COALESCE(d.encf, v.numero_documento) AS factura, to_char(v.creado_en AT TIME ZONE 'America/Santo_Domingo','YYYY-MM-DD') AS "facturaFecha",
               (SELECT array_agg(COALESCE(d2.encf, v2.numero_documento, v2.numero_interno::text) ORDER BY v2.creado_en) FROM cxc_plan_facturas pf JOIN ventas v2 ON v2.id = pf.venta_id
