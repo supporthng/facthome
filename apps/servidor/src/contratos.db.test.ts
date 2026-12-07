@@ -147,4 +147,18 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(centavos(nuevo.pendiente)).toBe(centavos(nuevo.total));
     expect(centavos(await saldoCliente())).toBe(centavos(nuevo.total));
   });
+
+  it("la cartera de contratos cuadra con los contratos activos y espera cobrar todas sus cuotas", async () => {
+    const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");
+    const k = ok(await pedir("GET", "/central/cxc/cartera-contratos"));
+    expect(k.resumen.contratos).toBe(activos.length);
+    const debe = activos.reduce((a, x) => a + centavos(x.pendiente), 0);
+    expect(centavos(k.resumen.pendiente)).toBe(debe);
+    expect(centavos(k.resumen.tramos.alDia.monto)).toBe(debe); // nada vencido todavía
+    // lo que se espera cobrar (6 meses + lo de después) es todo lo que deben
+    const esperado = k.meses.reduce((a: number, m: { monto: string }) => a + centavos(m.monto), 0) + centavos(k.masAdelante);
+    expect(esperado).toBe(debe);
+    expect(k.ultimos30.REFINANCIADO.contratos).toBe(1);
+    expect(k.ultimos30.PAGADO.contratos).toBe(1);
+  });
 });
