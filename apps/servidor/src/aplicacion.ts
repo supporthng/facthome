@@ -111,9 +111,10 @@ export async function crearApp() {
     },
   });
 
-  await app.register(cors, { origin: true });
+  const origenes = new Set((process.env.CORS_ORIGENES ?? "").split(",").map(s => s.trim()).filter(Boolean));
+  await app.register(cors, { origin: (origin, cb) => cb(null, !origin || origenes.has(origin)) });
   // Cabeceras de seguridad y límite de peticiones por dirección (solo donde llega internet)
-  protegerWeb(app, { limitar: () => config.modo === "portal" || tunelActivo() });
+  protegerWeb(app, { limitar: () => !!process.env.VERCEL || config.modo === "portal" || tunelActivo() });
 
   // Compresión de las respuestas (JSON, texto): el catálogo de una tienda pasa de megabytes a unos cientos de KB
   // y la caja lo recibe mucho antes, aunque la red sea lenta o esté ocupada.
@@ -422,7 +423,7 @@ function causaBase(e: Error & { code?: string }): string {
     default:
       return /timeout/i.test(e.message)
         ? "La base no respondió a tiempo. En Vercel use la conexión 'Transaction pooler' de Supabase (puerto 6543)."
-        : e.message;
+        : "No se pudo conectar a la base de datos. Consulte los registros privados.";
   }
 }
 
