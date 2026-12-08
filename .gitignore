@@ -12,3 +12,18 @@ clave-respaldo.key
 __pycache__/
 *.pyc
 apps/verificador-windows/MicrosoftEdgeWebview2Setup.exe
+
+# Secretos y archivos locales
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.p12
+*.pfx
+*.pem
+*.key
+*.dump
+*.backup
+.vercel/
+*.log
+coverage/
