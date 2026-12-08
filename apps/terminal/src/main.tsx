@@ -3,7 +3,7 @@ import { Component, StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { PantallaCliente } from "./PantallaCliente";
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/plus-jakarta-sans"; // letra de la marca, incluida en la app (funciona sin internet)
 import "./estilos.css";
 import { aplicarTema, iniciarEscala } from "./escala";
 

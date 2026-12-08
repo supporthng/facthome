@@ -18,7 +18,7 @@
   --cobrar: #b44d27;
   --cobrar-hover: #8f3a1c;
   --radio: 12px;
-  font-family: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--texto);
   background: var(--fondo);
