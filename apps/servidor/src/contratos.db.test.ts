@@ -405,6 +405,21 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(JSON.stringify(r.cuerpo)).toMatch(/Correo y envíos|correo/);
   });
 
+  it("el resumen comercial mide el período contra el anterior, y el comparador da precio de contado y planes", async () => {
+    const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+    const r = ok(await pedir("GET", `/central/estadisticas/comercial?desde=${hoy.slice(0, 8)}01&hasta=${hoy}`));
+    expect(r.ventas.facturas).toBeGreaterThan(0);
+    expect(r.contratos.nuevos).toBeGreaterThan(0);
+    expect(r.solicitudes.recibidas).toBeGreaterThanOrEqual(r.solicitudes.aprobadas);
+    expect(r.anterior.hasta < r.desde).toBe(true);
+    const mal = await pedir("GET", `/central/estadisticas/comercial?desde=${hoy}&hasta=2020-01-01`);
+    expect(mal.estado).toBe(400);
+    const c = ok(await pedir("GET", `/central/ventas/comparador?sucursalId=${D.sucursal}&q=SAL`));
+    expect(c.productos.length).toBeGreaterThan(0);
+    expect(Number(c.productos[0].precio)).toBeGreaterThan(0);
+    expect(c.planes.length).toBeGreaterThan(0);
+  });
+
   it("el centro de cobranzas cuenta la cartera activa completa y arma la cola de lo vencido", async () => {
     const r = ok(await pedir("GET", "/central/cobranza/centro"));
     const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");
