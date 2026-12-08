@@ -77,14 +77,16 @@ export async function rutasCentralCxp(app: FastifyInstance) {
     };
   });
 
-  /** Detalle de un proveedor: facturas pendientes (la más vieja primero), las pagadas de los últimos 90 días y sus pagos */
+  /** Detalle de un proveedor: facturas pendientes (la más vieja primero), las que terminó de pagar en los últimos 90 días y sus pagos */
   app.get("/central/cxp/proveedores/:id", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const empresaId = empresaDe(req), permitidas = sucursalesDe(req);
     const pv = (await pool.query("SELECT id, nombre, rnc, telefono, dias_credito AS \"diasCredito\" FROM proveedores WHERE id = $1 AND empresa_id = $2", [id, empresaId])).rows[0];
     if (!pv) throw new ErrorNegocio("No existe ese proveedor", 404);
     const pendientes = (await pool.query(`${FACT} AND f.proveedor_id = $3 AND f.pendiente > 0 ORDER BY f.vence, f.fecha_factura`, [empresaId, permitidas, id])).rows;
-    const pagadas = (await pool.query(`${FACT} AND f.proveedor_id = $3 AND f.pendiente <= 0 AND f.fecha_factura >= CURRENT_DATE - 90 ORDER BY f.fecha_factura DESC LIMIT 50`, [empresaId, permitidas, id])).rows;
+    const pagadas = (await pool.query(`${FACT} AND f.proveedor_id = $3 AND f.pendiente <= 0
+         AND EXISTS (SELECT 1 FROM cxp_aplicaciones a JOIN cxp_pagos p ON p.id = a.pago_id WHERE a.compra_id = f.compra_id AND NOT p.anulado AND p.fecha >= CURRENT_DATE - 90)
+       ORDER BY f.fecha_factura DESC LIMIT 50`, [empresaId, permitidas, id])).rows;
     const pagos = (await pool.query(
       `SELECT p.id, p.numero, to_char(p.fecha,'YYYY-MM-DD') AS fecha, p.monto::text, p.forma, p.referencia, p.notas, p.anulado, p.motivo_anulacion AS "motivoAnulacion",
               u.nombre AS usuario, p.creado_en AS "creadoEn",
