@@ -538,7 +538,7 @@ export async function rutasCentralProductos(app: FastifyInstance) {
     const [impuestos, categorias, proveedores, listas, empresa] = await Promise.all([
       pool.query(`SELECT id, nombre, tipo, tasa::float AS tasa FROM impuestos WHERE empresa_id = $1 AND tipo = 'ITBIS' ORDER BY tasa DESC`, [e]),
       pool.query(`SELECT id, nombre, color, icono FROM categorias WHERE empresa_id = $1 ORDER BY orden, nombre`, [e]),
-      pool.query(`SELECT id, nombre, rnc FROM proveedores WHERE empresa_id = $1 AND activo ORDER BY nombre`, [e]),
+      pool.query(`SELECT id, nombre, rnc, dias_credito AS "diasCredito" FROM proveedores WHERE empresa_id = $1 AND activo ORDER BY nombre`, [e]),
       pool.query(`SELECT nivel, nombre, descuento_pct::float AS "descuentoPct" FROM listas_precio WHERE empresa_id = $1 AND nivel IS NOT NULL ORDER BY nivel`, [e]),
       pool.query(`SELECT precios_por_sucursal AS "preciosPorSucursal" FROM empresas WHERE id = $1`, [e]),
     ]);

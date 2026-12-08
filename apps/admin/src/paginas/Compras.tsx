@@ -290,7 +290,7 @@ export function BuscadorLinea({ onElegir, inputRef }: { onElegir: (presentacionI
 /* ---------- Nueva compra ---------- */
 function NuevaCompra({ onCerrar, onRegistrada, borrador }: { onCerrar: () => void; onRegistrada: () => void; borrador: { id: string; datos: any } | null }) {
   const { sucursales, productos } = useCatalogo();
-  const aux = useDatos<{ proveedores: { id: string; nombre: string; rnc: string | null }[] }>("/central/productos-auxiliares");
+  const aux = useDatos<{ proveedores: { id: string; nombre: string; rnc: string | null; diasCredito?: number }[] }>("/central/productos-auxiliares");
   // Ubicación en el almacén (estante › nivel › posición): si el almacén tiene ubicaciones, se elige al recibir
   const [todasUbic, setTodasUbic] = useState<{ id: string; almacenId: string; estante: string; nivel: number; posicion: string; activo: boolean }[]>([]);
   useEffect(() => { api<typeof todasUbic>("/central/ubicaciones").then(setTodasUbic).catch(() => {}); }, []);
@@ -634,7 +634,12 @@ function NuevaCompra({ onCerrar, onRegistrada, borrador }: { onCerrar: () => voi
         <label className="campo"><span>Condición</span>
           <span className="segmentos">
             <button type="button" className={cab.condicion === "CONTADO" ? "activo" : ""} onClick={() => setCab({ ...cab, condicion: "CONTADO" })}>Contado</button>
-            <button type="button" className={cab.condicion === "CREDITO" ? "activo" : ""} onClick={() => setCab({ ...cab, condicion: "CREDITO" })}>Crédito</button>
+            <button type="button" className={cab.condicion === "CREDITO" ? "activo" : ""} onClick={() => {
+              // el vencimiento sale del plazo habitual del proveedor (Cuentas por pagar), si lo tiene
+              const dias = aux.datos?.proveedores.find((x) => x.id === cab.proveedorId)?.diasCredito ?? 0;
+              const vence = !cab.venceEn && dias > 0 && cab.fechaFactura ? new Date(Date.parse(cab.fechaFactura + "T00:00:00Z") + dias * 86400e3).toISOString().slice(0, 10) : cab.venceEn;
+              setCab({ ...cab, condicion: "CREDITO", venceEn: vence });
+            }}>Crédito</button>
           </span>
         </label>
         {cab.condicion === "CREDITO" && <label className="campo"><span>Vence</span><input type="date" value={cab.venceEn} min={cab.fechaFactura} onChange={(e) => setCab({ ...cab, venceEn: e.target.value })} /></label>}

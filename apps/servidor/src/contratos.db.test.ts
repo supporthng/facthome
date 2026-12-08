@@ -420,6 +420,40 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(c.planes.length).toBeGreaterThan(0);
   });
 
+  it("cuentas por pagar: la compra a crédito queda pendiente, el pago se reparte de la más vieja a la más nueva y anularlo la devuelve", async () => {
+    const pv = ok(await pedir("POST", "/central/proveedores", { nombre: "Proveedor de prueba CxP", rnc: null, telefono: null }));
+    ok(await pedir("PUT", `/central/cxp/proveedores/${pv.id}/dias-credito`, { dias: 30 }));
+    const compra = async (fecha: string, vence: string, costo: string) => ok(await pedir("POST", "/central/compras", {
+      sucursalId: D.sucursal, proveedorId: pv.id, numeroFactura: `F-${fecha}`, fechaFactura: fecha, condicion: "CREDITO", venceEn: vence,
+      items: [{ presentacionId: sofa, cantidad: "1", costoUnitario: costo }] }));
+    const vieja = await compra("2026-01-05", "2026-02-04", "10000.00");
+    const nueva = await compra("2026-02-10", "2099-03-12", "5000.00");
+    const det = ok(await pedir("GET", `/central/cxp/proveedores/${pv.id}`));
+    expect(det.proveedor.diasCredito).toBe(30);
+    expect(det.pendientes.map((f: { compraId: string }) => f.compraId)).toEqual([vieja.id, nueva.id]);
+    const totalVieja = Number(det.pendientes[0].pendiente);
+    expect(det.pendientes[0].diasAtraso).toBeGreaterThan(0);
+    const resumen = ok(await pedir("GET", "/central/cxp"));
+    expect(resumen.proveedores.some((p: { proveedorId: string }) => p.proveedorId === pv.id)).toBe(true);
+    expect(Number(resumen.totales.vencido)).toBeGreaterThanOrEqual(totalVieja);
+    // sin referencia no se acepta una transferencia; tampoco pagar más de lo que se debe
+    expect((await pedir("POST", "/central/cxp/pagos", { proveedorId: pv.id, forma: "TRANSFERENCIA", monto: "100.00" })).estado).toBe(400);
+    expect((await pedir("POST", "/central/cxp/pagos", { proveedorId: pv.id, forma: "EFECTIVO", monto: "999999.00" })).estado).toBe(400);
+    const abono = (totalVieja + 1000).toFixed(2);
+    const p1 = ok(await pedir("POST", "/central/cxp/pagos", { proveedorId: pv.id, forma: "CHEQUE", referencia: "000123", monto: abono }));
+    expect(p1.aplicaciones).toEqual([{ compraId: vieja.id, monto: totalVieja.toFixed(2) }, { compraId: nueva.id, monto: "1000.00" }]);
+    const p2 = ok(await pedir("POST", "/central/cxp/pagos", { proveedorId: pv.id, forma: "EFECTIVO", aplicaciones: [{ compraId: nueva.id, monto: "500.00" }] }));
+    expect(p2.numero).toBe(p1.numero + 1);
+    let d2 = ok(await pedir("GET", `/central/cxp/proveedores/${pv.id}`));
+    expect(d2.pendientes.map((f: { compraId: string }) => f.compraId)).toEqual([nueva.id]);
+    expect(d2.pagadas.map((f: { compraId: string }) => f.compraId)).toContain(vieja.id);
+    ok(await pedir("POST", `/central/cxp/pagos/${p1.id}/anular`, { motivo: "Cheque devuelto" }));
+    d2 = ok(await pedir("GET", `/central/cxp/proveedores/${pv.id}`));
+    expect(d2.pendientes.map((f: { compraId: string }) => f.compraId)).toEqual([vieja.id, nueva.id]);
+    expect(d2.pagos.find((x: { id: string }) => x.id === p1.id).anulado).toBe(true);
+    expect((await pedir("POST", `/central/cxp/pagos/${p1.id}/anular`, { motivo: "otra vez" })).estado).toBe(404);
+  });
+
   it("el centro de cobranzas cuenta la cartera activa completa y arma la cola de lo vencido", async () => {
     const r = ok(await pedir("GET", "/central/cobranza/centro"));
     const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");

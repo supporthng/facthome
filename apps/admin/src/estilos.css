@@ -1965,3 +1965,35 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .rc-detalle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 16px; padding: 12px; border-radius: 12px; background: var(--fondo); }
 .rc-detalle div { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; } .rc-detalle span { color: var(--suave); } .rc-detalle b { font-variant-numeric: tabular-nums; }
 .rc-sim-pie { display: flex; gap: 8px; padding: 14px 16px 16px; } .rc-sim-pie .boton { flex: 1; text-align: center; justify-content: center; }
+
+/* ===== Cuentas por pagar ===== */
+.cp-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.cp-ind { display: flex; flex-direction: column; gap: 2px; padding: 16px; border-radius: 16px; border: 1px solid var(--borde); background: var(--panel); }
+.cp-ind span { font-size: 13px; font-weight: 700; } .cp-ind b { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; } .cp-ind small { font-size: 12.5px; color: var(--suave); }
+.cp-ind.rojo b { color: var(--error); } .cp-ind.ambar b { color: #8a5a00; }
+.cp-antiguedad { margin-bottom: 16px; } .cp-antiguedad h2 { margin: 0 0 12px; }
+.cp-barra-ant { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--fondo); }
+.cp-barra-ant div { height: 100%; }
+.t0 { background: #1e7a3c; } .t1 { background: #e9a23b; } .t2 { background: #d9772f; } .t3 { background: #c62828; } .t4 { background: #0f2744; }
+.cp-ant-leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; }
+.cp-ant-leyenda span { display: inline-flex; align-items: center; gap: 6px; } .cp-ant-leyenda i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.cp-ant-leyenda b { font-variant-numeric: tabular-nums; }
+.cp-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .cp-cols { grid-template-columns: minmax(0, 1fr); } }
+.cp-cols h2 { margin: 0 0 10px; }
+.cp-chip { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.cp-chip.verde { background: #e6f4ea; color: #1e7a3c; } .cp-chip.ambar { background: #fff4db; color: #8a5a00; } .cp-chip.rojo { background: #fdecec; color: #c62828; }
+.cp-proximas { list-style: none; margin: 0; padding: 0; }
+.cp-proximas li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--borde); font-size: 13.5px; }
+.cp-proximas li > b { text-align: right; font-variant-numeric: tabular-nums; } .cp-proximas li .cp-chip { justify-self: end; }
+.cp-det-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.cp-det-total { display: flex; flex-direction: column; align-items: flex-end; } .cp-det-total small { color: var(--suave); } .cp-det-total b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cp-pago { margin: 10px 0; display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--primario); }
+.cp-anulado td { opacity: .6; text-decoration: line-through; } .cp-anulado td:first-child, .cp-anulado td:last-child { text-decoration: none; }
+.cp-comprobante h3 { margin-top: 0; } .cp-comprobante p { margin: 6px 0; }
+.cp-firmas { display: flex; gap: 40px; margin-top: 48px; } .cp-firmas div { flex: 1; border-top: 1px solid currentColor; padding-top: 4px; text-align: center; font-size: 13px; }
+@media print {
+  body:has(.cp-imprimible) * { visibility: hidden; }
+  .cp-comprobante, .cp-comprobante * { visibility: visible; }
+  .cp-comprobante { position: fixed; inset: 0; padding: 24px; background: #fff; color: #000; }
+}

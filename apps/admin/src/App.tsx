@@ -14,6 +14,7 @@ const Pedidos = lazy(() => import("./paginas/Pedidos").then((m) => ({ default: m
 const ConsultaExistencias = lazy(() => import("./paginas/ConsultaExistencias").then((m) => ({ default: m.ConsultaExistencias })));
 const PorCobrarTodas = lazy(() => import("./paginas/PorCobrarTodas").then((m) => ({ default: m.PorCobrarTodas })));
 const Vender = lazy(() => import("./paginas/Vender").then((m) => ({ default: m.Vender })));
+const CuentasPorPagar = lazy(() => import("./paginas/CuentasPorPagar").then((m) => ({ default: m.CuentasPorPagar })));
 const ResumenComercial = lazy(() => import("./paginas/ResumenComercial").then((m) => ({ default: m.ResumenComercial })));
 const CentroCobranzas = lazy(() => import("./paginas/CentroCobranzas").then((m) => ({ default: m.CentroCobranzas })));
 const Series = lazy(() => import("./paginas/Series").then((m) => ({ default: m.Series })));
@@ -132,8 +133,9 @@ const SECCIONES = [
   { id: "atrasados", titulo: "Clientes atrasados", grupo: "Área de cobranzas", C: ClientesAtrasados, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
   { id: "mora", titulo: "Mora y recuperación", grupo: "Área de cobranzas", C: MoraRecuperacion, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
   { id: "recibos", titulo: "Recibos de ingreso", grupo: "Área de cobranzas", C: RecibosIngreso, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
-  { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas y caja", C: Cierres, i: "caja", p: ["admin.cierres"] },
-  { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas y caja", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
+  { id: "cxp", titulo: "Cuentas por pagar", grupo: "Finanzas", C: CuentasPorPagar, i: "compras", p: ["admin.cxp"] },
+  { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas", C: Cierres, i: "caja", p: ["admin.cierres"] },
+  { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
   { id: "fiscal", titulo: "Facturación electrónica", grupo: "Fiscal (DGII)", C: Fiscal, i: "fiscal", p: ["admin.fiscal"] },
   { id: "ncf", titulo: "Comprobantes (NCF)", grupo: "Fiscal (DGII)", C: ComprobantesNcf, i: "fiscal", p: ["admin.fiscal"] },
   { id: "impuestos", titulo: "Planilla de impuestos", grupo: "Fiscal (DGII)", C: Impuestos, i: "fiscal", p: ["admin.fiscal"] },
@@ -255,6 +257,7 @@ const DESCRIPCION: Record<string, string> = {
   licencia: "Plan, vigencia y activación de FactHome",
   actualizaciones: "Nuevas versiones del sistema",
   "resumen-comercial": "Ventas, cotizaciones y crédito del período, embudos y comparador de planes para el cliente",
+  cxp: "Lo que se debe a cada proveedor, vencimientos y pagos con comprobante",
   "centro-cobranzas": "Cola de gestión por prioridad, promesas, cartera por estado y vencimientos",
   clientes: "Empresas, licencias y sus instalaciones",
 };
@@ -267,7 +270,7 @@ const GRUPOS: Record<string, { slug: string; i: NombreIcono; color: string; d: s
   "Inventario y compras": { slug: "inventario", i: "productos", color: "#2563eb", d: "Productos, existencias, compras, traspasos y precios" },
   "Logística y entregas": { slug: "logistica", i: "traspasos", color: "#0891b2", d: "Entregas a domicilio con sus choferes" },
   "Servicio posventa": { slug: "posventa", i: "ticket", color: "#db2777", d: "Servicio técnico, series y garantías" },
-  "Finanzas y caja": { slug: "finanzas", i: "caja", color: "#65a30d", d: "Cierres de caja, retiros y gastos" },
+  "Finanzas": { slug: "finanzas", i: "caja", color: "#65a30d", d: "Cuentas por pagar a proveedores, cierres de caja, retiros y gastos" },
   "Fiscal (DGII)": { slug: "fiscal", i: "fiscal", color: "#4f46e5", d: "Facturación electrónica, NCF, impuestos y padrón de la DGII" },
   "Reportes": { slug: "reportes", i: "reportes", color: "#0891b2", d: "Estadísticas, ventas por vendedor y todos los informes" },
   "Administración": { slug: "administracion", i: "ajustes", color: "#475569", d: "Empresa, sucursales, usuarios, equipos, seguridad, respaldos y licencia" },
