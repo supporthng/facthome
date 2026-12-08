@@ -12,7 +12,13 @@ import { promisify } from "node:util";
  * funcionan igual en Vercel (muchas instancias) y en el servidor local.
  */
 const scrypt = promisify(scryptCb) as (clave: string, sal: Buffer, largo: number) => Promise<Buffer>;
-const secreto = () => process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "facthome-desarrollo-cambiar-en-produccion";
+const secreto = () => {
+  const valor = process.env.SESION_SECRETO ?? process.env.PIN_SECRETO;
+  if (process.env.VERCEL && (!valor || valor.trim().length < 32 || valor === "facthome-desarrollo-cambiar-en-produccion")) {
+    throw new Error("Configure un secreto de sesión de al menos 32 caracteres en Vercel.");
+  }
+  return valor ?? "facthome-desarrollo-cambiar-en-produccion";
+};
 
 // --------------------------------------------------------------- Contraseñas
 export async function hashClave(clave: string) {
