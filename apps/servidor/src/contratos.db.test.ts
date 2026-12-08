@@ -454,6 +454,50 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect((await pedir("POST", `/central/cxp/pagos/${p1.id}/anular`, { motivo: "otra vez" })).estado).toBe(404);
   });
 
+  it("bancos: saldo con movimientos, transferencia entre cuentas, pago a proveedor desde una cuenta y anulaciones", async () => {
+    const op = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco de prueba", nombre: "Operaciones prueba", tipo: "CORRIENTE", saldoInicial: "100000.00", fechaSaldoInicial: "2026-01-01" }));
+    const ah = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco de prueba", nombre: "Ahorros prueba", tipo: "AHORROS", saldoInicial: "0" }));
+    expect((await pedir("POST", "/central/bancos/cuentas", { banco: "Otro", nombre: "operaciones PRUEBA" })).estado).toBe(400);
+    const usd = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco de prueba", nombre: "Dólares prueba", moneda: "USD" }));
+    const saldo = async (id: string) => Number((ok(await pedir("GET", "/central/bancos/cuentas")) as { id: string; saldo: string }[]).find((c) => c.id === id)!.saldo);
+    ok(await pedir("POST", "/central/bancos/movimientos", { cuentaId: op.id, tipo: "DEPOSITO", monto: "25000.00", referencia: "DEP-1" }));
+    ok(await pedir("POST", "/central/bancos/movimientos", { cuentaId: op.id, tipo: "CARGO", monto: "350.00", descripcion: "Comisión" }));
+    expect((await pedir("POST", "/central/bancos/movimientos", { cuentaId: op.id, tipo: "AJUSTE", monto: "10.00" })).estado).toBe(400);
+    expect(await saldo(op.id)).toBe(124650);
+    const t = ok(await pedir("POST", "/central/bancos/transferencias", { desdeId: op.id, haciaId: ah.id, monto: "20000.00" }));
+    expect(await saldo(op.id)).toBe(104650);
+    expect(await saldo(ah.id)).toBe(20000);
+    expect((await pedir("POST", "/central/bancos/transferencias", { desdeId: op.id, haciaId: usd.id, monto: "1.00" })).estado).toBe(400);
+    const movs = ok(await pedir("GET", `/central/bancos/cuentas/${op.id}/movimientos?desde=2026-01-01`));
+    expect(movs.saldoAntes).toBe("100000.00");
+    expect(movs.saldoDespues).toBe("104650.00");
+    const pata = movs.movimientos.find((m: { transferenciaId: string | null }) => m.transferenciaId === t.transferenciaId);
+    ok(await pedir("POST", `/central/bancos/movimientos/${pata.id}/anular`, { motivo: "Prueba: se anula la transferencia" }));
+    expect(await saldo(op.id)).toBe(124650);
+    expect(await saldo(ah.id)).toBe(0);
+    // pago a proveedor que sale de la cuenta, y al anularlo vuelve
+    const pv = ok(await pedir("POST", "/central/proveedores", { nombre: "Proveedor de prueba bancos", rnc: null, telefono: null }));
+    ok(await pedir("POST", "/central/compras", { sucursalId: D.sucursal, proveedorId: pv.id, numeroFactura: "B-1", fechaFactura: "2026-03-01", condicion: "CREDITO", venceEn: "2026-04-01",
+      items: [{ presentacionId: sofa, cantidad: "1", costoUnitario: "1000.00" }] }));
+    expect((await pedir("POST", "/central/cxp/pagos", { proveedorId: pv.id, forma: "TRANSFERENCIA", referencia: "T-9", monto: "500.00", cuentaId: usd.id })).estado).toBe(400);
+    const pago = ok(await pedir("POST", "/central/cxp/pagos", { proveedorId: pv.id, forma: "TRANSFERENCIA", referencia: "T-9", monto: "500.00", cuentaId: op.id }));
+    expect(await saldo(op.id)).toBe(124150);
+    const m2 = ok(await pedir("GET", `/central/bancos/cuentas/${op.id}/movimientos?desde=2026-01-01`));
+    const delPago = m2.movimientos.find((m: { cxpPagoId: string | null }) => m.cxpPagoId === pago.id);
+    expect(delPago.tipo).toBe("PAGO_PROVEEDOR");
+    expect((await pedir("POST", `/central/bancos/movimientos/${delPago.id}/anular`, { motivo: "no se puede aquí" })).estado).toBe(400);
+    ok(await pedir("POST", `/central/cxp/pagos/${pago.id}/anular`, { motivo: "Prueba" }));
+    expect(await saldo(op.id)).toBe(124650);
+    // depósito de un cierre de caja hacia la cuenta (si en la base de prueba hay un turno cerrado)
+    const turno = (await q<{ id: string }>("SELECT t.id FROM turnos t JOIN sucursales s ON s.id = t.sucursal_id WHERE s.empresa_id = $1 AND t.estado = 'CERRADO' LIMIT 1", [D.empresa]))[0];
+    if (turno) {
+      ok(await pedir("PUT", `/central/cierres/${turno.id}/deposito`, { monto: 3000, referencia: "DEP-C", cuentaId: op.id }));
+      expect(await saldo(op.id)).toBe(127650);
+      ok(await pedir("PUT", `/central/cierres/${turno.id}/deposito`, { monto: 2500, referencia: "DEP-C2", cuentaId: op.id }));
+      expect(await saldo(op.id)).toBe(127150);
+    }
+  });
+
   it("el centro de cobranzas cuenta la cartera activa completa y arma la cola de lo vencido", async () => {
     const r = ok(await pedir("GET", "/central/cobranza/centro"));
     const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");

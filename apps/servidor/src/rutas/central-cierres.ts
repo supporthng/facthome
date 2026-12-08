@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { reporteTurno } from "./cierre.js";
+import { anularMovimientosDe, cuentaDe, registrarMovimiento } from "./central-bancos.js";
 
 /**
  * Cierres de caja (administración): todos los turnos con su cuadre, la revisión del supervisor
@@ -110,19 +111,33 @@ export async function rutasCentralCierres(app: FastifyInstance) {
     return { ok: true };
   });
 
-  /** Depósito del efectivo del cierre. */
+  /** Depósito del efectivo del cierre. Con cuenta bancaria, entra también a Bancos (si se cambia, el depósito anterior se anula allí). */
   app.put("/central/cierres/:id/deposito", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
-    const b = z.object({ monto: z.number().min(0).max(1e9), referencia: z.string().trim().max(80).default("") }).parse(req.body);
+    const b = z.object({ monto: z.number().min(0).max(1e9), referencia: z.string().trim().max(80).default(""), cuentaId: uuid.optional(),
+      fecha: fecha.optional() }).parse(req.body);
     const t = await pool.query<{ estado: string; sucursal_id: string }>(
       "SELECT t.estado, t.sucursal_id FROM turnos t JOIN sucursales s ON s.id = t.sucursal_id WHERE t.id = $1 AND s.empresa_id = $2", [id, empresaDe(req)]);
     if (!t.rowCount) throw new ErrorNegocio("Turno no encontrado", 404);
     const suc = sucursalesDe(req);
     if (suc && !suc.includes(t.rows[0].sucursal_id)) throw new ErrorNegocio("No tiene acceso a esa sucursal", 403);
     if (t.rows[0].estado !== "CERRADO") throw new ErrorNegocio("El turno sigue abierto");
-    await pool.query(
-      "UPDATE turnos SET deposito_monto = $2, deposito_en = now(), deposito_por = $3, deposito_referencia = $4, version = version + 1, actualizado_en = now() WHERE id = $1",
-      [id, b.monto.toFixed(2), usuarioDe(req), b.referencia || null]);
+    const empresaId = empresaDe(req), usuarioId = usuarioDe(req);
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query(
+        "UPDATE turnos SET deposito_monto = $2, deposito_en = now(), deposito_por = $3, deposito_referencia = $4, version = version + 1, actualizado_en = now() WHERE id = $1",
+        [id, b.monto.toFixed(2), usuarioId, b.referencia || null]);
+      await anularMovimientosDe(c, { turnoId: id }, usuarioId, "Se cambió el depósito del cierre");
+      if (b.cuentaId && b.monto > 0) {
+        if ((await cuentaDe(c, empresaId, b.cuentaId)).moneda !== "DOP") throw new ErrorNegocio("El efectivo de la caja se deposita en una cuenta en pesos");
+        const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+        await registrarMovimiento(c, { empresaId, cuentaId: b.cuentaId, fecha: b.fecha && b.fecha <= hoy ? b.fecha : hoy, tipo: "DEPOSITO", monto: b.monto.toFixed(2),
+          descripcion: "Depósito del cierre de caja", referencia: b.referencia || null, turnoId: id, usuarioId });
+      }
+      await c.query("COMMIT");
+    } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
     return { ok: true };
   });
 }

@@ -16,7 +16,7 @@ interface Resumen {
 }
 interface Factura { compraId: string; numeroFactura: string | null; ncf: string | null; fecha: string; vence: string; total: string; pagado: string; pendiente: string; diasAtraso: number; sucursal: string }
 interface Pago {
-  id: string; numero: number; fecha: string; monto: string; forma: Forma; referencia: string | null; notas: string | null; anulado: boolean; motivoAnulacion: string | null; usuario: string | null;
+  id: string; numero: number; fecha: string; monto: string; forma: Forma; referencia: string | null; notas: string | null; anulado: boolean; motivoAnulacion: string | null; usuario: string | null; cuenta: string | null;
   aplicaciones: { compraId: string; numeroFactura: string | null; ncf: string | null; monto: string }[];
 }
 interface Detalle { proveedor: { id: string; nombre: string; rnc: string | null; telefono: string | null; diasCredito: number }; pendiente: string; pendientes: Factura[]; pagadas: Factura[]; pagos: Pago[] }
@@ -148,7 +148,7 @@ function DetalleProveedor({ id, onCerrar, onCambio }: { id: string; onCerrar: ()
               {d.pagos.map((p) => (
                 <tr key={p.id} className={p.anulado ? "cp-anulado" : ""}>
                   <td><b>{comprobante(p.numero)}</b>{p.anulado && <div className="texto-alerta pequeno">Anulado{p.motivoAnulacion ? `: ${p.motivoAnulacion}` : ""}</div>}</td>
-                  <td>{fecha(p.fecha)}</td><td>{FORMAS[p.forma]}{p.referencia ? ` · ${p.referencia}` : ""}</td>
+                  <td>{fecha(p.fecha)}</td><td>{FORMAS[p.forma]}{p.referencia ? ` · ${p.referencia}` : ""}{p.cuenta && <div className="suave pequeno">De {p.cuenta}</div>}</td>
                   <td className="pequeno">{p.aplicaciones.map((a) => <div key={a.compraId}>{factura(a)}: {rd(a.monto)}</div>)}</td>
                   <td className="der"><b>{rd(p.monto)}</b></td>
                   <td className="der" style={{ whiteSpace: "nowrap" }}>
@@ -173,6 +173,8 @@ function FormPago({ proveedorId, facturas, onCerrar, onListo }: { proveedorId: s
   const [referencia, setReferencia] = useState("");
   const [f, setF] = useState(hoy());
   const [notas, setNotas] = useState("");
+  const [cuenta, setCuenta] = useState("");
+  const cuentas = useDatos<{ id: string; banco: string; nombre: string; moneda: string }[]>("/central/cxp/cuentas-bancarias");
   // Lo que se paga de cada factura: empieza vacío; «Pagar todo» y el monto total lo llenan de la más vieja a la más nueva
   const [montos, setMontos] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -197,7 +199,7 @@ function FormPago({ proveedorId, facturas, onCerrar, onListo }: { proveedorId: s
     setError(""); setEnviando(true);
     try {
       const aplicaciones = facturas.filter((x) => Number(montos[x.compraId] || 0) > 0).map((x) => ({ compraId: x.compraId, monto: Number(montos[x.compraId]).toFixed(2) }));
-      const r = await api<{ numero: number; monto: string }>("/central/cxp/pagos", { cuerpo: { proveedorId, forma, fecha: f, aplicaciones, ...(referencia.trim() ? { referencia: referencia.trim() } : {}), ...(notas.trim() ? { notas: notas.trim() } : {}) } });
+      const r = await api<{ numero: number; monto: string }>("/central/cxp/pagos", { cuerpo: { proveedorId, forma, fecha: f, aplicaciones, ...(cuenta ? { cuentaId: cuenta } : {}), ...(referencia.trim() ? { referencia: referencia.trim() } : {}), ...(notas.trim() ? { notas: notas.trim() } : {}) } });
       onListo(r);
     } catch (e) { setError((e as Error).message); setEnviando(false); }
   };
@@ -211,6 +213,12 @@ function FormPago({ proveedorId, facturas, onCerrar, onListo }: { proveedorId: s
         <label className="campo"><span>Forma</span><select value={forma} onChange={(e) => setForma(e.target.value as Forma)}>{Object.entries(FORMAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="campo"><span>{forma === "CHEQUE" ? "Número del cheque" : "Referencia"}{pedirRef ? "" : " (opcional)"}</span><input value={referencia} maxLength={60} onChange={(e) => setReferencia(e.target.value)} style={{ width: 150 }} /></label>
         <label className="campo"><span>Fecha</span><input type="date" value={f} max={hoy()} onChange={(e) => setF(e.target.value)} /></label>
+        {(cuentas.datos ?? []).length > 0 && (
+          <label className="campo"><span>Sale de la cuenta</span>
+            <select value={cuenta} onChange={(e) => setCuenta(e.target.value)}>
+              <option value="">{forma === "EFECTIVO" ? "Efectivo (sin banco)" : "Sin anotar en Bancos"}</option>
+              {(cuentas.datos ?? []).filter((c) => c.moneda === "DOP").map((c) => <option key={c.id} value={c.id}>{c.banco} · {c.nombre}</option>)}
+            </select></label>)}
       </div>
       <table className="tabla">
         <thead><tr><th>Factura</th><th>Vence</th><th className="der">Pendiente</th><th className="der">Pagar</th></tr></thead>
@@ -243,7 +251,7 @@ function Comprobante({ pago, proveedor, onCerrar }: { pago: Pago; proveedor: Det
           <h3>Comprobante de pago a proveedor</h3>
           <p><b>{comprobante(pago.numero)}</b> · {fecha(pago.fecha)}{pago.anulado ? " · ANULADO" : ""}</p>
           <p>Pagado a: <b>{proveedor.nombre}</b>{proveedor.rnc ? ` (RNC ${proveedor.rnc})` : ""}</p>
-          <p>Forma: {FORMAS[pago.forma]}{pago.referencia ? ` · ${pago.referencia}` : ""}</p>
+          <p>Forma: {FORMAS[pago.forma]}{pago.referencia ? ` · ${pago.referencia}` : ""}{pago.cuenta ? ` · de ${pago.cuenta}` : ""}</p>
           <table className="tabla"><thead><tr><th>Factura</th><th className="der">Monto</th></tr></thead>
             <tbody>{pago.aplicaciones.map((a) => <tr key={a.compraId}><td>{factura(a)}</td><td className="der">{rd(a.monto)}</td></tr>)}</tbody>
             <tfoot><tr><td><b>Total pagado</b></td><td className="der"><b>{rd(pago.monto)}</b></td></tr></tfoot></table>

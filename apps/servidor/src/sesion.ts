@@ -101,6 +101,7 @@ export const PERMISOS: { id: string; grupo: "Caja" | "Administración"; nombre: 
   { id: "admin.recibir", grupo: "Administración", nombre: "Recibir traspasos en su tienda" },
   { id: "admin.cxc", grupo: "Administración", nombre: "Cuentas por cobrar" },
   { id: "admin.cxp", grupo: "Administración", nombre: "Cuentas por pagar: lo que se debe a proveedores, pagos y anulaciones" },
+  { id: "admin.bancos", grupo: "Administración", nombre: "Bancos: cuentas, saldos, depósitos, retiros y transferencias" },
   { id: "admin.cobros", grupo: "Administración", nombre: "Cobros y mora: ver las cuentas de los clientes, cobrar abonos y dar seguimiento (sin anular, ajustar, cambiar planes ni recuperar mercancía)" },
   { id: "admin.clientes", grupo: "Administración", nombre: "Clientes y su nivel de precio" },
   { id: "admin.cotizaciones", grupo: "Administración", nombre: "Cotizaciones: preparar y enviar por correo" },
@@ -139,6 +140,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/cierres(\/|$)/.test(ruta)) return "admin.cierres"; // también leer: muestra el cuadre de todos los cajeros
   if (/^\/central\/estadisticas(\/|$)/.test(ruta)) return "admin.reportes"; // las estadísticas muestran ventas y márgenes de todo el negocio
   if (/^\/central\/apartados(\/|$)/.test(ruta)) return "admin.apartados"; // también leer: muestra lo abonado por cada cliente
+  if (/^\/central\/bancos(\/|$)/.test(ruta)) return "admin.bancos"; // saldos y movimientos de las cuentas de la empresa (también leer)
   if (/^\/central\/cxp(\/|$)/.test(ruta)) return "admin.cxp"; // lo que se debe a proveedores y sus pagos (también leer)
   if (/^\/central\/cobrador(\/|$)/.test(ruta)) return "admin.cobranza"; // la app del cobrador: su ruta y sus cobros (también leer)
   if (/^\/central\/cxc\/solicitudes\/[^/]+\/cedula$/.test(ruta)) return "admin.cxc"; // fotos de la cédula del cliente: solo quien revisa el crédito, también para verlas

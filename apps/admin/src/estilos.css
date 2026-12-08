@@ -1997,3 +1997,19 @@ section.pn-tarjeta { margin-bottom: 14px; }
   .cp-comprobante, .cp-comprobante * { visibility: visible; }
   .cp-comprobante { position: fixed; inset: 0; padding: 24px; background: #fff; color: #000; }
 }
+
+/* ===== Bancos ===== */
+.bc-cuentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.bc-total { display: flex; flex-direction: column; gap: 2px; padding: 16px; border-radius: 16px; background: #0f2744; color: #fff; }
+.bc-total span { font-size: 13px; color: #9fb2cc; font-weight: 600; } .bc-total b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; } .bc-total small { color: #9fb2cc; }
+.bc-cuenta { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; text-align: left; font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; cursor: pointer; }
+.bc-cuenta.activa { border: 2px solid var(--primario); background: color-mix(in srgb, var(--primario) 6%, var(--panel)); }
+.bc-cuenta.cerrada { opacity: .6; }
+.bc-banco { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); }
+.bc-cuenta small { font-size: 12px; color: var(--suave); }
+.bc-saldo { margin-top: 6px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; } .bc-saldo.negativo { color: var(--error); }
+.bc-det-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.bc-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 10px 0; }
+.bc-resumen div { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 10px; background: var(--fondo); }
+.bc-resumen span { font-size: 12px; color: var(--suave); } .bc-resumen b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bc-resumen .entra b, .bc-entra { color: var(--ok); } .bc-resumen .sale b, .bc-sale { color: var(--error); }
