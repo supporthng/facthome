@@ -8,4 +8,10 @@ describe("cuentas por pagar", () => {
     expect(permisoDeRuta("POST", "/central/cxp/pagos")).toBe("admin.cxp");
     expect(permisoDeRuta("POST", "/central/cxp/pagos/0190/anular")).toBe("admin.cxp");
   });
+  it("bancos pide su permiso, también para leer; la lista corta de cuentas va con el permiso de quien paga o deposita", () => {
+    expect(permisoDeRuta("GET", "/central/bancos/cuentas")).toBe("admin.bancos");
+    expect(permisoDeRuta("POST", "/central/bancos/transferencias")).toBe("admin.bancos");
+    expect(permisoDeRuta("GET", "/central/cxp/cuentas-bancarias")).toBe("admin.cxp");
+    expect(permisoDeRuta("GET", "/central/cierres/cuentas-bancarias")).toBe("admin.cierres");
+  });
 });

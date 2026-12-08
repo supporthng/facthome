@@ -92,6 +92,9 @@ function Detalle({ id, onCerrar, onCambio }: { id: string; onCerrar: () => void;
   const [nota, setNota] = useState("");
   const [monto, setMonto] = useState("");
   const [ref, setRef] = useState("");
+  const [cuenta, setCuenta] = useState("");
+  // Cuentas bancarias para anotar el depósito en Bancos (se piden una vez, antes de saber si el turno está cerrado)
+  const cuentas = useDatos<{ id: string; banco: string; nombre: string; moneda: string }[]>("/central/cierres/cuentas-bancarias");
   const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   if (!r) return <div className="fondo-modal"><div className="modal"><p className="suave">Cargando…</p></div></div>;
@@ -163,8 +166,13 @@ function Detalle({ id, onCerrar, onCambio }: { id: string; onCerrar: () => void;
             <div className="fila-acciones" style={{ flexWrap: "wrap" }}>
               <input type="number" min="0" step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder={`Monto (efectivo contado ${rd(declarado.EFECTIVO ?? 0)})`} />
               <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Referencia o Nº de depósito" />
+              {(cuentas.datos ?? []).length > 0 && (
+                <select value={cuenta} onChange={(e) => setCuenta(e.target.value)} aria-label="Cuenta bancaria del depósito">
+                  <option value="">Sin cuenta bancaria</option>
+                  {(cuentas.datos ?? []).filter((c) => c.moneda === "DOP").map((c) => <option key={c.id} value={c.id}>{c.banco} · {c.nombre}</option>)}
+                </select>)}
               <button className="boton" disabled={ocupado || !(Number(monto) >= 0) || monto === ""}
-                onClick={() => hacer(() => api(`/central/cierres/${id}/deposito`, { metodo: "PUT", cuerpo: { monto: Number(monto), referencia: ref.trim() } }), "Depósito registrado")}>
+                onClick={() => hacer(() => api(`/central/cierres/${id}/deposito`, { metodo: "PUT", cuerpo: { monto: Number(monto), referencia: ref.trim(), ...(cuenta ? { cuentaId: cuenta } : {}) } }), cuenta ? "Depósito registrado y anotado en Bancos" : "Depósito registrado")}>
                 {r.revision.depositoMonto != null ? "Corregir depósito" : "Registrar depósito"}</button>
             </div>
           </div>

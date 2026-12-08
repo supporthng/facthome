@@ -4,6 +4,7 @@ import { Decimal } from "decimal.js";
 import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
+import { anularMovimientosDe, cuentaDe, registrarMovimiento } from "./central-bancos.js";
 
 /**
  * Cuentas por pagar (permiso «admin.cxp», también para leer): lo que se debe a cada proveedor por las compras a crédito.
@@ -89,6 +90,7 @@ export async function rutasCentralCxp(app: FastifyInstance) {
        ORDER BY f.fecha_factura DESC LIMIT 50`, [empresaId, permitidas, id])).rows;
     const pagos = (await pool.query(
       `SELECT p.id, p.numero, to_char(p.fecha,'YYYY-MM-DD') AS fecha, p.monto::text, p.forma, p.referencia, p.notas, p.anulado, p.motivo_anulacion AS "motivoAnulacion",
+              (SELECT bc.banco || ' · ' || bc.nombre FROM bancos_cuentas bc WHERE bc.id = p.cuenta_id) AS cuenta,
               u.nombre AS usuario, p.creado_en AS "creadoEn",
               COALESCE((SELECT json_agg(json_build_object('compraId', a.compra_id, 'numeroFactura', c.numero_factura, 'ncf', c.ncf_proveedor, 'monto', a.monto::text) ORDER BY c.fecha_factura)
                           FROM cxp_aplicaciones a JOIN compras c ON c.id = a.compra_id WHERE a.pago_id = p.id), '[]') AS aplicaciones
@@ -113,6 +115,8 @@ export async function rutasCentralCxp(app: FastifyInstance) {
       proveedorId: uuid, fecha: fechaZ.optional(), forma: z.enum(["EFECTIVO", "TRANSFERENCIA", "CHEQUE", "TARJETA", "OTRO"]),
       referencia: z.string().trim().max(60).optional(), notas: z.string().trim().max(300).optional(),
       monto: montoZ.optional(), aplicaciones: z.array(z.object({ compraId: uuid, monto: montoZ })).max(200).optional(),
+      /** Cuenta bancaria de la que sale (registra la salida en Bancos) */
+      cuentaId: uuid.optional(),
     }).parse(req.body);
     if (!b.monto && !b.aplicaciones?.length) throw new ErrorNegocio("Indique el monto del pago o a qué facturas se aplica");
     if ((b.forma === "TRANSFERENCIA" || b.forma === "CHEQUE") && !b.referencia) throw new ErrorNegocio(b.forma === "CHEQUE" ? "Indique el número del cheque" : "Indique la referencia de la transferencia");
@@ -122,7 +126,9 @@ export async function rutasCentralCxp(app: FastifyInstance) {
     const c = await pool.connect();
     try {
       await c.query("BEGIN");
-      if (!(await c.query("SELECT 1 FROM proveedores WHERE id = $1 AND empresa_id = $2", [b.proveedorId, empresaId])).rowCount) throw new ErrorNegocio("No existe ese proveedor", 404);
+      const pv = (await c.query<{ nombre: string }>("SELECT nombre FROM proveedores WHERE id = $1 AND empresa_id = $2", [b.proveedorId, empresaId])).rows[0];
+      if (!pv) throw new ErrorNegocio("No existe ese proveedor", 404);
+      if (b.cuentaId && (await cuentaDe(c, empresaId, b.cuentaId)).moneda !== "DOP") throw new ErrorNegocio("Los pagos a proveedores salen de una cuenta en pesos");
       // Bloquea las compras del proveedor para que dos pagos a la vez no pasen de lo pendiente
       await c.query("SELECT id FROM compras WHERE proveedor_id = $1 AND condicion = 'CREDITO' FOR UPDATE", [b.proveedorId]);
       const pend = (await c.query<{ compraId: string; pendiente: string }>(
@@ -149,9 +155,11 @@ export async function rutasCentralCxp(app: FastifyInstance) {
       const numero = (await c.query<{ n: number }>("SELECT COALESCE(MAX(numero), 0)::int + 1 AS n FROM cxp_pagos WHERE empresa_id = $1", [empresaId])).rows[0]!.n;
       const id = uuidv7();
       await c.query(
-        `INSERT INTO cxp_pagos (id, empresa_id, proveedor_id, numero, fecha, monto, forma, referencia, notas, usuario_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [id, empresaId, b.proveedorId, numero, fecha, total.toFixed(2), b.forma, b.referencia || null, b.notas || null, usuarioDe(req)]);
+        `INSERT INTO cxp_pagos (id, empresa_id, proveedor_id, numero, fecha, monto, forma, referencia, notas, usuario_id, cuenta_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [id, empresaId, b.proveedorId, numero, fecha, total.toFixed(2), b.forma, b.referencia || null, b.notas || null, usuarioDe(req), b.cuentaId ?? null]);
       for (const a of aplic) await c.query("INSERT INTO cxp_aplicaciones (pago_id, compra_id, monto) VALUES ($1,$2,$3)", [id, a.compraId, a.monto]);
+      if (b.cuentaId) await registrarMovimiento(c, { empresaId, cuentaId: b.cuentaId, fecha, tipo: "PAGO_PROVEEDOR", monto: total.neg(), descripcion: `Pago a ${pv.nombre}`,
+        referencia: b.referencia, cxpPagoId: id, usuarioId: usuarioDe(req) });
       await c.query("COMMIT");
       rep.code(201);
       return { id, numero, monto: total.toFixed(2), aplicaciones: aplic };
@@ -162,10 +170,16 @@ export async function rutasCentralCxp(app: FastifyInstance) {
   app.post("/central/cxp/pagos/:id/anular", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const { motivo } = z.object({ motivo: z.string().trim().min(3, "Indique por qué se anula").max(300) }).parse(req.body);
-    const r = await pool.query(
-      "UPDATE cxp_pagos SET anulado = true, anulado_por = $3, anulado_en = now(), motivo_anulacion = $4 WHERE id = $1 AND empresa_id = $2 AND NOT anulado",
-      [id, empresaDe(req), usuarioDe(req), motivo]);
-    if (!r.rowCount) throw new ErrorNegocio("Ese pago no existe o ya está anulado", 404);
-    return { ok: true };
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN");
+      const r = await c.query(
+        "UPDATE cxp_pagos SET anulado = true, anulado_por = $3, anulado_en = now(), motivo_anulacion = $4 WHERE id = $1 AND empresa_id = $2 AND NOT anulado",
+        [id, empresaDe(req), usuarioDe(req), motivo]);
+      if (!r.rowCount) throw new ErrorNegocio("Ese pago no existe o ya está anulado", 404);
+      await anularMovimientosDe(c, { cxpPagoId: id }, usuarioDe(req), `Pago anulado: ${motivo}`);
+      await c.query("COMMIT");
+      return { ok: true };
+    } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
   });
 }
