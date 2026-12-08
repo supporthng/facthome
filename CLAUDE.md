@@ -4,6 +4,17 @@ FactHome es el sistema para tiendas de muebles y electrodomésticos, con ventas 
 financiamiento. Nació como copia de FactPOS (RD), pero es un producto aparte: su modelo de datos
 es distinto (contratos de financiamiento). No se comparte código, base ni claves con FactPOS.
 
+## Dirección del producto
+
+FactHome va hacia un **ERP comercial integral**: multiempresa, multisucursal y con funcionamiento en la nube y local
+(servidor central en la nube, servidor local por sucursal que sincroniza, y caja que factura sin internet).
+Ya están la venta, el crédito y la cobranza. Lo que falta, en este orden (cada parte se apoya en la anterior):
+1. Cuentas por pagar (proveedores: compras a crédito, vencimientos y pagos).
+2. Bancos y tesorería (cuentas, depósitos, transferencias, caja chica y conciliación).
+3. Contabilidad (catálogo de cuentas, asientos automáticos, balance y estado de resultados) y reportes 606, 607 y 608.
+4. Recursos humanos y nómina (TSS e ISR).
+5. CRM (interesados, seguimiento y campañas).
+
 ## Reglas del dueño
 
 - **Idioma:** responder siempre en español (mensajes, commits, PR y comentarios del código).
