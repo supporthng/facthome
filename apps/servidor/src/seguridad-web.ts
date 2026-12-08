@@ -7,7 +7,9 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 export function ipCliente(req: Pick<FastifyRequest, "headers" | "ip">): string {
   const h = req.headers;
   const una = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.split(",")[0]?.trim();
-  return una(h["cf-connecting-ip"]) || una(h["x-vercel-forwarded-for"]) || una(h["x-real-ip"]) || una(h["x-forwarded-for"]) || req.ip || "?";
+  if (process.env.VERCEL) return una(h["x-vercel-forwarded-for"]) || req.ip || "?";
+  if (process.env.CONFIAR_PROXY_CLOUDFLARE === "1") return una(h["cf-connecting-ip"]) || req.ip || "?";
+  return req.ip || "?";
 }
 
 /** Contador por ventana de tiempo (en memoria; suficiente para frenar abuso desde una misma dirección). */
