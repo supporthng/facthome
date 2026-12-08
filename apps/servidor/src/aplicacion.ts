@@ -100,7 +100,7 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
 export async function crearApp() {
   const app = Fastify({
-    logger: { level: process.env.NODE_ENV === "test" ? "warn" : "info" },
+    logger: { level: process.env.NODE_ENV === "test" ? "warn" : "info", redact: ["req.headers.authorization", "req.headers.cookie", "req.headers.x-clave-acceso", "req.headers.x-sesion-caja", "res.headers.set-cookie"] },
     // La DGII escribe sus rutas con mayúsculas (/fe/autenticacion/api/ValidacionCertificado, /fe/Recepcion/api/ecf…):
     // las rutas /fe/ se pasan a minúsculas antes de buscarlas, conservando la consulta (?x=Y).
     rewriteUrl: (req) => {
@@ -262,7 +262,7 @@ export async function crearApp() {
     } catch (e) {
       const err = e as Error & { code?: string };
       req.log.error(err);
-      return rep.code(503).send({ estado: "sin_base_de_datos", modo: config.modo, codigo: err.code ?? null, causa: causaBase(err) });
+      return rep.code(503).send({ estado: "sin_base_de_datos", modo: config.modo, codigo: err.code ?? null, causa: process.env.VERCEL || tunelActivo() ? "Consulte los registros privados del servidor." : causaBase(err) });
     }
   });
 
