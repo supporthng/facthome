@@ -1,45 +1,45 @@
 /* FactHome Terminal — alto contraste, pensado para pantallas de caja y uso con teclado */
 :root {
-  /* Tema claro (predeterminado): crema de fondo, paneles blancos, tinta marrón (identidad FactHome) */
-  --fondo: #efe7db;
+  /* Tema claro (predeterminado): fondo gris azulado, paneles blancos, azul marino (identidad FactHome) */
+  --fondo: #eef2f7;
   --panel: #ffffff;
-  --panel-2: #f7f0e6;
-  --borde: #e0d3c1;
-  --texto: #231b16;
-  --suave: #6b5a4e;
-  --tinta: #231b16;          /* bloque del total: como el visor de una caja registradora */
+  --panel-2: #f3f6fa;
+  --borde: #dbe3ec;
+  --texto: #0f2744;
+  --suave: #5a6b82;
+  --tinta: #0f2744;          /* bloque del total: como el visor de una caja registradora */
   /* Los colores de FactHome, cada uno con un significado */
-  --primario: #b44d27;       /* acción y marca: terracota (se adapta al cliente) */
+  --primario: #1559b5;       /* acción y marca: azul (se adapta al cliente) */
   --info: #2563eb;           /* selección */
-  --ok: #3f6e2e;             /* existencia suficiente */
+  --ok: #1e7a3c;             /* existencia suficiente */
   --oferta: #8a5a00;         /* ofertas y ahorro (miel oscura) */
   --cupon: #6d28d9;
-  --error: #b3261e;
-  --cobrar: #b44d27;
-  --cobrar-hover: #8f3a1c;
+  --error: #c62828;
+  --cobrar: #1559b5;
+  --cobrar-hover: #0e4690;
   --radio: 12px;
   font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--texto);
   background: var(--fondo);
 }
-/* Tema oscuro (opcional por terminal): marrón tinta, descansa la vista en turnos largos */
+/* Tema oscuro (opcional por terminal): azul noche, descansa la vista en turnos largos */
 :root[data-tema="oscuro"] {
-  --fondo: #1a1411;
-  --panel: #2a211c;
-  --panel-2: #221b17;
-  --borde: #3a2f28;
-  --texto: #f7f0e6;
-  --suave: #b9a797;
-  --tinta: #120d0b;
-  --primario: #d9774f;
+  --fondo: #0b1626;
+  --panel: #13233b;
+  --panel-2: #101e33;
+  --borde: #1e3a5f;
+  --texto: #f3f6fa;
+  --suave: #9fb2cc;
+  --tinta: #08111f;
+  --primario: #5ba4ee;
   --info: #60a5fa;
   --ok: #8bbf6a;
   --oferta: #e9a23b;
   --cupon: #c4b5fd;
   --error: #f2867e;
-  --cobrar: #b44d27;
-  --cobrar-hover: #8f3a1c;
+  --cobrar: #1559b5;
+  --cobrar-hover: #0e4690;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -942,10 +942,10 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 /* Panel de venta simplificado: acciones secundarias en un menú "Más" */
 .pv-atajos-min { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pv-atajos-min button { min-height: 44px; }
-.pv-mas { display: flex; flex-direction: column; border: 1px solid var(--borde, #e3e0d8); border-radius: 12px; overflow: hidden; background: #fff; }
+.pv-mas { display: flex; flex-direction: column; border: 1px solid var(--borde, #e2e6ec); border-radius: 12px; overflow: hidden; background: #fff; }
 .pv-mas button { text-align: left; padding: 12px 14px; min-height: 44px; background: none; border: 0; border-bottom: 1px solid var(--borde, #eee); font: inherit; cursor: pointer; }
 .pv-mas button:last-child { border-bottom: 0; }
-.pv-mas button:hover:not(:disabled) { background: #f6f4ee; }
+.pv-mas button:hover:not(:disabled) { background: #f4f6f9; }
 .pv-mas button:disabled { opacity: .45; }
 .pv-quitar{font-size:22px;line-height:1;width:36px;height:36px}
 
@@ -1242,7 +1242,7 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 /* Configuración › Impresión */
 .registro-impresion { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 .registro-impresion li.error { color: var(--peligro, #dc2626); }
-.lista-opciones .opcion.activo { outline: 2px solid var(--primario, #b44d27); }
+.lista-opciones .opcion.activo { outline: 2px solid var(--primario, #1559b5); }
 
 /* Desglose de billetes y monedas al abrir el turno */
 .desglose-turno { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--borde, #d6dbe3); border-radius: 12px; background: var(--panel-2, #f6f8fb); }

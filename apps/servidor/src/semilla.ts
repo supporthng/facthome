@@ -139,8 +139,8 @@ export async function semilla() {
     // Categorías del catálogo visual
     const cats: Record<string, string> = {};
     for (const [i, [nombre, color, icono]] of ([
-      ["Sala", "#b44d27", "sofa"], ["Comedor", "#8a5a2b", "mesa"], ["Habitación", "#6d5d8a", "cama"], ["Colchones", "#4f7a8a", "cama"],
-      ["Línea blanca", "#5b7f95", "nevera"], ["Electrónica", "#231b16", "tv"], ["Juegos", "#e9a23b", "mesa"], ["Servicios", "#64748b", "servicio"],
+      ["Sala", "#1559b5", "sofa"], ["Comedor", "#8a5a2b", "mesa"], ["Habitación", "#6d5d8a", "cama"], ["Colchones", "#4f7a8a", "cama"],
+      ["Línea blanca", "#5b7f95", "nevera"], ["Electrónica", "#0f2744", "tv"], ["Juegos", "#e9a23b", "mesa"], ["Servicios", "#64748b", "servicio"],
     ] as const).entries()) {
       cats[nombre] = uuidv7();
       await q("INSERT INTO categorias (id, empresa_id, nombre, color, icono, orden) VALUES ($1,$2,$3,$4,$5,$6)", [cats[nombre], DEMO.empresa, nombre, color, icono, i]);

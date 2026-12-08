@@ -25,7 +25,7 @@ CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Fact
 CONFIG = os.path.join(CARPETA, "config.json")
 WEBVIEW = os.path.join(CARPETA, "webview")
 
-ESTILO = """<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#231B16;color:#fff;font-family:system-ui,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
+ESTILO = """<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0F2744;color:#fff;font-family:system-ui,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
 .c{background:#fff;color:#10202e;border-radius:18px;width:min(520px,100%);padding:30px}h1{margin:0 0 6px;font-size:26px}p{color:#5d6d7e;margin:4px 0 16px}
 input{width:100%;font-size:20px;padding:12px 14px;border:2px solid #cfd8e0;border-radius:12px}input:focus{outline:none;border-color:#c0362c}
 button{margin-top:14px;width:100%;font-size:19px;font-weight:700;padding:13px;border:0;border-radius:999px;background:#c0362c;color:#fff;cursor:pointer}
@@ -261,7 +261,7 @@ def main():
     os.makedirs(WEBVIEW, exist_ok=True)
     ventana = webview.create_window(
         "FactHome Vendedor", html=PAGINA_BUSCANDO, js_api=api, width=1280, height=820, min_size=(900, 600),
-        background_color="#231B16", confirm_close=False)
+        background_color="#0F2744", confirm_close=False)
     api.ventana = ventana
     webview.settings["ALLOW_DOWNLOADS"] = True
     menu = [webview.menu.Menu("Archivo", [

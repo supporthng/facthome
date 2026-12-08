@@ -33,13 +33,13 @@ form button{border:0;border-radius:12px;padding:0 20px;font-size:16px;font-weigh
 .precio small{font-size:.45em}
 .cod{color:#7a8794;font-size:13px;margin:6px 0 0}
 .nota{color:#5b6b7a;margin-top:10px;font-size:14px}
-.err{color:#b3261e;font-weight:700}
+.err{color:#c62828;font-weight:700}
 .bien{background:var(--f);color:#fff;border-radius:18px;padding:18px 18px 16px;margin-top:16px;text-align:center}
 .bien h2{margin:0 0 6px;font-size:21px}.bien p{margin:0;opacity:.85;font-size:15px;line-height:1.4}
 .et.aviso{background:#fff1f0;border:3px solid #d93025;padding:26px 18px 18px;animation:sacude .5s}
 .et.aviso .ico{font-size:54px;line-height:1}
-.et.aviso h2{color:#b3261e;font-size:26px;margin:8px 0 6px}
-.et.aviso .grande{font-size:44px;font-weight:800;color:#b3261e;line-height:1.1;margin:6px 0}
+.et.aviso h2{color:#c62828;font-size:26px;margin:8px 0 6px}
+.et.aviso .grande{font-size:44px;font-weight:800;color:#c62828;line-height:1.1;margin:6px 0}
 .et.aviso p{color:#3b1512;font-size:17px;margin:6px 0}
 .et.aviso .cuenta span{background:#d93025}
 @keyframes sacude{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}

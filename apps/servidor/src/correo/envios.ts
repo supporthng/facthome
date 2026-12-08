@@ -33,7 +33,7 @@ export async function marcaDe(empresaId: string): Promise<Marca> {
     [empresaId],
   );
   const f = r.rows[0];
-  return { empresa: f?.empresa ?? "FactHome", color: f?.color ?? "#b44d27", logo: f?.logo ?? null };
+  return { empresa: f?.empresa ?? "FactHome", color: f?.color ?? "#1559b5", logo: f?.logo ?? null };
 }
 
 /** Arma el correo de un envío a partir de su tipo y su clave (el id del turno, la fecha…). */

@@ -71,11 +71,11 @@ export function Cobranza() {
                 <td><b>{f.cliente}</b>{f.factura && <span className="suave"> · Fact. #{f.factura}</span>}<div className="suave">{f.plan}</div></td>
                 <td>{f.telefono ?? <span className="suave">Sin teléfono</span>}{f.direccion && <div className="suave">{f.direccion}</div>}{f.garante && <div className="suave">Garante: {f.garante}{f.garanteTelefono ? ` · ${f.garanteTelefono}` : ""}</div>}</td>
                 <td>{f.estado === "VENCIDO"
-                  ? <b style={{ color: "var(--peligro, #b3261e)" }}>{f.cuotasVencidas} vencida(s) · {num(f.diasAtraso)} días</b>
+                  ? <b style={{ color: "var(--peligro, #c62828)" }}>{f.cuotasVencidas} vencida(s) · {num(f.diasAtraso)} días</b>
                   : <span>Vence {fechaCorta(f.proxima?.vence ?? "")}: {rd(f.proxima?.pendiente ?? 0)}</span>}</td>
                 <td className="der">{f.estado === "VENCIDO" ? <b>{rd(f.vencido)}</b> : "—"}</td>
                 <td>
-                  {f.promesa && <div style={f.promesa.incumplida ? { color: "var(--peligro, #b3261e)" } : undefined}>
+                  {f.promesa && <div style={f.promesa.incumplida ? { color: "var(--peligro, #c62828)" } : undefined}>
                     {f.promesa.incumplida ? "Promesa incumplida: " : "Prometió: "}{fechaCorta(f.promesa.fecha)}{f.promesa.monto ? ` · ${rd(f.promesa.monto)}` : ""}</div>}
                   {f.ultimaGestion ? <div className="suave">{TIPO[f.ultimaGestion.tipo]} · {RESULTADO[f.ultimaGestion.resultado]} · {fechaHora(f.ultimaGestion.fecha)}{f.ultimaGestion.nota ? ` · ${f.ultimaGestion.nota}` : ""}</div> : <span className="suave">Sin gestiones</span>}
                 </td>
