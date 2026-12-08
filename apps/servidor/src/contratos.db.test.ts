@@ -498,6 +498,39 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     }
   });
 
+  it("caja chica: fondo desde el banco, gastos hasta lo que hay, reposición, arqueo y anulaciones", async () => {
+    const cta = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco de prueba", nombre: "Cuenta caja chica prueba", saldoInicial: "50000.00" }));
+    const saldoBanco = async () => Number((ok(await pedir("GET", "/central/bancos/cuentas")) as { id: string; saldo: string }[]).find((c) => c.id === cta.id)!.saldo);
+    const k = ok(await pedir("POST", "/central/bancos/caja-chica", { sucursalId: D.sucursal, nombre: "Caja chica prueba", fondo: "5000.00", cuentaId: cta.id }));
+    expect(await saldoBanco()).toBe(45000);
+    const caja = async () => {
+      const c = (ok(await pedir("GET", "/central/caja-chica")).cajas as { id: string; saldo: string; porReponer: string }[]).find((x) => x.id === k.id)!;
+      return { saldo: Number(c.saldo), porReponer: Number(c.porReponer) };
+    };
+    expect((await pedir("POST", `/central/caja-chica/${k.id}/gastos`, { monto: "6000.00", concepto: "Más de lo que hay" })).estado).toBe(400);
+    expect((await pedir("POST", `/central/caja-chica/${k.id}/gastos`, { monto: "100.00", concepto: "Con NCF malo", ncf: "X123" })).estado).toBe(400);
+    const g1 = ok(await pedir("POST", `/central/caja-chica/${k.id}/gastos`, { monto: "1200.00", concepto: "Gasolina del camión", categoria: "Combustible", ncf: "B0100000123", itbis: "183.05" }));
+    ok(await pedir("POST", `/central/caja-chica/${k.id}/gastos`, { monto: "300.00", concepto: "Agua y café", categoria: "Alimentos" }));
+    expect(await caja()).toMatchObject({ saldo: 3500, porReponer: 1500 });
+    const rep = ok(await pedir("POST", `/central/bancos/caja-chica/${k.id}/reponer`, { cuentaId: cta.id, referencia: "CHK-77" }));
+    expect(rep).toMatchObject({ gastos: 2, monto: "1500.00" });
+    expect(await caja()).toMatchObject({ saldo: 5000, porReponer: 0 });
+    expect(await saldoBanco()).toBe(43500);
+    expect((await pedir("POST", `/central/caja-chica/movimientos/${g1.id}/anular`, { motivo: "ya repuesto" })).estado).toBe(400);
+    expect((await pedir("POST", `/central/bancos/caja-chica/${k.id}/reponer`, {})).estado).toBe(400);
+    // anular la reposición: los gastos vuelven a quedar por reponer y el banco recupera la salida
+    ok(await pedir("POST", `/central/bancos/caja-chica/movimientos/${rep.id}/anular`, { motivo: "Cheque mal hecho" }));
+    expect(await caja()).toMatchObject({ saldo: 3500, porReponer: 1500 });
+    expect(await saldoBanco()).toBe(45000);
+    // arqueo: si falta, pide la explicación y queda el ajuste
+    expect((await pedir("POST", `/central/caja-chica/${k.id}/arqueo`, { contado: "3450.00" })).estado).toBe(400);
+    expect(ok(await pedir("POST", `/central/caja-chica/${k.id}/arqueo`, { contado: "3450.00", nota: "Vuelto mal dado" }))).toMatchObject({ cuadra: false, diferencia: "-50.00" });
+    expect(ok(await pedir("POST", `/central/caja-chica/${k.id}/arqueo`, { contado: "3450.00" }))).toMatchObject({ cuadra: true });
+    const det = ok(await pedir("GET", `/central/caja-chica/${k.id}/movimientos?desde=2026-01-01`));
+    expect(det.porCategoria.map((c: { categoria: string }) => c.categoria)).toEqual(["Combustible", "Alimentos"]);
+    expect(det.saldoDespues).toBe("3450.00");
+  });
+
   it("el centro de cobranzas cuenta la cartera activa completa y arma la cola de lo vencido", async () => {
     const r = ok(await pedir("GET", "/central/cobranza/centro"));
     const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");

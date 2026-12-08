@@ -14,4 +14,10 @@ describe("cuentas por pagar", () => {
     expect(permisoDeRuta("GET", "/central/cxp/cuentas-bancarias")).toBe("admin.cxp");
     expect(permisoDeRuta("GET", "/central/cierres/cuentas-bancarias")).toBe("admin.cierres");
   });
+  it("caja chica: el responsable anota gastos; crear y reponer va con el permiso de bancos", () => {
+    expect(permisoDeRuta("GET", "/central/caja-chica")).toBe("admin.cajachica");
+    expect(permisoDeRuta("POST", "/central/caja-chica/0190/gastos")).toBe("admin.cajachica");
+    expect(permisoDeRuta("POST", "/central/bancos/caja-chica")).toBe("admin.bancos");
+    expect(permisoDeRuta("POST", "/central/bancos/caja-chica/0190/reponer")).toBe("admin.bancos");
+  });
 });
