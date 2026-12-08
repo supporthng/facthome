@@ -103,7 +103,7 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
 export async function crearApp() {
   const app = Fastify({
-    logger: { level: process.env.NODE_ENV === "test" ? "warn" : "info" },
+    logger: { level: process.env.NODE_ENV === "test" ? "warn" : "info", redact: ["req.headers.authorization", "req.headers.cookie", "req.headers.x-clave-acceso", "req.headers.x-sesion-caja", "res.headers.set-cookie"] },
     // La DGII escribe sus rutas con mayúsculas (/fe/autenticacion/api/ValidacionCertificado, /fe/Recepcion/api/ecf…):
     // las rutas /fe/ se pasan a minúsculas antes de buscarlas, conservando la consulta (?x=Y).
     rewriteUrl: (req) => {
@@ -114,9 +114,10 @@ export async function crearApp() {
     },
   });
 
-  await app.register(cors, { origin: true });
+  const origenes = new Set((process.env.CORS_ORIGENES ?? "").split(",").map(s => s.trim()).filter(Boolean));
+  await app.register(cors, { origin: (origin, cb) => cb(null, !origin || origenes.has(origin)) });
   // Cabeceras de seguridad y límite de peticiones por dirección (solo donde llega internet)
-  protegerWeb(app, { limitar: () => config.modo === "portal" || tunelActivo() });
+  protegerWeb(app, { limitar: () => !!process.env.VERCEL || config.modo === "portal" || tunelActivo() });
 
   // Compresión de las respuestas (JSON, texto): el catálogo de una tienda pasa de megabytes a unos cientos de KB
   // y la caja lo recibe mucho antes, aunque la red sea lenta o esté ocupada.
@@ -187,7 +188,7 @@ export async function crearApp() {
       if (!s) return rep.code(401).send({ error: "Inicie sesión en la administración", sesion: true });
       // Si lo desactivaron o le cambiaron el rol, aplica de inmediato (no espera a que venza la sesión)
       const v = await usuarioVigente(s.u);
-      if (!v.activo) return rep.code(401).send({ error: "Su usuario fue desactivado", sesion: true });
+      if (!v.activo || v.empresaId !== s.e) return rep.code(401).send({ error: "Su sesión ya no está autorizada para esta empresa", sesion: true });
       // Con la contraseña inicial solo puede cambiarla: nada más hasta entonces
       if (v.temporal && ruta !== "/central/sesion" && ruta !== "/central/sesion/clave") return rep.code(403).send({ error: "Debe cambiar su contraseña antes de continuar", cambiarClave: true });
       s.p = v.permisos;
@@ -232,7 +233,7 @@ export async function crearApp() {
       const s = leerToken(req.headers["x-sesion-caja"] as string | undefined);
       if (!s || s.t !== "caja") return rep.code(401).send({ error: "Su sesión en la caja terminó: vuelva a entrar con su PIN", sesion: true });
       const v = await usuarioVigente(s.u);
-      if (!v.activo) return rep.code(401).send({ error: "Su usuario fue desactivado", sesion: true });
+      if (!v.activo || v.empresaId !== s.e) return rep.code(401).send({ error: "Su sesión ya no está autorizada para esta empresa", sesion: true });
       const cajaId = ruta.startsWith("/cajas/") ? ruta.split("/")[2] : null;
       if (cajaId && cajaId !== s.c) return rep.code(403).send({ error: "La sesión es de otra caja" });
       if (v.sucursales && cajaId && !v.sucursales.includes((await contextoCaja(cajaId)).sucursalId)) {
@@ -264,7 +265,7 @@ export async function crearApp() {
     } catch (e) {
       const err = e as Error & { code?: string };
       req.log.error(err);
-      return rep.code(503).send({ estado: "sin_base_de_datos", modo: config.modo, codigo: err.code ?? null, causa: causaBase(err) });
+      return rep.code(503).send({ estado: "sin_base_de_datos", modo: config.modo, codigo: err.code ?? null, causa: process.env.VERCEL || tunelActivo() ? "Consulte los registros privados del servidor." : causaBase(err) });
     }
   });
 
@@ -428,7 +429,7 @@ function causaBase(e: Error & { code?: string }): string {
     default:
       return /timeout/i.test(e.message)
         ? "La base no respondió a tiempo. En Vercel use la conexión 'Transaction pooler' de Supabase (puerto 6543)."
-        : e.message;
+        : "No se pudo conectar a la base de datos. Consulte los registros privados.";
   }
 }
 

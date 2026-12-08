@@ -413,14 +413,14 @@ export const leerSesionAdmin = (req: FastifyRequest) => {
 };
 
 /** Estado vigente del usuario (activo y permisos de su rol), con 30 s de memoria. */
-const vigentes = new Map<string, { activo: boolean; permisos: string[]; sucursales: string[] | null; temporal: boolean; t: number }>();
+const vigentes = new Map<string, { empresaId: string | null; activo: boolean; permisos: string[]; sucursales: string[] | null; temporal: boolean; t: number }>();
 export async function usuarioVigente(id: string) {
   const v = vigentes.get(id);
   if (v && v.t > Date.now() - 30_000) return v;
-  const r = await pool.query<{ activo: boolean; permisos: string[]; sucursales: string[] | null; temporal: boolean }>(
-    `SELECT u.activo, ro.permisos, u.sucursales, EXISTS (SELECT 1 FROM usuarios_clave_temporal t WHERE t.usuario_id = u.id) AS temporal
-       FROM usuarios u JOIN roles ro ON ro.id = u.rol_id WHERE u.id = $1`, [id]);
-  const n = { activo: !!r.rows[0]?.activo, permisos: r.rows[0]?.permisos ?? [], sucursales: r.rows[0]?.sucursales ?? null, temporal: !!r.rows[0]?.temporal, t: Date.now() };
+  const r = await pool.query<{ empresa_id: string; activo: boolean; permisos: string[]; sucursales: string[] | null; temporal: boolean }>(
+    `SELECT u.empresa_id, u.activo, ro.permisos, u.sucursales, EXISTS (SELECT 1 FROM usuarios_clave_temporal t WHERE t.usuario_id = u.id) AS temporal
+       FROM usuarios u JOIN roles ro ON ro.id = u.rol_id AND ro.empresa_id = u.empresa_id WHERE u.id = $1`, [id]);
+  const n = { empresaId: r.rows[0]?.empresa_id ?? null, activo: !!r.rows[0]?.activo, permisos: r.rows[0]?.permisos ?? [], sucursales: r.rows[0]?.sucursales ?? null, temporal: !!r.rows[0]?.temporal, t: Date.now() };
   vigentes.set(id, n);
   return n;
 }

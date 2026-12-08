@@ -12,7 +12,13 @@ import { promisify } from "node:util";
  * funcionan igual en Vercel (muchas instancias) y en el servidor local.
  */
 const scrypt = promisify(scryptCb) as (clave: string, sal: Buffer, largo: number) => Promise<Buffer>;
-const secreto = () => process.env.SESION_SECRETO ?? process.env.PIN_SECRETO ?? "facthome-desarrollo-cambiar-en-produccion";
+const secreto = () => {
+  const valor = process.env.SESION_SECRETO ?? process.env.PIN_SECRETO;
+  if (process.env.VERCEL && (!valor || valor.trim().length < 32 || valor === "facthome-desarrollo-cambiar-en-produccion")) {
+    throw new Error("Configure un secreto de sesión de al menos 32 caracteres en Vercel.");
+  }
+  return valor ?? "facthome-desarrollo-cambiar-en-produccion";
+};
 
 // --------------------------------------------------------------- Contraseñas
 export async function hashClave(clave: string) {
@@ -61,13 +67,16 @@ export function crearToken(s: Omit<SesionAdmin, "exp"> | Omit<SesionCaja, "exp">
 
 export function leerToken(token: string | undefined | null): Sesion | null {
   if (!token) return null;
-  const [cuerpo, firma] = token.split(".");
+  if (typeof token !== "string" || token.length > 16384) return null;
+  const partes = token.split(".");
+  if (partes.length !== 2) return null;
+  const [cuerpo, firma] = partes;
   if (!cuerpo || !firma) return null;
   const esperada = firmar(cuerpo);
-  if (firma.length !== esperada.length || !timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return null;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(firma) || !timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return null;
   try {
     const s = JSON.parse(Buffer.from(cuerpo, "base64url").toString()) as Sesion;
-    return s.exp > Date.now() ? s : null;
+    return s && (s.t === "admin" || s.t === "caja") && typeof s.u === "string" && typeof s.e === "string" && Array.isArray(s.p) && s.p.every(p => typeof p === "string") && Number.isFinite(s.exp) && s.exp > Date.now() && (s.t !== "caja" || typeof s.c === "string") ? s : null;
   } catch {
     return null;
   }

@@ -37,6 +37,9 @@ try {
   if (enVercel && config.modo === "central" && !process.env.CLAVE_ACCESO) {
     throw new Error("Falta la variable CLAVE_ACCESO en Vercel (Settings › Environment Variables): la API en la nube no puede quedar abierta.");
   }
+  if (enVercel && !(process.env.SESION_SECRETO || process.env.PIN_SECRETO)) {
+    throw new Error("Configure SESION_SECRETO antes de publicar FactHome.");
+  }
   app = await crearApp();
 } catch (e) {
   if (!enVercel) throw e;
@@ -45,7 +48,7 @@ try {
   console.error(`[arranque] ${motivo}`);
   const { default: Fastify } = await import("fastify");
   app = Fastify();
-  app.all("/*", async (_req, rep) => rep.code(503).send({ estado: "mal_configurado", causa: motivo }));
+  app.all("/*", async (_req, rep) => rep.code(503).send({ estado: "mal_configurado", causa: "Consulte los registros privados del servidor." }));
 }
 if (enVercel) {
   // Vercel intercepta listen() para quedarse con el servidor, pero nunca avisa
