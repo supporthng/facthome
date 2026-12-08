@@ -713,7 +713,6 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
       </svg>
       <div className="entrar-casa-marca">
         <span className="entrar-casa-nombre">Fact<b>Home</b></span>
-        <span>Para la tienda que vende muebles y electrodomésticos a plazos.</span>
       </div>
       <main className="entrar-casa-tarjeta">
         {recuperando ? <RecuperarClave servidor={servidor} usuarioInicial={usuario} onVolver={(m) => { setRecuperando(false); if (m) setMsg(m); }} /> : (
