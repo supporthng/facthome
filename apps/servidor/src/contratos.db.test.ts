@@ -199,13 +199,34 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(fotos.frente).toBe("data:image/jpeg;base64,/9j/4AAQ");
     expect(fotos.dorso).toBeNull();
     await expect(venderAPlazos(plan6, "10000.00")).rejects.toThrow(/todavía no se ha aprobado/);
+    const ev = ok(await pedir("GET", `/central/cxc/solicitudes/${s.id}/evaluacion`));
+    expect(ev.evaluacion.criterios).toHaveLength(5);
+    expect(ev.evaluacion.puntaje).toBe(ev.evaluacion.criterios.reduce((a: number, c: { puntos: number }) => a + c.puntos, 0));
+    expect(ev.historial.tieneCedula).toBe(true);
     ok(await pedir("POST", `/central/cxc/solicitudes/${s.id}/revisar`, { aprobar: true, limite: 120000 }));
+    const guardada = (await q<{ puntaje: number; e: { puntaje: number } }>("SELECT puntaje, evaluacion AS e FROM solicitudes_credito WHERE id = $1", [s.id]))[0]!;
+    expect(guardada.puntaje).toBe(guardada.e.puntaje);
     const estado = ok(await pedir("GET", `/central/ventas/solicitudes-credito?clienteId=${cliente()}`));
     expect(estado.vigente).not.toBeNull();
     expect((await q<{ l: string }>("SELECT limite_credito::text AS l FROM clientes WHERE id = $1", [cliente()]))[0]!.l).toBe("120000.00");
     const v = await venderAPlazos(plan6, "10000.00");
     expect(v.ventaId).toBeTruthy();
     ok(await pedir("PUT", "/central/cxc/config/solicitudes", { exigir: false, meses: 12 }));
+  });
+
+  it("pedir revisión devuelve la solicitud al vendedor con su motivo, y deja enviar otra", async () => {
+    const datos = { ingresos: 28000, gastos: 15000, tipoEmpleo: "INDEPENDIENTE", antiguedadMeses: 14, vivienda: "ALQUILADA",
+      referencias: [{ nombre: "Pedro Gómez", telefono: "809-555-0177", relacion: "Vecino" }] };
+    const s = ok(await pedir("POST", "/central/ventas/solicitudes-credito", { clienteId: cliente(), datos }));
+    const sinMotivo = await pedir("POST", `/central/cxc/solicitudes/${s.id}/revisar`, { aprobar: false, revision: true });
+    expect(sinMotivo.estado).toBe(400);
+    ok(await pedir("POST", `/central/cxc/solicitudes/${s.id}/revisar`, { aprobar: false, revision: true, motivo: "Falta la carta de trabajo" }));
+    const r = ok(await pedir("GET", `/central/ventas/solicitudes-credito?clienteId=${cliente()}`));
+    expect(r.solicitudes[0].estado).toBe("REVISION");
+    expect(r.solicitudes[0].motivo).toBe("Falta la carta de trabajo");
+    expect(r.solicitudes[0].puntaje).toBeGreaterThan(0);
+    const otra = ok(await pedir("POST", "/central/ventas/solicitudes-credito", { clienteId: cliente(), datos: { ...datos, documentos: { cartaTrabajo: true } } }));
+    ok(await pedir("POST", `/central/cxc/solicitudes/${otra.id}/revisar`, { aprobar: false, motivo: "Prueba: se rechaza" }));
   });
 
   it("devolver una pieza financiada baja el contrato (lo devuelto y su interés) desde la última cuota", async () => {

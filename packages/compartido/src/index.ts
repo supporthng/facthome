@@ -12,3 +12,4 @@ export * from "./apartados.js";
 export * from "./codigo128.js";
 export * from "./contrato-legal.js";
 export * from "./whatsapp.js";
+export * from "./puntaje-credito.js";
