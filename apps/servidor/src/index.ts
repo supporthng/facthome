@@ -45,7 +45,7 @@ try {
   console.error(`[arranque] ${motivo}`);
   const { default: Fastify } = await import("fastify");
   app = Fastify();
-  app.all("/*", async (_req, rep) => rep.code(503).send({ estado: "mal_configurado", causa: motivo }));
+  app.all("/*", async (_req, rep) => rep.code(503).send({ estado: "mal_configurado", causa: "Consulte los registros privados del servidor." }));
 }
 if (enVercel) {
   // Vercel intercepta listen() para quedarse con el servidor, pero nunca avisa
