@@ -318,7 +318,7 @@ ${filas.length ? tabla(["Factura", "Fecha", "Vence", "Pendiente"], filas, 3) : "
 
 // ------------------------------------------------------------------ ESTADO DE CUENTA DE UN CONTRATO (para el cliente)
 export interface EstadoContratoCorreo {
-  contrato: string; plan: string; inicio: string; estado: string;
+  contrato: string; plan: string; inicio: string; estado?: string;
   cliente: { nombre: string }; total: string; inicial: string; pagado: string; pendiente: string; vencido: string; cuotasVencidas: number; moraPorCobrar: string;
   proxima: { numero: number; vence: string; monto: string } | null;
   calendario: { numero: number; vence: string; monto: string; pendiente: string; estado: string }[];
