@@ -1,8 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { uuidv7 } from "@facthome/compartido";
+import { uuidv7, evaluarCredito, type HistorialCredito } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
+import { estadoContrato } from "./contrato.js";
 
 /**
  * Solicitud y aprobación de crédito. El vendedor llena la ficha del cliente (dónde vive, dónde trabaja, cuánto gana, referencias) y el
@@ -20,6 +21,11 @@ export const DatosSolicitud = z.object({
   ingresos: z.number().min(0).max(100_000_000),
   otrosIngresos: z.number().min(0).max(100_000_000).optional(),
   dependientes: z.number().int().min(0).max(30).optional(),
+  // Para el puntaje: gastos del mes, tipo de empleo, tiempo en él (meses) y comprobantes de ingreso que trajo
+  gastos: z.number().min(0).max(100_000_000).optional(),
+  tipoEmpleo: z.enum(["FIJO", "INDEPENDIENTE", "INFORMAL", "PENSIONADO"]).optional(),
+  antiguedadMeses: z.number().int().min(0).max(720).optional(),
+  documentos: z.object({ cartaTrabajo: z.boolean().optional(), comprobantes: z.boolean().optional() }).optional(),
   referencias: z.array(z.object({ nombre: z.string().trim().min(2).max(120), telefono: z.string().trim().min(7).max(30), relacion: texto(40) })).min(1, "Ponga al menos una referencia").max(4),
   notas: texto(500),
 });
@@ -42,6 +48,27 @@ export async function exigirSolicitudAprobada(c: Db, empresaId: string, clienteI
     : `${nombre} necesita una solicitud de crédito aprobada para comprar a plazos: llénela con «Solicitud de crédito»`);
 }
 
+const hoyRD = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+/** Cómo ha pagado el cliente en la tienda: contratos terminados y recuperados, atraso de hoy, promesas incumplidas y lo que debe */
+export async function historialCredito(c: Db, clienteId: string, tieneCedula: boolean): Promise<HistorialCredito> {
+  const r = (await c.query<{ pagados: number; recuperados: number; incumplidas: number; debe: string }>(
+    `SELECT (SELECT count(*)::int FROM cxc_planes WHERE cliente_id = $1 AND estado = 'PAGADO') AS pagados,
+            (SELECT count(*)::int FROM cxc_planes WHERE cliente_id = $1 AND estado = 'RECUPERADO') AS recuperados,
+            (SELECT count(*)::int FROM rpt_cxc_promesas WHERE cliente_id = $1 AND estado = 'VENCIDA') AS incumplidas,
+            (SELECT COALESCE(SUM(monto), 0)::text FROM cxc_movimientos WHERE cliente_id = $1) AS debe`, [clienteId])).rows[0]!;
+  const activos = (await c.query<{ id: string; cliente_id: string; venta_id: string | null; creado_en: string; mora_pct: string; dias_gracia: number }>(
+    "SELECT id, cliente_id, venta_id, creado_en, mora_pct::text, dias_gracia FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO'", [clienteId])).rows;
+  let atraso = 0;
+  const hoy = hoyRD();
+  for (const p of activos) for (const x of (await estadoContrato(c as never, p, hoy, false)).calendario) if (x.estado === "VENCIDA") atraso = Math.max(atraso, x.diasAtraso);
+  return { contratosPagados: r.pagados, contratosRecuperados: r.recuperados, diasAtrasoActual: atraso, promesasIncumplidas: r.incumplidas, debeHoy: Math.max(0, Number(r.debe)), tieneCedula };
+}
+/** Evaluación de una solicitud con el historial de hoy */
+async function evaluarSolicitud(c: Db, s: { cliente_id: string; datos: z.infer<typeof DatosSolicitud>; tiene_cedula: boolean }) {
+  const historial = await historialCredito(c, s.cliente_id, s.tiene_cedula);
+  return { historial, evaluacion: evaluarCredito(s.datos, historial) };
+}
+
 export async function rutasCentralSolicitudes(app: FastifyInstance) {
   const empresaDe = (req: { headers: Record<string, unknown> }) => uuid.parse(req.headers["x-empresa-id"]);
   const usuarioDe = (req: { headers: Record<string, unknown> }) => uuid.safeParse(req.headers["x-usuario-id"]).data ?? null;
@@ -55,7 +82,7 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
                 uc.nombre AS "creadoPor", ur.nombre AS "revisadoPor", cl.limite_credito::text AS "limiteActual",
                 (SELECT COALESCE(SUM(monto),0)::text FROM cxc_movimientos WHERE cliente_id = s.cliente_id) AS "debeHoy",
                 (SELECT count(*)::int FROM cxc_planes p WHERE p.cliente_id = s.cliente_id AND p.estado = 'ACTIVO') AS "contratosActivos",
-                (s.cedula_frente IS NOT NULL OR s.cedula_dorso IS NOT NULL) AS "tieneCedula"`;
+                (s.cedula_frente IS NOT NULL OR s.cedula_dorso IS NOT NULL) AS "tieneCedula", s.puntaje, s.evaluacion`;
   const DESDE = `FROM solicitudes_credito s JOIN clientes cl ON cl.id = s.cliente_id
                  LEFT JOIN usuarios uc ON uc.id = s.creado_por LEFT JOIN usuarios ur ON ur.id = s.revisado_por`;
 
@@ -94,7 +121,7 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
 
   // ---------------------------------------------------------- El gerente
   app.get("/central/cxc/solicitudes", async (req) => {
-    const { estado } = z.object({ estado: z.enum(["PENDIENTE", "APROBADA", "RECHAZADA", "TODAS"]).default("PENDIENTE") }).parse(req.query);
+    const { estado } = z.object({ estado: z.enum(["PENDIENTE", "APROBADA", "RECHAZADA", "REVISION", "TODAS"]).default("PENDIENTE") }).parse(req.query);
     return (await pool.query(
       `SELECT ${COLS} ${DESDE} WHERE s.empresa_id = $1 AND ($2::text = 'TODAS' OR s.estado = $2::text) ORDER BY s.creado_en DESC LIMIT 200`, [empresaDe(req), estado])).rows;
   });
@@ -106,24 +133,38 @@ export async function rutasCentralSolicitudes(app: FastifyInstance) {
     if (!r) throw new ErrorNegocio("No existe esa solicitud", 404);
     return r;
   });
+  /** Evaluación crediticia de la solicitud: puntaje de 0 a 100 por criterios, riesgo, límite e inicial sugeridos */
+  app.get("/central/cxc/solicitudes/:id/evaluacion", async (req) => {
+    const { id } = z.object({ id: uuid }).parse(req.params);
+    const s = (await pool.query<{ cliente_id: string; datos: z.infer<typeof DatosSolicitud>; tiene_cedula: boolean }>(
+      `SELECT cliente_id, datos, (cedula_frente IS NOT NULL OR cedula_dorso IS NOT NULL) AS tiene_cedula FROM solicitudes_credito WHERE id = $1 AND empresa_id = $2`, [id, empresaDe(req)])).rows[0];
+    if (!s) throw new ErrorNegocio("No existe esa solicitud", 404);
+    return evaluarSolicitud(pool, s);
+  });
+  /** Aprobar con un límite, rechazar con su motivo, o devolverla al vendedor para revisión (también con motivo). Guarda el puntaje del momento. */
   app.post("/central/cxc/solicitudes/:id/revisar", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const b = z.object({
-      aprobar: z.boolean(), limite: z.number().min(0).max(100_000_000).optional(), motivo: z.string().trim().max(300).optional(),
+      aprobar: z.boolean(), revision: z.boolean().optional(), limite: z.number().min(0).max(100_000_000).optional(), motivo: z.string().trim().max(300).optional(),
     }).parse(req.body);
     const empresaId = empresaDe(req);
-    const s = (await pool.query<{ cliente_id: string; estado: string }>("SELECT cliente_id, estado FROM solicitudes_credito WHERE id = $1 AND empresa_id = $2", [id, empresaId])).rows[0];
+    const s = (await pool.query<{ cliente_id: string; estado: string; datos: z.infer<typeof DatosSolicitud>; tiene_cedula: boolean }>(
+      "SELECT cliente_id, estado, datos, (cedula_frente IS NOT NULL OR cedula_dorso IS NOT NULL) AS tiene_cedula FROM solicitudes_credito WHERE id = $1 AND empresa_id = $2", [id, empresaId])).rows[0];
     if (!s) throw new ErrorNegocio("No existe esa solicitud", 404);
     if (s.estado !== "PENDIENTE") throw new ErrorNegocio("Esa solicitud ya se revisó");
+    const revision = !b.aprobar && !!b.revision;
     if (b.aprobar && !(b.limite && b.limite > 0)) throw new ErrorNegocio("Indique el límite de crédito que aprueba");
-    if (!b.aprobar && !(b.motivo && b.motivo.length >= 3)) throw new ErrorNegocio("Indique por qué se rechaza");
+    if (!b.aprobar && !(b.motivo && b.motivo.length >= 3)) throw new ErrorNegocio(revision ? "Indique qué debe completar o revisar el vendedor" : "Indique por qué se rechaza");
+    const { evaluacion } = await evaluarSolicitud(pool, s);
     const meses = (await pool.query<{ m: number }>("SELECT solicitud_meses AS m FROM credito_config WHERE empresa_id = $1", [empresaId])).rows[0]?.m ?? 12;
     await pool.query(
       `UPDATE solicitudes_credito SET estado = $2::text, limite_aprobado = $3, motivo = $4, revisado_por = $5, revisado_en = now(),
-              vence = CASE WHEN $2::text = 'APROBADA' THEN (now() AT TIME ZONE 'America/Santo_Domingo')::date + make_interval(months => $6::int) END
-        WHERE id = $1`, [id, b.aprobar ? "APROBADA" : "RECHAZADA", b.aprobar ? b.limite : null, b.motivo ?? null, usuarioDe(req), meses]);
+              vence = CASE WHEN $2::text = 'APROBADA' THEN (now() AT TIME ZONE 'America/Santo_Domingo')::date + make_interval(months => $6::int) END,
+              puntaje = $7, evaluacion = $8::jsonb
+        WHERE id = $1`, [id, b.aprobar ? "APROBADA" : revision ? "REVISION" : "RECHAZADA", b.aprobar ? b.limite : null, b.motivo ?? null, usuarioDe(req), meses,
+        evaluacion.puntaje, JSON.stringify(evaluacion)]);
     if (b.aprobar) await pool.query("UPDATE clientes SET limite_credito = $2 WHERE id = $1", [s.cliente_id, b.limite]);
-    return { ok: true };
+    return { ok: true, puntaje: evaluacion.puntaje };
   });
   /** Exigir o no la solicitud para vender a plazos, y cuántos meses vale una aprobación */
   app.get("/central/cxc/config/solicitudes", async (req) => {

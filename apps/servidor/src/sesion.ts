@@ -140,6 +140,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/apartados(\/|$)/.test(ruta)) return "admin.apartados"; // también leer: muestra lo abonado por cada cliente
   if (/^\/central\/cobrador(\/|$)/.test(ruta)) return "admin.cobranza"; // la app del cobrador: su ruta y sus cobros (también leer)
   if (/^\/central\/cxc\/solicitudes\/[^/]+\/cedula$/.test(ruta)) return "admin.cxc"; // fotos de la cédula del cliente: solo quien revisa el crédito, también para verlas
+  if (/^\/central\/cxc\/solicitudes\/[^/]+\/evaluacion$/.test(ruta)) return "admin.cxc"; // puntaje e historial de pagos del cliente: solo quien revisa el crédito
   if (!escribe) return null;
   if (/^\/central\/traspasos\/[^/]+\/recibir$/.test(ruta)) return "admin.recibir";
   const mapa: [RegExp, string][] = [
