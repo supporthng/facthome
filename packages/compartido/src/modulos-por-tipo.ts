@@ -9,6 +9,7 @@ export const SECCIONES_POR_TIPO: Readonly<Record<string, readonly TipoNegocio[]>
   // Mueblería y electrodomésticos: venta a plazos, cobranza, mora y entregas
   planes: ["MUEBLERIA"],
   cobranza: ["MUEBLERIA"],
+  "centro-cobranzas": ["MUEBLERIA"],
   "rutas-cobro": ["MUEBLERIA"],
   mora: ["MUEBLERIA"],
   entregas: ["MUEBLERIA"],

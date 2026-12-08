@@ -6,21 +6,21 @@ import { Aviso, Encabezado, useDatos } from "../ui";
  * Cobranza en ruta: a quién cobrar hoy (cuotas vencidas y las que vencen en pocos días), el cobrador de cada plan
  * y el registro de cada gestión con su promesa de pago. El dinero que se recibe se registra en Cuentas por cobrar (abono con recibo).
  */
-interface Fila {
+export interface Fila {
   planId: string; clienteId: string; cliente: string; telefono: string | null; documento: string | null; direccion: string | null; plan: string; factura: number | null;
   garante: string | null; garanteTelefono: string | null; saldo: string; cobradorId: string | null; cobrador: string | null;
-  estado: "VENCIDO" | "POR_VENCER"; cuotasVencidas: number; diasAtraso: number; vencido: string;
+  estado: "VENCIDO" | "POR_VENCER" | "AL_DIA"; cuotasVencidas: number; diasAtraso: number; vencido: string;
   proxima: { numero: number; vence: string; pendiente: string } | null;
   ultimaGestion: { fecha: string; tipo: string; resultado: string; nota: string | null; por: string | null } | null;
   promesa: { fecha: string; monto: string | null; incumplida: boolean } | null; proximaGestion: string | null;
 }
 interface Gestion { id: string; fecha: string; tipo: string; resultado: string; nota: string | null; promesaFecha: string | null; promesaMonto: string | null; proximaFecha: string | null; por: string | null }
-const TIPO: Record<string, string> = { LLAMADA: "Llamada", VISITA: "Visita", MENSAJE: "Mensaje", OTRO: "Otro" };
-const RESULTADO: Record<string, string> = { PROMESA: "Prometió pagar", PAGO: "Pagó", NO_LOCALIZADO: "No localizado", SIN_PAGO: "Sin pago", OTRO: "Otro" };
+export const TIPO: Record<string, string> = { LLAMADA: "Llamada", VISITA: "Visita", MENSAJE: "Mensaje", OTRO: "Otro" };
+export const RESULTADO: Record<string, string> = { PROMESA: "Prometió pagar", PAGO: "Pagó", NO_LOCALIZADO: "No localizado", SIN_PAGO: "Sin pago", OTRO: "Otro" };
 const fechaCorta = (s: string) => s.slice(0, 10).split("-").reverse().join("/");
 const fechaHora = (iso: string) => new Date(iso).toLocaleString("es-DO", { timeZone: "America/Santo_Domingo", day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" });
 const decimal = (v: string) => v.replace(/[^\d.]/g, "");
-const soloTel = (t: string) => { const d = t.replace(/\D/g, ""); return d.length === 10 ? "1" + d : d; };
+export const soloTel = (t: string) => { const d = t.replace(/\D/g, ""); return d.length === 10 ? "1" + d : d; };
 
 export function Cobranza() {
   const [dias, setDias] = useState("3");
@@ -101,8 +101,8 @@ export function Cobranza() {
   );
 }
 
-function FormGestion({ fila, onCerrar, onListo, onError }: { fila: Fila; onCerrar: () => void; onListo: () => void; onError: (t: string) => void }) {
-  const [tipo, setTipo] = useState("LLAMADA");
+export function FormGestion({ fila, onCerrar, onListo, onError, tipoInicial = "LLAMADA" }: { fila: Fila; onCerrar: () => void; onListo: () => void; onError: (t: string) => void; tipoInicial?: string }) {
+  const [tipo, setTipo] = useState(tipoInicial);
   const [resultado, setResultado] = useState("PROMESA");
   const [nota, setNota] = useState("");
   const [pFecha, setPFecha] = useState("");
