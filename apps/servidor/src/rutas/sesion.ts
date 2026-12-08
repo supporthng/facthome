@@ -100,7 +100,7 @@ export async function rutasSesionCentral(app: FastifyInstance) {
     const r = await pool.query<{ id: string; nombre: string; empresa_id: string; empresa: string; rnc: string; clave_hash: string; permisos: string[] }>(
       `SELECT u.id, u.nombre, u.empresa_id, e.nombre_comercial AS empresa, e.rnc, u.clave_hash, ro.permisos
          FROM usuarios u JOIN roles ro ON ro.id = u.rol_id JOIN empresas e ON e.id = u.empresa_id
-        WHERE lower(u.usuario) = $1 AND u.activo AND ($2::text IS NULL OR e.rnc = $2)`,
+        WHERE lower(u.usuario) = $1 AND u.activo AND e.activo AND ($2::text IS NULL OR e.rnc = $2)`,
       [usuario, b.rnc?.replace(/\D/g, "") || null],
     );
     let u = r.rows[0];
