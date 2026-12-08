@@ -11,13 +11,13 @@ interface Cuenta {
   id: string; banco: string; nombre: string; numero: string | null; tipo: "CORRIENTE" | "AHORROS" | "OTRA"; moneda: "DOP" | "USD" | "EUR";
   saldoInicial: string; fechaSaldoInicial: string; activa: boolean; saldo: string; movimientos: number; ultimoMovimiento: string | null;
 }
-type TipoMov = "DEPOSITO" | "RETIRO" | "TRANSFERENCIA" | "PAGO_PROVEEDOR" | "CARGO" | "INTERES" | "AJUSTE";
+type TipoMov = "DEPOSITO" | "RETIRO" | "TRANSFERENCIA" | "PAGO_PROVEEDOR" | "CARGO" | "INTERES" | "AJUSTE" | "CAJA_CHICA";
 interface Mov {
   id: string; fecha: string; tipo: TipoMov; monto: string; descripcion: string | null; referencia: string | null; anulado: boolean; motivoAnulacion: string | null;
-  conciliado: boolean; transferenciaId: string | null; turnoId: string | null; cxpPagoId: string | null; usuario: string | null; contraparte: string | null; saldo: string | null;
+  conciliado: boolean; transferenciaId: string | null; turnoId: string | null; cxpPagoId: string | null; cajaChicaMovId: string | null; usuario: string | null; contraparte: string | null; saldo: string | null;
 }
 interface Movimientos { cuenta: { id: string; nombre: string; moneda: string }; desde: string; hasta: string; saldoAntes: string; entradas: string; salidas: string; saldoDespues: string; movimientos: Mov[] }
-const TIPOS: Record<TipoMov, string> = { DEPOSITO: "Depósito", RETIRO: "Retiro", TRANSFERENCIA: "Transferencia", PAGO_PROVEEDOR: "Pago a proveedor", CARGO: "Cargo del banco", INTERES: "Interés", AJUSTE: "Ajuste" };
+const TIPOS: Record<TipoMov, string> = { DEPOSITO: "Depósito", RETIRO: "Retiro", TRANSFERENCIA: "Transferencia", PAGO_PROVEEDOR: "Pago a proveedor", CARGO: "Cargo del banco", INTERES: "Interés", AJUSTE: "Ajuste", CAJA_CHICA: "Caja chica" };
 const TIPO_CUENTA = { CORRIENTE: "Corriente", AHORROS: "Ahorros", OTRA: "Otra" };
 const SIMBOLO: Record<string, string> = { DOP: "RD$", USD: "US$", EUR: "€" };
 const dinero = (v: string | number, moneda = "DOP") => (moneda === "DOP" ? rd(v) : `${SIMBOLO[moneda] ?? moneda} ${Number(v).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
@@ -78,7 +78,7 @@ function DetalleCuenta({ cuenta, onEditar, onCambio, onError }: { cuenta: Cuenta
     try { await api(`/central/bancos/movimientos/${x.id}/anular`, { cuerpo: { motivo: motivo.trim() } }); m.recargar(); onCambio("Movimiento anulado."); }
     catch (e) { onError((e as Error).message); }
   };
-  const desdeOtra = (x: Mov) => (x.cxpPagoId ? "Se anula desde Cuentas por pagar" : x.turnoId ? "Se cambia desde Cierres de caja" : null);
+  const desdeOtra = (x: Mov) => (x.cxpPagoId ? "Se anula desde Cuentas por pagar" : x.turnoId ? "Se cambia desde Cierres de caja" : x.cajaChicaMovId ? "Se anula desde Caja chica" : null);
   return (
     <section className="tarjeta">
       <div className="bc-det-cab">

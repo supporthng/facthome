@@ -118,10 +118,11 @@ export async function rutasCentralBancos(app: FastifyInstance) {
     const movs = (await pool.query<{ id: string; fecha: string; tipo: string; monto: string; descripcion: string | null; referencia: string | null; anulado: boolean; motivoAnulacion: string | null;
       conciliado: boolean; transferenciaId: string | null; turnoId: string | null; cxpPagoId: string | null; usuario: string | null; contraparte: string | null }>(
       `SELECT m.id, to_char(m.fecha,'YYYY-MM-DD') AS fecha, m.tipo, m.monto::text, m.descripcion, m.referencia, m.anulado, m.motivo_anulacion AS "motivoAnulacion", m.conciliado,
-              m.transferencia_id AS "transferenciaId", m.turno_id AS "turnoId", m.cxp_pago_id AS "cxpPagoId", u.nombre AS usuario,
+              m.transferencia_id AS "transferenciaId", m.turno_id AS "turnoId", m.cxp_pago_id AS "cxpPagoId", m.caja_chica_mov_id AS "cajaChicaMovId", u.nombre AS usuario,
               CASE WHEN m.transferencia_id IS NOT NULL THEN (SELECT b2.nombre FROM bancos_movimientos o JOIN bancos_cuentas b2 ON b2.id = o.cuenta_id
                                                             WHERE o.transferencia_id = m.transferencia_id AND o.id <> m.id LIMIT 1)
                    WHEN m.cxp_pago_id IS NOT NULL THEN (SELECT pv.nombre || ' · PP-' || lpad(p.numero::text, 5, '0') FROM cxp_pagos p JOIN proveedores pv ON pv.id = p.proveedor_id WHERE p.id = m.cxp_pago_id)
+                   WHEN m.caja_chica_mov_id IS NOT NULL THEN (SELECT 'Caja chica «' || k.nombre || '»' FROM caja_chica_movimientos cm JOIN cajas_chicas k ON k.id = cm.caja_chica_id WHERE cm.id = m.caja_chica_mov_id)
                    WHEN m.turno_id IS NOT NULL THEN (SELECT 'Cierre de ' || s.nombre || ' · ' || to_char(t.cerrado_en AT TIME ZONE 'America/Santo_Domingo', 'DD/MM/YYYY')
                                                        FROM turnos t JOIN sucursales s ON s.id = t.sucursal_id WHERE t.id = m.turno_id) END AS contraparte
          FROM bancos_movimientos m LEFT JOIN usuarios u ON u.id = m.usuario_id
@@ -185,12 +186,13 @@ export async function rutasCentralBancos(app: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const { motivo } = z.object({ motivo: z.string().trim().min(3, "Indique por qué se anula").max(300) }).parse(req.body);
     const empresaId = empresaDe(req);
-    const m = (await pool.query<{ anulado: boolean; conciliado: boolean; transferencia_id: string | null; turno_id: string | null; cxp_pago_id: string | null }>(
-      "SELECT anulado, conciliado, transferencia_id, turno_id, cxp_pago_id FROM bancos_movimientos WHERE id = $1 AND empresa_id = $2", [id, empresaId])).rows[0];
+    const m = (await pool.query<{ anulado: boolean; conciliado: boolean; transferencia_id: string | null; turno_id: string | null; cxp_pago_id: string | null; caja_chica_mov_id: string | null }>(
+      "SELECT anulado, conciliado, transferencia_id, turno_id, cxp_pago_id, caja_chica_mov_id FROM bancos_movimientos WHERE id = $1 AND empresa_id = $2", [id, empresaId])).rows[0];
     if (!m) throw new ErrorNegocio("No existe ese movimiento", 404);
     if (m.anulado) throw new ErrorNegocio("Ese movimiento ya está anulado");
     if (m.cxp_pago_id) throw new ErrorNegocio("Es un pago a proveedor: anúlelo desde Cuentas por pagar");
     if (m.turno_id) throw new ErrorNegocio("Es el depósito de un cierre de caja: cámbielo desde Cierres de caja");
+    if (m.caja_chica_mov_id) throw new ErrorNegocio("Es dinero de la caja chica: anúlelo desde Bancos › Caja chica");
     const conc = await pool.query("SELECT 1 FROM bancos_movimientos WHERE conciliado AND (id = $1 OR ($2::uuid IS NOT NULL AND transferencia_id = $2))", [id, m.transferencia_id]);
     if (conc.rowCount) throw new ErrorNegocio("Ya está conciliado con el estado del banco: no se puede anular");
     await pool.query(
