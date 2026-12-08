@@ -383,4 +383,17 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(r.estado).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(r.cuerpo)).toMatch(/Correo y envíos|correo/);
   });
+
+  it("el centro de cobranzas cuenta la cartera activa completa y arma la cola de lo vencido", async () => {
+    const r = ok(await pedir("GET", "/central/cobranza/centro"));
+    const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");
+    const enCartera = r.cartera.alDia.contratos + r.cartera.enGestion.contratos + r.cartera.vencida.contratos;
+    expect(enCartera).toBeGreaterThanOrEqual(activos.length);
+    expect(r.proximos).toHaveLength(4);
+    expect(r.proximos[0].fecha).toBe(r.hoy);
+    for (const f of r.cola) {
+      expect(["ALTA", "MEDIA", "BAJA"]).toContain(f.prioridad);
+      expect(f.estado === "VENCIDO" || f.promesa?.fecha === r.hoy).toBe(true);
+    }
+  });
 });

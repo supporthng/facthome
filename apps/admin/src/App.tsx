@@ -14,6 +14,7 @@ const Pedidos = lazy(() => import("./paginas/Pedidos").then((m) => ({ default: m
 const ConsultaExistencias = lazy(() => import("./paginas/ConsultaExistencias").then((m) => ({ default: m.ConsultaExistencias })));
 const PorCobrarTodas = lazy(() => import("./paginas/PorCobrarTodas").then((m) => ({ default: m.PorCobrarTodas })));
 const Vender = lazy(() => import("./paginas/Vender").then((m) => ({ default: m.Vender })));
+const CentroCobranzas = lazy(() => import("./paginas/CentroCobranzas").then((m) => ({ default: m.CentroCobranzas })));
 const Series = lazy(() => import("./paginas/Series").then((m) => ({ default: m.Series })));
 const Facturas = lazy(() => import("./paginas/Facturas").then((m) => ({ default: m.Facturas })));
 const CertificacionEmpresa = lazy(() => import("./paginas/AsistenteCertificacion").then((m) => ({ default: m.AsistenteCertificacion })));
@@ -121,6 +122,7 @@ const SECCIONES = [
   { id: "servicio", titulo: "Servicio técnico", grupo: "Servicio posventa", C: ServicioTecnico, i: "traspasos", p: ["admin.servicio"] },
   { id: "entregas", titulo: "Entregas", grupo: "Logística y entregas", C: Entregas, i: "traspasos", p: ["admin.entregas"] },
   { id: "apartados", titulo: "Apartados", grupo: "Área comercial", C: Apartados, i: "ticket", p: ["admin.apartados"] },
+  { id: "centro-cobranzas", titulo: "Centro de cobranzas", grupo: "Área de cobranzas", C: CentroCobranzas, i: "cxc", p: ["admin.cobranza"] },
   { id: "cobranza", titulo: "Cobranza en ruta", grupo: "Área de cobranzas", C: Cobranza, i: "cxc", p: ["admin.cobranza"] },
   { id: "rutas-cobro", titulo: "Rutas de cobro", grupo: "Área de cobranzas", C: RutasCobro, i: "cxc", p: ["admin.cobranza"] },
   { id: "cartera-contratos", titulo: "Cartera de contratos", grupo: "Área crediticia", C: CarteraContratos, i: "cxc", p: ["admin.cxc"] },
@@ -250,6 +252,7 @@ const DESCRIPCION: Record<string, string> = {
   respaldos: "Copias de seguridad: en este equipo, USB/OneDrive y la nube",
   licencia: "Plan, vigencia y activación de FactHome",
   actualizaciones: "Nuevas versiones del sistema",
+  "centro-cobranzas": "Cola de gestión por prioridad, promesas, cartera por estado y vencimientos",
   clientes: "Empresas, licencias y sus instalaciones",
 };
 /** Las funciones principales del inicio, en este orden. */

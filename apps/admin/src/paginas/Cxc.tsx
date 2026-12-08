@@ -18,7 +18,8 @@ const nada = (v: string | number) => (Number(v) ? rd(v) : <span className="suave
 export function Cxc() {
   const [q, setQ] = useState("");
   const [vencidos, setVencidos] = useState(false);
-  const [ver, setVer] = useState<string | null>(null);
+  // #cxc?cliente=<id> abre directo el estado de cuenta de ese cliente (p. ej. «Registrar pago» del centro de cobranzas)
+  const [ver, setVer] = useState<string | null>(() => new URLSearchParams(location.hash.split("?")[1] ?? "").get("cliente"));
   const [nuevoCredito, setNuevoCredito] = useState(false);
   const [configCredito, setConfigCredito] = useState(false);
   const [recarga, setRecarga] = useState(0);
