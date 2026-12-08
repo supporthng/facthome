@@ -28,7 +28,7 @@ import { FranjaEmpresa, SelectorEmpresa } from "./paginas/Empresas";
 import { AgregarAInicio } from "./AgregarAInicio";
 import { TarjetaAgregar } from "./TarjetaAgregar";
 import { RecuperarClave } from "./RecuperarClave";
-import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent } from "react";
 import { InicioPortal } from "./paginas/InicioPortal";
 import { api, CONFIG, enPortal, esLocal, fijarModoServidor, fijarSesion, fijarSucursalPropia, leerSesion, puede, type Sesion } from "./api";
 const Portal = lazy(() => import("./paginas/Portal").then((m) => ({ default: m.Portal })));
@@ -92,70 +92,70 @@ import { Icono, type NombreIcono } from "./Iconos";
 import { Valeria } from "./Valeria";
 
 const SECCIONES = [
-  { id: "resumen", titulo: "Resumen", grupo: "General", C: Resumen, i: "resumen", p: ["admin.reportes"] },
-  { id: "puesta", titulo: "Puesta en marcha", grupo: "General", C: PuestaEnMarcha, i: "conteos", p: ["admin.config"] },
-  { id: "vender", titulo: "Vender", grupo: "Ventas", C: Vender, i: "venta", p: ["admin.vender"] },
-  { id: "consultaexistencias", titulo: "Consultar existencias", grupo: "Ventas", C: ConsultaExistencias, i: "inventario", p: ["admin.vender"] },
-  { id: "porcobrar", titulo: "Ventas por cobrar", grupo: "Ventas", C: PorCobrarTodas, i: "venta", p: ["admin.facturas"] },
-  { id: "facturas", titulo: "Facturas", grupo: "Ventas", C: Facturas, i: "venta", p: ["admin.facturas"] },
-  { id: "series", titulo: "Series y garantías", grupo: "Ventas", C: Series, i: "ticket", p: ["admin.facturas"] },
-  { id: "cotizaciones", titulo: "Cotizaciones", grupo: "Ventas", C: Cotizaciones, i: "ticket", p: ["admin.cotizaciones"] },
-  { id: "pedidos", titulo: "Pedidos de clientes", grupo: "Ventas", C: Pedidos, i: "compras", p: ["admin.pedidos"] },
-  { id: "clientela", titulo: "Clientes", grupo: "Ventas", C: Clientes, i: "clientes", p: ["admin.clientes", "admin.cxc"] },
-  { id: "productos", titulo: "Productos", grupo: "Inventario", C: Productos, i: "productos", p: ["admin.productos"] },
-  { id: "colecciones", titulo: "Colecciones", grupo: "Inventario", C: Colecciones, i: "productos", p: ["admin.productos"] },
-  { id: "inventario", titulo: "Existencias", grupo: "Inventario", C: Inventario, i: "inventario", p: ["admin.inventario", "admin.reportes"] },
-  { id: "compras", titulo: "Compras", grupo: "Inventario", C: Compras, i: "compras", p: ["admin.compras"] },
-  { id: "ordenes-compra", titulo: "Órdenes de compra", grupo: "Inventario", C: OrdenesCompra, i: "compras", p: ["admin.compras"] },
-  { id: "traspasos", titulo: "Traspasos", grupo: "Inventario", C: Traspasos, i: "traspasos", p: ["admin.traspasos", "admin.recibir"] },
-  { id: "ubicaciones", titulo: "Ubicaciones del almacén", grupo: "Inventario", C: Ubicaciones, i: "inventario", p: ["admin.inventario"] },
-  { id: "conteos", titulo: "Conteos físicos", grupo: "Inventario", C: Conteos, i: "conteos", p: ["admin.inventario"] },
-  { id: "ajustes", titulo: "Ajustes", grupo: "Inventario", C: Ajustes, i: "ajustes", p: ["admin.inventario"] },
-  { id: "kardex", titulo: "Kardex", grupo: "Inventario", C: Kardex, i: "kardex", p: ["admin.inventario"] },
-  { id: "precios", titulo: "Precios", grupo: "Precios", C: Precios, i: "precios", p: ["admin.precios"] },
-  { id: "piezas-exhibicion", titulo: "Piezas de exhibición", grupo: "Precios", C: PiezasExhibicion, i: "productos", p: ["admin.precios"] },
-  { id: "verificador", titulo: "Verificador de precios", grupo: "Precios", C: Verificador, i: "precios", p: ["admin.precios"] },
-  { id: "cxc", titulo: "Cuentas por cobrar", grupo: "Finanzas", C: Cxc, i: "cxc", p: ["admin.cxc", "admin.cobros", "admin.reportes"] },
-  { id: "planes", titulo: "Planes de financiamiento", grupo: "Finanzas", C: PlanesFinanciamiento, i: "cxc", p: ["admin.cxc"] },
-  { id: "comisiones", titulo: "Comisiones", grupo: "Ventas", C: Comisiones, i: "clientes", p: ["admin.comisiones"] },
-  { id: "servicio", titulo: "Servicio técnico", grupo: "Ventas", C: ServicioTecnico, i: "traspasos", p: ["admin.servicio"] },
-  { id: "entregas", titulo: "Entregas", grupo: "Ventas", C: Entregas, i: "traspasos", p: ["admin.entregas"] },
-  { id: "apartados", titulo: "Apartados", grupo: "Ventas", C: Apartados, i: "ticket", p: ["admin.apartados"] },
-  { id: "cobranza", titulo: "Cobranza en ruta", grupo: "Finanzas", C: Cobranza, i: "cxc", p: ["admin.cobranza"] },
-  { id: "rutas-cobro", titulo: "Rutas de cobro", grupo: "Finanzas", C: RutasCobro, i: "cxc", p: ["admin.cobranza"] },
-  { id: "cartera-contratos", titulo: "Cartera de contratos", grupo: "Finanzas", C: CarteraContratos, i: "cxc", p: ["admin.cxc"] },
-  { id: "solicitudes-credito", titulo: "Solicitudes de crédito", grupo: "Finanzas", C: SolicitudesCredito, i: "cxc", p: ["admin.cxc"] },
-  { id: "atrasados", titulo: "Clientes atrasados", grupo: "Finanzas", C: ClientesAtrasados, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
-  { id: "mora", titulo: "Mora y recuperación", grupo: "Finanzas", C: MoraRecuperacion, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
-  { id: "recibos", titulo: "Recibos de ingreso", grupo: "Finanzas", C: RecibosIngreso, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
-  { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas", C: Cierres, i: "caja", p: ["admin.cierres"] },
-  { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
-  { id: "fiscal", titulo: "Facturación electrónica", grupo: "Fiscal", C: Fiscal, i: "fiscal", p: ["admin.fiscal"] },
-  { id: "ncf", titulo: "Comprobantes (NCF)", grupo: "Fiscal", C: ComprobantesNcf, i: "fiscal", p: ["admin.fiscal"] },
-  { id: "impuestos", titulo: "Planilla de impuestos", grupo: "Fiscal", C: Impuestos, i: "fiscal", p: ["admin.fiscal"] },
-  { id: "padron", titulo: "Padrón de RNC (DGII)", grupo: "Fiscal", C: Padron, i: "padron", p: ["admin.fiscal"] },
-  { id: "certificacion", titulo: "Certificación DGII", grupo: "Fiscal", C: CertificacionEmpresa, i: "fiscal", p: ["admin.fiscal"] },
+  { id: "resumen", titulo: "Resumen", grupo: "Panel principal", C: Resumen, i: "resumen", p: ["admin.reportes"] },
+  { id: "puesta", titulo: "Puesta en marcha", grupo: "Panel principal", C: PuestaEnMarcha, i: "conteos", p: ["admin.config"] },
+  { id: "vender", titulo: "Vender", grupo: "Área comercial", C: Vender, i: "venta", p: ["admin.vender"] },
+  { id: "consultaexistencias", titulo: "Consultar existencias", grupo: "Área comercial", C: ConsultaExistencias, i: "inventario", p: ["admin.vender"] },
+  { id: "porcobrar", titulo: "Ventas por cobrar", grupo: "Área comercial", C: PorCobrarTodas, i: "venta", p: ["admin.facturas"] },
+  { id: "facturas", titulo: "Facturas", grupo: "Área comercial", C: Facturas, i: "venta", p: ["admin.facturas"] },
+  { id: "series", titulo: "Series y garantías", grupo: "Servicio posventa", C: Series, i: "ticket", p: ["admin.facturas"] },
+  { id: "cotizaciones", titulo: "Cotizaciones", grupo: "Área comercial", C: Cotizaciones, i: "ticket", p: ["admin.cotizaciones"] },
+  { id: "pedidos", titulo: "Pedidos de clientes", grupo: "Área comercial", C: Pedidos, i: "compras", p: ["admin.pedidos"] },
+  { id: "clientela", titulo: "Clientes", grupo: "Área comercial", C: Clientes, i: "clientes", p: ["admin.clientes", "admin.cxc"] },
+  { id: "productos", titulo: "Productos", grupo: "Inventario y compras", C: Productos, i: "productos", p: ["admin.productos"] },
+  { id: "colecciones", titulo: "Colecciones", grupo: "Inventario y compras", C: Colecciones, i: "productos", p: ["admin.productos"] },
+  { id: "inventario", titulo: "Existencias", grupo: "Inventario y compras", C: Inventario, i: "inventario", p: ["admin.inventario", "admin.reportes"] },
+  { id: "compras", titulo: "Compras", grupo: "Inventario y compras", C: Compras, i: "compras", p: ["admin.compras"] },
+  { id: "ordenes-compra", titulo: "Órdenes de compra", grupo: "Inventario y compras", C: OrdenesCompra, i: "compras", p: ["admin.compras"] },
+  { id: "traspasos", titulo: "Traspasos", grupo: "Inventario y compras", C: Traspasos, i: "traspasos", p: ["admin.traspasos", "admin.recibir"] },
+  { id: "ubicaciones", titulo: "Ubicaciones del almacén", grupo: "Inventario y compras", C: Ubicaciones, i: "inventario", p: ["admin.inventario"] },
+  { id: "conteos", titulo: "Conteos físicos", grupo: "Inventario y compras", C: Conteos, i: "conteos", p: ["admin.inventario"] },
+  { id: "ajustes", titulo: "Ajustes", grupo: "Inventario y compras", C: Ajustes, i: "ajustes", p: ["admin.inventario"] },
+  { id: "kardex", titulo: "Kardex", grupo: "Inventario y compras", C: Kardex, i: "kardex", p: ["admin.inventario"] },
+  { id: "precios", titulo: "Precios", grupo: "Inventario y compras", C: Precios, i: "precios", p: ["admin.precios"] },
+  { id: "piezas-exhibicion", titulo: "Piezas de exhibición", grupo: "Inventario y compras", C: PiezasExhibicion, i: "productos", p: ["admin.precios"] },
+  { id: "verificador", titulo: "Verificador de precios", grupo: "Inventario y compras", C: Verificador, i: "precios", p: ["admin.precios"] },
+  { id: "cxc", titulo: "Cuentas por cobrar", grupo: "Área crediticia", C: Cxc, i: "cxc", p: ["admin.cxc", "admin.cobros", "admin.reportes"] },
+  { id: "planes", titulo: "Planes de financiamiento", grupo: "Área crediticia", C: PlanesFinanciamiento, i: "cxc", p: ["admin.cxc"] },
+  { id: "comisiones", titulo: "Comisiones", grupo: "Área comercial", C: Comisiones, i: "clientes", p: ["admin.comisiones"] },
+  { id: "servicio", titulo: "Servicio técnico", grupo: "Servicio posventa", C: ServicioTecnico, i: "traspasos", p: ["admin.servicio"] },
+  { id: "entregas", titulo: "Entregas", grupo: "Logística y entregas", C: Entregas, i: "traspasos", p: ["admin.entregas"] },
+  { id: "apartados", titulo: "Apartados", grupo: "Área comercial", C: Apartados, i: "ticket", p: ["admin.apartados"] },
+  { id: "cobranza", titulo: "Cobranza en ruta", grupo: "Área de cobranzas", C: Cobranza, i: "cxc", p: ["admin.cobranza"] },
+  { id: "rutas-cobro", titulo: "Rutas de cobro", grupo: "Área de cobranzas", C: RutasCobro, i: "cxc", p: ["admin.cobranza"] },
+  { id: "cartera-contratos", titulo: "Cartera de contratos", grupo: "Área crediticia", C: CarteraContratos, i: "cxc", p: ["admin.cxc"] },
+  { id: "solicitudes-credito", titulo: "Solicitudes de crédito", grupo: "Área crediticia", C: SolicitudesCredito, i: "cxc", p: ["admin.cxc"] },
+  { id: "atrasados", titulo: "Clientes atrasados", grupo: "Área de cobranzas", C: ClientesAtrasados, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
+  { id: "mora", titulo: "Mora y recuperación", grupo: "Área de cobranzas", C: MoraRecuperacion, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
+  { id: "recibos", titulo: "Recibos de ingreso", grupo: "Área de cobranzas", C: RecibosIngreso, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
+  { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas y caja", C: Cierres, i: "caja", p: ["admin.cierres"] },
+  { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas y caja", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
+  { id: "fiscal", titulo: "Facturación electrónica", grupo: "Fiscal (DGII)", C: Fiscal, i: "fiscal", p: ["admin.fiscal"] },
+  { id: "ncf", titulo: "Comprobantes (NCF)", grupo: "Fiscal (DGII)", C: ComprobantesNcf, i: "fiscal", p: ["admin.fiscal"] },
+  { id: "impuestos", titulo: "Planilla de impuestos", grupo: "Fiscal (DGII)", C: Impuestos, i: "fiscal", p: ["admin.fiscal"] },
+  { id: "padron", titulo: "Padrón de RNC (DGII)", grupo: "Fiscal (DGII)", C: Padron, i: "padron", p: ["admin.fiscal"] },
+  { id: "certificacion", titulo: "Certificación DGII", grupo: "Fiscal (DGII)", C: CertificacionEmpresa, i: "fiscal", p: ["admin.fiscal"] },
   { id: "estadisticas", titulo: "Estadísticas", grupo: "Reportes", C: Estadisticas, i: "reportes", p: ["admin.reportes"] },
   { id: "ventas-vendedor", titulo: "Ventas por vendedor", grupo: "Reportes", C: VentasVendedor, i: "reportes", p: ["admin.reportes"] },
   { id: "reportes", titulo: "Reportes", grupo: "Reportes", C: Reportes, i: "reportes", p: ["admin.reportes"] },
-  { id: "empresa", titulo: "Datos de la empresa", grupo: "Negocio", C: DatosEmpresa, i: "ajustes", p: ["admin.config"] },
-  { id: "sucursales", titulo: "Sucursales y terminales", grupo: "Negocio", C: Sucursales, i: "sucursales", p: ["admin.config"] },
-  { id: "usuarios", titulo: "Usuarios y permisos", grupo: "Negocio", C: Usuarios, i: "usuarios", p: ["admin.usuarios"] },
-  { id: "marca", titulo: "Apariencia", grupo: "Negocio", C: Marca, i: "marca", p: ["admin.config"] },
-  { id: "correo", titulo: "Correo y envíos", grupo: "Negocio", C: Correo, i: "correo", p: ["admin.config"] },
-  { id: "equipos", titulo: "Equipos de la caja", grupo: "Cajas y equipos", C: EquiposCaja, i: "ticket", p: ["admin.config"] },
-  { id: "formatos", titulo: "Formatos de impresión", grupo: "Cajas y equipos", C: FormatosImpresion, i: "ticket", p: ["admin.config"] },
-  { id: "pantallacliente", titulo: "Pantalla del cliente", grupo: "Cajas y equipos", C: PantallaCliente, i: "resumen", p: ["admin.config"] },
-  { id: "equiposred", titulo: "Equipos en la red", grupo: "Cajas y equipos", C: EquiposRed, i: "web", p: ["admin.config"] },
-  { id: "versiones", titulo: "Versiones de los equipos", grupo: "Cajas y equipos", C: VersionesEquipos, i: "actualizaciones", p: ["admin.config"] },
-  { id: "instaladores", titulo: "Instaladores", grupo: "Instaladores", C: Instaladores, i: "actualizaciones", p: ["admin.config"] },
-  { id: "accesoremoto", titulo: "Acceso remoto", grupo: "Sistema", C: AccesoRemoto, i: "web", p: ["*"] },
-  { id: "movil", titulo: "Configuración móvil", grupo: "Sistema", C: ConfigMovil, i: "menu-lateral", p: ["admin.config"] },
-  { id: "seguridad", titulo: "Seguridad", grupo: "Sistema", C: Seguridad, i: "llave", p: ["*"] },
-  { id: "respaldos", titulo: "Respaldos", grupo: "Sistema", C: Respaldos, i: "actualizaciones", p: ["admin.config"] },
-  { id: "licencia", titulo: "Licencia", grupo: "Sistema", C: Licencia, i: "licencia", p: ["admin.config"] },
-  { id: "actualizaciones", titulo: "Actualizaciones", grupo: "Sistema", C: Actualizaciones, i: "actualizaciones", p: ["admin.config"] },
-  { id: "incidentes", titulo: "Incidentes y soporte", grupo: "Sistema", C: Incidentes, i: "incidentes", p: ["admin.config"] },
+  { id: "empresa", titulo: "Datos de la empresa", grupo: "Administración", C: DatosEmpresa, i: "ajustes", p: ["admin.config"] },
+  { id: "sucursales", titulo: "Sucursales y terminales", grupo: "Administración", C: Sucursales, i: "sucursales", p: ["admin.config"] },
+  { id: "usuarios", titulo: "Usuarios y permisos", grupo: "Administración", C: Usuarios, i: "usuarios", p: ["admin.usuarios"] },
+  { id: "marca", titulo: "Apariencia", grupo: "Administración", C: Marca, i: "marca", p: ["admin.config"] },
+  { id: "correo", titulo: "Correo y envíos", grupo: "Administración", C: Correo, i: "correo", p: ["admin.config"] },
+  { id: "equipos", titulo: "Equipos de la caja", grupo: "Administración", C: EquiposCaja, i: "ticket", p: ["admin.config"] },
+  { id: "formatos", titulo: "Formatos de impresión", grupo: "Administración", C: FormatosImpresion, i: "ticket", p: ["admin.config"] },
+  { id: "pantallacliente", titulo: "Pantalla del cliente", grupo: "Administración", C: PantallaCliente, i: "resumen", p: ["admin.config"] },
+  { id: "equiposred", titulo: "Equipos en la red", grupo: "Administración", C: EquiposRed, i: "web", p: ["admin.config"] },
+  { id: "versiones", titulo: "Versiones de los equipos", grupo: "Administración", C: VersionesEquipos, i: "actualizaciones", p: ["admin.config"] },
+  { id: "instaladores", titulo: "Instaladores", grupo: "Administración", C: Instaladores, i: "actualizaciones", p: ["admin.config"] },
+  { id: "accesoremoto", titulo: "Acceso remoto", grupo: "Administración", C: AccesoRemoto, i: "web", p: ["*"] },
+  { id: "movil", titulo: "Configuración móvil", grupo: "Administración", C: ConfigMovil, i: "menu-lateral", p: ["admin.config"] },
+  { id: "seguridad", titulo: "Seguridad", grupo: "Administración", C: Seguridad, i: "llave", p: ["*"] },
+  { id: "respaldos", titulo: "Respaldos", grupo: "Administración", C: Respaldos, i: "actualizaciones", p: ["admin.config"] },
+  { id: "licencia", titulo: "Licencia", grupo: "Administración", C: Licencia, i: "licencia", p: ["admin.config"] },
+  { id: "actualizaciones", titulo: "Actualizaciones", grupo: "Administración", C: Actualizaciones, i: "actualizaciones", p: ["admin.config"] },
+  { id: "incidentes", titulo: "Incidentes y soporte", grupo: "Administración", C: Incidentes, i: "incidentes", p: ["admin.config"] },
 ] as const;
 /** Versión celular (pantalla angosta): solo lo que el dueño necesita en el día a día. */
 const SECCIONES_MOVIL_BASE = ["vender", "consultaexistencias", "resumen", "productos", "compras", "inventario", "ajustes", "conteos", "traspasos", "kardex", "precios", "clientela", "cotizaciones", "facturas", "pedidos", "cxc", "cierres", "caja", "estadisticas", "reportes"];
@@ -254,19 +254,22 @@ const DESCRIPCION: Record<string, string> = {
 };
 /** Las funciones principales del inicio, en este orden. */
 const GRUPOS: Record<string, { slug: string; i: NombreIcono; color: string; d: string }> = {
-  "General": { slug: "general", i: "resumen", color: "#1d4ed8", d: "Cómo va el día en todas las sucursales" },
-  "Ventas": { slug: "ventas", i: "venta", color: "#d97706", d: "Facturas, cotizaciones, pedidos y clientes" },
-  "Inventario": { slug: "inventario", i: "productos", color: "#2563eb", d: "Productos, existencias, compras y traspasos" },
-  "Precios": { slug: "precios", i: "precios", color: "#db2777", d: "Precios por nivel y verificadores" },
-  "Finanzas": { slug: "finanzas", i: "cxc", color: "#16a34a", d: "Cuentas por cobrar, cierres, retiros y gastos" },
-  "Fiscal": { slug: "fiscal", i: "fiscal", color: "#7c3aed", d: "Facturación electrónica, NCF, impuestos y padrón de la DGII" },
-  "Reportes": { slug: "reportes", i: "reportes", color: "#0891b2", d: "Todos los informes del negocio" },
-  "Negocio": { slug: "negocio", i: "sucursales", color: "#475569", d: "Empresa, sucursales, usuarios, apariencia y correo" },
-  "Instaladores": { slug: "instaladores", i: "actualizaciones", color: "#ea580c", d: "Caja, servidor, verificador de precios y conexión remota" },
-  "Cajas y equipos": { slug: "equipos", i: "ticket", color: "#0d9488", d: "Impresoras, ticket, pantalla del cliente y versiones" },
-  "Sistema": { slug: "sistema", i: "ajustes", color: "#64748b", d: "Acceso remoto, seguridad, respaldos, licencia y actualizaciones" },
+  "Panel principal": { slug: "panel", i: "resumen", color: "#1559b5", d: "Cómo va el día en todas las sucursales" },
+  "Área comercial": { slug: "comercial", i: "venta", color: "#d97706", d: "Vender, facturas, cotizaciones, pedidos, clientes y apartados" },
+  "Área crediticia": { slug: "credito", i: "licencia", color: "#7c3aed", d: "Solicitudes, planes de financiamiento y contratos" },
+  "Área de cobranzas": { slug: "cobranzas", i: "cxc", color: "#16a34a", d: "Atrasados, mora, rutas de cobro y recibos" },
+  "Inventario y compras": { slug: "inventario", i: "productos", color: "#2563eb", d: "Productos, existencias, compras, traspasos y precios" },
+  "Logística y entregas": { slug: "logistica", i: "traspasos", color: "#0891b2", d: "Entregas a domicilio con sus choferes" },
+  "Servicio posventa": { slug: "posventa", i: "ticket", color: "#db2777", d: "Servicio técnico, series y garantías" },
+  "Finanzas y caja": { slug: "finanzas", i: "caja", color: "#65a30d", d: "Cierres de caja, retiros y gastos" },
+  "Fiscal (DGII)": { slug: "fiscal", i: "fiscal", color: "#4f46e5", d: "Facturación electrónica, NCF, impuestos y padrón de la DGII" },
+  "Reportes": { slug: "reportes", i: "reportes", color: "#0891b2", d: "Estadísticas, ventas por vendedor y todos los informes" },
+  "Administración": { slug: "administracion", i: "ajustes", color: "#475569", d: "Empresa, sucursales, usuarios, equipos, seguridad, respaldos y licencia" },
   "Portal FactHome": { slug: "portal", i: "clientes", color: "#1d4ed8", d: "Clientes, licencias y equipo del portal" },
 };
+/** Las rutas viejas de los módulos (#g-ventas…) llevan al área nueva. */
+const SLUG_ANTIGUO: Record<string, string> = { "g-general": "g-panel", "g-ventas": "g-comercial", "g-precios": "g-inventario", "g-negocio": "g-administracion", "g-equipos": "g-administracion", "g-instaladores": "g-administracion", "g-sistema": "g-administracion" };
+const ORDEN_AREAS = Object.keys(GRUPOS);
 /** Cada opción lleva su propio color (en orden, para que las vecinas no se parezcan): así la pantalla no queda toda del mismo tono. */
 const PALETA_OPCIONES = ["#1d4ed8", "#2563eb", "#d97706", "#7c3aed", "#16a34a", "#db2777", "#0891b2", "#ea580c", "#4f46e5", "#65a30d"];
 const datosGrupo = (g: string) => GRUPOS[g] ?? { slug: g.toLowerCase(), i: "resumen" as NombreIcono, color: "#475569", d: "" };
@@ -276,7 +279,7 @@ const CATALOGO_VACIO: CatalogoAdmin = { sucursales: [], productos: [], categoria
 function AppInterna() {
   const [sesion, setSesion] = useState<Sesion | null>(leerSesion());
   const [catalogo, setCatalogo] = useState<CatalogoAdmin | null>(null);
-  const ALIAS_ANTIGUOS: Record<string, string> = { conexionweb: "accesoremoto", dispositivos: "accesoremoto" };
+  const ALIAS_ANTIGUOS: Record<string, string> = { conexionweb: "accesoremoto", dispositivos: "accesoremoto", ...SLUG_ANTIGUO };
   const [seccion, setSeccionCruda] = useState<string>(() => ALIAS_ANTIGUOS[location.hash.slice(1)] ?? (location.hash.slice(1) || "inicio"));
   const setSeccion = (v: string) => setSeccionCruda(ALIAS_ANTIGUOS[v] ?? v);
   const [menu, setMenu] = useState(false);
@@ -291,6 +294,10 @@ function AppInterna() {
   /** Entró con la contraseña inicial: tiene que crear la suya antes de usar nada. */
   const [debeCambiar, setDebeCambiar] = useState(false);
   const [buscaOpcion, setBuscaOpcion] = useState("");
+  const [areasAbiertas, setAreasAbiertas] = useState<Record<string, boolean>>({});
+  const [buscaGlobal, setBuscaGlobal] = useState("");
+  const [buscaFoco, setBuscaFoco] = useState(false);
+  const buscadorRef = useRef<HTMLInputElement>(null);
   const [menuUsuario, setMenuUsuario] = useState(false);
   const [, setRefresco] = useState(0);
   const [cfgMovil, setCfgMovil] = useState<CfgMovil | null>(null);
@@ -328,6 +335,12 @@ function AppInterna() {
     return () => removeEventListener("hashchange", f);
   }, []);
 
+  // Ctrl + K (o ⌘ + K) lleva al buscador de la barra superior desde cualquier pantalla
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); buscadorRef.current?.focus(); buscadorRef.current?.select(); } };
+    addEventListener("keydown", f);
+    return () => removeEventListener("keydown", f);
+  }, []);
   const vm = useVersionMovil(cfgMovil);
   const enEntrada = !sesion || (!catalogo && !!error);
   useEffect(() => {
@@ -349,18 +362,21 @@ function AppInterna() {
   }
 
   const visibles = ((enPortal ? SECCIONES_PORTAL : SECCIONES) as readonly Item[]).filter((s) => s.p.some(puede) && seccionDisponible(s.id, tipoNegocio) && (enPortal || !vm.movil || vm.admin || vm.secciones.has(s.id)));
-  const grupos = [...new Set(visibles.map((s) => s.grupo))];
+  const grupos = [...new Set(visibles.map((s) => s.grupo))].sort((a, b) => ORDEN_AREAS.indexOf(a) - ORDEN_AREAS.indexOf(b));
   const enGrupo = (g: string) => visibles.filter((s) => s.grupo === g);
   // Buscador del inicio: sin acentos ni mayúsculas, por nombre de la opción, su módulo o su descripción
   const plano = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const opcionesBuscadas = (() => {
-    const q = plano(buscaOpcion.trim());
+  const buscarOpciones = (texto: string) => {
+    const q = plano(texto.trim());
     if (!q) return [] as { s: Item; g: string }[];
     const palabras = q.split(/\s+/);
     return visibles.map((s) => ({ s, g: s.grupo, texto: plano(`${s.titulo} ${s.grupo} ${DESCRIPCION[s.id] ?? ""}`), ini: plano(s.titulo).startsWith(q) }))
       .filter((x) => palabras.every((w) => x.texto.includes(w)))
       .sort((a, b) => Number(b.ini) - Number(a.ini));
-  })();
+  };
+  const opcionesBuscadas = buscarOpciones(buscaOpcion);
+  const resultadosGlobal = buscarOpciones(buscaGlobal).slice(0, 8);
+  const irDesdeBuscador = (id: string) => { setSeccion(id); setBuscaGlobal(""); setBuscaFoco(false); buscadorRef.current?.blur(); };
   // Ruta: "inicio", "g-<grupo>" o el id de una opción
   const actual = visibles.find((s) => s.id === seccion);
   const grupoAbierto = seccion.startsWith("g-") ? grupos.find((g) => "g-" + datosGrupo(g).slug === seccion) : undefined;
@@ -371,6 +387,9 @@ function AppInterna() {
   const iniciales = sesion.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
   /** Un grupo con una sola opción abre directo esa opción. */
   const abrirGrupo = (g: string) => { const items = enGrupo(g); setSeccion(items.length === 1 ? items[0]!.id : "g-" + datosGrupo(g).slug); };
+  /** Acordeón del menú: el área de la pantalla abierta siempre se ve desplegada; las demás, según las abra el usuario. */
+  const areaAbierta = (g: string) => (areasAbiertas[g] ?? g === grupoActual);
+  const alternarArea = (g: string) => setAreasAbiertas((a) => ({ ...a, [g]: !areaAbierta(g) }));
 
   return (
     <CatalogoCtx.Provider value={catalogo}>
@@ -380,21 +399,42 @@ function AppInterna() {
             {logo
               ? <div className="marca-logo"><img src={logo} alt="Logo" /><small>FactHome · Administración</small></div>
               : <div className="marca con-icono"><SimboloFactHome tamano={36} fondo /><span className="texto"><span className="nombre">Fact<b>Home</b></span><small>{enPortal ? "Portal de licencias" : CONFIG.cliente ?? "Administración"}</small></span></div>}
-            <nav>
+            <nav aria-label="Menú principal">
               <div className="grupo">
                 <button className={vista === "inicio" ? "activo" : ""} title="Inicio" onClick={() => { setSeccion("inicio"); setMenu(false); }}><Icono n="inicio" /><span>Inicio</span></button>
               </div>
-              {grupos.map((g) => (
-                <div key={g} className="grupo">
-                  <span className="grupo-titulo">{g}</span>
-                  {enGrupo(g).map((x) => (
-                    <button key={x.id} className={actualId === x.id ? "activo" : ""} aria-current={actualId === x.id ? "page" : undefined} title={x.titulo}
-                      onClick={() => { setSeccion(x.id); setMenu(false); }}>
-                      <Icono n={x.i} /><span>{x.titulo}</span>
+              {grupos.map((g) => {
+                const dg = datosGrupo(g), items = enGrupo(g), abierta = areaAbierta(g), activa = grupoActual === g;
+                // Un área con una sola opción es un botón directo; las demás se despliegan (acordeón)
+                if (items.length === 1) {
+                  const x = items[0]!;
+                  return (
+                    <div key={g} className="grupo area">
+                      <button className={actualId === x.id ? "activo" : ""} aria-current={actualId === x.id ? "page" : undefined} title={g}
+                        onClick={() => { setSeccion(x.id); setMenu(false); }}><Icono n={dg.i} /><span>{g}</span></button>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={g} className={"grupo area" + (abierta ? " abierta" : "") + (activa ? " con-activa" : "")}>
+                    <button className="area-titulo" aria-expanded={abierta} title={g}
+                      onClick={() => (colapsado ? abrirGrupo(g) : alternarArea(g))}>
+                      <Icono n={dg.i} /><span>{g}</span>
+                      <svg className="area-flecha" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg>
                     </button>
-                  ))}
-                </div>
-              ))}
+                    {abierta && !colapsado && (
+                      <div className="area-opciones">
+                        {items.map((x) => (
+                          <button key={x.id} className={actualId === x.id ? "activo" : ""} aria-current={actualId === x.id ? "page" : undefined} title={x.titulo}
+                            onClick={() => { setSeccion(x.id); setMenu(false); }}>
+                            <span className="punto" aria-hidden="true" /><span>{x.titulo}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </nav>
             <button type="button" className="lateral-colapsar" onClick={alternarColapso} aria-expanded={!colapsado}
               aria-label={colapsado ? "Expandir menú" : "Contraer menú"} title={colapsado ? "Expandir menú" : "Contraer menú"}>
@@ -427,6 +467,24 @@ function AppInterna() {
               </>)}
               {actual && (<><span className="separador" aria-hidden="true">›</span><b className="actual">{actual.titulo}</b></>)}
             </nav>
+            <div className="buscador-global" role="search">
+              <span className="buscador-lupa" aria-hidden="true"><Icono n="buscar" tamano={17} /></span>
+              <input ref={buscadorRef} type="search" value={buscaGlobal} placeholder="Buscar una opción: contratos, cobros, productos…" aria-label="Buscar una opción del sistema"
+                aria-expanded={buscaFoco && !!buscaGlobal.trim()} aria-controls="resultados-buscador" autoComplete="off"
+                onChange={(e) => setBuscaGlobal(e.target.value)} onFocus={() => setBuscaFoco(true)} onBlur={() => setTimeout(() => setBuscaFoco(false), 150)}
+                onKeyDown={(e) => { if (e.key === "Escape") { setBuscaGlobal(""); e.currentTarget.blur(); } if (e.key === "Enter" && resultadosGlobal[0]) irDesdeBuscador(resultadosGlobal[0].s.id); }} />
+              <kbd className="solo-escritorio">Ctrl + K</kbd>
+              {buscaFoco && buscaGlobal.trim() && (
+                <div className="buscador-resultados" id="resultados-buscador" role="listbox">
+                  {resultadosGlobal.map(({ s, g }) => (
+                    <button key={s.id} type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => irDesdeBuscador(s.id)}>
+                      <Icono n={s.i} tamano={18} /><span><b>{s.titulo}</b><small>{g}{DESCRIPCION[s.id] ? " · " + DESCRIPCION[s.id] : ""}</small></span>
+                    </button>
+                  ))}
+                  {!resultadosGlobal.length && <p className="suave pequeno">Ninguna opción coincide con “{buscaGlobal.trim()}”.</p>}
+                </div>
+              )}
+            </div>
             <span className="flex" />
             <div className="selector-forma" role="group" aria-label="Forma del menú">
               <button className={forma === "cuadricula" ? "activo" : ""} aria-pressed={forma === "cuadricula"} title="Menú en cuadrícula" onClick={() => cambiarForma("cuadricula")}><Icono n="resumen" tamano={17} /></button>
@@ -438,7 +496,7 @@ function AppInterna() {
             {!enPortal && puede("*") && <AvisoAcceso irAAcceso={() => setSeccion("accesoremoto")} />}
             <div className="menu-usuario">
               <button className="chip-usuario" title="Mi cuenta" aria-haspopup="menu" aria-expanded={menuUsuario} onClick={() => setMenuUsuario((v) => !v)}>
-                <span className="avatar" aria-hidden="true">{iniciales}</span><span className="solo-escritorio">{sesion.nombre.split(" ")[0]}</span>
+                <span className="avatar" aria-hidden="true">{iniciales}</span><span className="solo-escritorio chip-usuario-texto"><b>{sesion.nombre.split(" ").slice(0, 2).join(" ")}</b><small>{puede("*") ? "Administrador" : "Usuario"}</small></span>
               </button>
               {menuUsuario && (
                 <>
