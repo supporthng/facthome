@@ -37,6 +37,9 @@ try {
   if (enVercel && config.modo === "central" && !process.env.CLAVE_ACCESO) {
     throw new Error("Falta la variable CLAVE_ACCESO en Vercel (Settings › Environment Variables): la API en la nube no puede quedar abierta.");
   }
+  if (enVercel && !(process.env.SESION_SECRETO || process.env.PIN_SECRETO)) {
+    throw new Error("Configure SESION_SECRETO antes de publicar FactHome.");
+  }
   app = await crearApp();
 } catch (e) {
   if (!enVercel) throw e;
