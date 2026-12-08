@@ -49,7 +49,7 @@ function opcionesConexion(): pg.PoolConfig {
     connectionString: url.toString(),
     connectionTimeoutMillis: 10_000,
     max: config.maxConexiones,
-    ssl: ssl ? (process.env.DATABASE_CA ? { ca: process.env.DATABASE_CA } : { rejectUnauthorized: false }) : undefined,
+    ssl: ssl ? (process.env.DATABASE_CA ? { ca: process.env.DATABASE_CA } : { rejectUnauthorized: true }) : undefined,
     // En el servidor de una sucursal, los cambios hechos en su administración local se anotan
     // solos para subir a la nube (migración 0030). En la nube y el portal no aplica.
     ...(config.modo === "sucursal" ? { options: "-c facthome.modo=sucursal" } : {}),
