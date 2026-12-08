@@ -185,7 +185,7 @@ export async function crearApp() {
       if (!s) return rep.code(401).send({ error: "Inicie sesión en la administración", sesion: true });
       // Si lo desactivaron o le cambiaron el rol, aplica de inmediato (no espera a que venza la sesión)
       const v = await usuarioVigente(s.u);
-      if (!v.activo) return rep.code(401).send({ error: "Su usuario fue desactivado", sesion: true });
+      if (!v.activo || v.empresaId !== s.e) return rep.code(401).send({ error: "Su sesión ya no está autorizada para esta empresa", sesion: true });
       // Con la contraseña inicial solo puede cambiarla: nada más hasta entonces
       if (v.temporal && ruta !== "/central/sesion" && ruta !== "/central/sesion/clave") return rep.code(403).send({ error: "Debe cambiar su contraseña antes de continuar", cambiarClave: true });
       s.p = v.permisos;
@@ -230,7 +230,7 @@ export async function crearApp() {
       const s = leerToken(req.headers["x-sesion-caja"] as string | undefined);
       if (!s || s.t !== "caja") return rep.code(401).send({ error: "Su sesión en la caja terminó: vuelva a entrar con su PIN", sesion: true });
       const v = await usuarioVigente(s.u);
-      if (!v.activo) return rep.code(401).send({ error: "Su usuario fue desactivado", sesion: true });
+      if (!v.activo || v.empresaId !== s.e) return rep.code(401).send({ error: "Su sesión ya no está autorizada para esta empresa", sesion: true });
       const cajaId = ruta.startsWith("/cajas/") ? ruta.split("/")[2] : null;
       if (cajaId && cajaId !== s.c) return rep.code(403).send({ error: "La sesión es de otra caja" });
       if (v.sucursales && cajaId && !v.sucursales.includes((await contextoCaja(cajaId)).sucursalId)) {
