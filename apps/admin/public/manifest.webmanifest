@@ -4,8 +4,8 @@
   "description": "Administración central de sucursales: inventario, precios, ofertas, traspasos y reportes",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#231B16",
-  "theme_color": "#231B16",
+  "background_color": "#0F2744",
+  "theme_color": "#0F2744",
   "lang": "es",
   "icons": [
     {

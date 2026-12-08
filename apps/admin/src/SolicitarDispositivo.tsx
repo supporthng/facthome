@@ -50,7 +50,7 @@ export function SolicitarDispositivo({ servidor, estado, ruta, credencial }: { s
 
   const tarjeta: React.CSSProperties = { maxWidth: 460, margin: "12vh auto", padding: 28, background: "#fff", borderRadius: 16, boxShadow: "0 10px 40px rgba(0,0,0,.15)", color: "#10202e", fontFamily: "system-ui, sans-serif" };
   return (
-    <div style={{ minHeight: "100vh", background: "#231B16", padding: 16 }}>
+    <div style={{ minHeight: "100vh", background: "#0F2744", padding: 16 }}>
       <div style={tarjeta}>
         <h2 style={{ marginTop: 0 }}>{CONFIG.cliente ?? "FactHome"}</h2>
         {espera === "PENDIENTE" ? (<>

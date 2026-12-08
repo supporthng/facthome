@@ -23,7 +23,7 @@ export function PaginaInstalar() {
     </div>
   );
   return (
-    <div style={{ minHeight: "100vh", background: "#231B16", padding: 16, fontFamily: "system-ui, sans-serif", color: "#10202e" }}>
+    <div style={{ minHeight: "100vh", background: "#0F2744", padding: 16, fontFamily: "system-ui, sans-serif", color: "#10202e" }}>
       <div style={{ maxWidth: 520, margin: "6vh auto" }}>
         <h1 style={{ color: "#fff" }}>FactHome Admin{CONFIG.cliente ? ` · ${CONFIG.cliente}` : ""}</h1>
         <p style={{ color: "#cfd8e0" }}>Administra tu negocio desde cualquier lugar.</p>

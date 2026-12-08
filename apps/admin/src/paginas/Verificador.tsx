@@ -84,7 +84,7 @@ function ConsultaInternet({ sucursalId }: { sucursalId: string }) {
   const { datos: bl } = useDatos<{ bloqueos: { creadoEn: string; motivo: string; distanciaM: number | null; equipo: string | null; sucursal: string }[] }>(
     verBloqueos ? `/central/verificador/bloqueos${sucursalId ? `?sucursal=${sucursalId}` : ""}` : "", [verBloqueos, sucursalId]);
 
-  const paso = (listo: boolean, texto: string) => <li style={{ color: listo ? "#1f7a3d" : "#b3261e" }}>{listo ? "✓" : "✗"} {texto}</li>;
+  const paso = (listo: boolean, texto: string) => <li style={{ color: listo ? "#1f7a3d" : "#c62828" }}>{listo ? "✓" : "✗"} {texto}</li>;
   return (
     <div className="panel" style={{ marginTop: 16 }}>
       <h3 style={{ marginTop: 0 }}>Consulta de precios por internet (QR)</h3>

@@ -375,7 +375,7 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const c = (await contratos()).find((x) => x.estado === "ACTIVO")!;
     const d = ok(await pedir("GET", `/central/cxc/${cliente()}/planes/${c.id}/estado-cuenta`));
     const { correoEstadoContrato } = await import("./correo/plantillas.js");
-    const m = correoEstadoContrato({ empresa: "Mueblería de prueba", color: "#b44d27", logo: null }, d);
+    const m = correoEstadoContrato({ empresa: "Mueblería de prueba", color: "#1559b5", logo: null }, d);
     expect(m.asunto).toContain(d.contrato);
     expect(m.html).toContain("Le falta por pagar");
     expect(m.texto).toContain(`Cuota 1 ·`);

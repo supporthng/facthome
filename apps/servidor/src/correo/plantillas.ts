@@ -16,7 +16,7 @@ export const fechaLarga = (aaaammdd: string) =>
 /** El color de la marca puede ser muy claro: para textos y bordes se oscurece si hace falta. */
 function colorLegible(hex: string) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return "#b44d27";
+  if (!m) return "#1559b5";
   let [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
   const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   if (lum > 0.55) { const f = 0.55 / lum; [r, g, b] = [r, g, b].map((x) => Math.round(x * f)); }
@@ -24,7 +24,7 @@ function colorLegible(hex: string) {
 }
 
 // Colores de FactHome: tinta, texto suave y bordes cálidos sobre crema
-const COLOR = { texto: "#231b16", suave: "#6b5a4e", borde: "#e4d8c8", fondo: "#f7f0e6", rojo: "#b3261e", verde: "#3f6e2e", ambar: "#8a5a00" };
+const COLOR = { texto: "#0f2744", suave: "#5a6b82", borde: "#e2e8f0", fondo: "#f3f6fa", rojo: "#c62828", verde: "#1e7a3c", ambar: "#8a5a00" };
 
 function base(m: Marca, titulo: string, subtitulo: string, cuerpo: string, pie: string, paraCliente = false) {
   const acento = colorLegible(m.color);

@@ -809,8 +809,8 @@ function Vitrina({ base, cajaId, enVenta, onAgregar, onAgregarExhibicion, onCerr
   const medidas = (x: PiezaVitrina) => [x.ancho, x.fondo, x.alto].every((v) => v) ? `${Number(x.ancho)} × ${Number(x.fondo)} × ${Number(x.alto)} cm` : null;
   const detalle = (x: PiezaVitrina) => [x.modelo, x.color, x.material].filter(Boolean).join(" · ");
   const foto = (x: PiezaVitrina, alto: number) => x.imagen
-    ? <img src={x.imagen} alt={x.nombre} style={{ width: "100%", height: alto, objectFit: "contain", background: "var(--fondo-suave, #F7F0E6)", borderRadius: 8 }} />
-    : <div style={{ height: alto, display: "grid", placeItems: "center", background: "var(--fondo-suave, #F7F0E6)", borderRadius: 8 }} className="suave">Sin foto</div>;
+    ? <img src={x.imagen} alt={x.nombre} style={{ width: "100%", height: alto, objectFit: "contain", background: "var(--fondo-suave, #F3F6FA)", borderRadius: 8 }} />
+    : <div style={{ height: alto, display: "grid", placeItems: "center", background: "var(--fondo-suave, #F3F6FA)", borderRadius: 8 }} className="suave">Sin foto</div>;
   const agregar = (x: PiezaVitrina) => { onAgregar(x.presentacionId); setVer(null); };
   return (
     <div className="fondo-modal" onMouseDown={onCerrar}>

@@ -196,7 +196,7 @@ function CierreDia() {
       {(datos?.cobradores ?? []).map((c) => (
         <div className="tarjeta" key={c.cobradorId} style={{ marginBottom: 12 }}>
           <div className="fila-acciones" style={{ justifyContent: "space-between" }}><b>{c.cobrador}</b>
-            <span>Cobró <b>{rd(c.cobrado)}</b> · Entregó <b>{rd(c.entregado)}</b> · {Number(c.pendiente) > 0 ? <b style={{ color: "var(--peligro, #b3261e)" }}>Falta {rd(c.pendiente)}</b> : Number(c.pendiente) < 0 ? <b>Sobran {rd(Math.abs(Number(c.pendiente)))}</b> : <b>Cuadrado ✓</b>}</span></div>
+            <span>Cobró <b>{rd(c.cobrado)}</b> · Entregó <b>{rd(c.entregado)}</b> · {Number(c.pendiente) > 0 ? <b style={{ color: "var(--peligro, #c62828)" }}>Falta {rd(c.pendiente)}</b> : Number(c.pendiente) < 0 ? <b>Sobran {rd(Math.abs(Number(c.pendiente)))}</b> : <b>Cuadrado ✓</b>}</span></div>
           <div className="suave">{c.formas.map((f) => `${FORMA[f.formaPago] ?? f.formaPago}: ${rd(f.total)} (${f.cobros})`).join(" · ")}</div>
           {(datos?.entregas ?? []).filter((e) => e.cobrador === c.cobrador).map((e) => <div className="suave" key={e.id}>Entregó {rd(e.monto)} a las {hora(e.creadaEn)}{e.recibidoPor ? ` · recibió ${e.recibidoPor}` : ""}{e.nota ? ` · ${e.nota}` : ""}</div>)}
           <div className="fila-acciones" style={{ marginTop: 8 }}>

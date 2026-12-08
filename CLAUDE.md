@@ -73,8 +73,9 @@ Departamentos lo enciende.
 
 ## Identidad
 
-Símbolo «la F es la casa» (la F se dobla en techo; brazo del medio en miel). Colores: tinta `#231B16`,
-crema `#F7F0E6`, terracota `#B44D27`, miel `#E9A23B`. Letra: Plus Jakarta Sans. Detalle en `marca/README.md`.
+Símbolo «la F es la casa» (la F se dobla en techo; brazo del medio en miel). Colores: azul marino `#0F2744`,
+azul `#1559B5` (acción, «Home»), fondo `#F3F6FA`, crema `#F7F0E6` (trazo del símbolo) y miel `#E9A23B` (acento).
+Antes era tinta y terracota; el dueño eligió el azul (dic. 2026). Letra: Plus Jakarta Sans. Detalle en `marca/README.md`.
 Las pantallas (caja y administración) usan la paleta y la letra Plus Jakarta Sans
 (`@fontsource-variable/plus-jakarta-sans`, incluida en las apps: funciona sin internet).
 
