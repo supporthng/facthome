@@ -14,6 +14,7 @@ const Pedidos = lazy(() => import("./paginas/Pedidos").then((m) => ({ default: m
 const ConsultaExistencias = lazy(() => import("./paginas/ConsultaExistencias").then((m) => ({ default: m.ConsultaExistencias })));
 const PorCobrarTodas = lazy(() => import("./paginas/PorCobrarTodas").then((m) => ({ default: m.PorCobrarTodas })));
 const Vender = lazy(() => import("./paginas/Vender").then((m) => ({ default: m.Vender })));
+const ResumenComercial = lazy(() => import("./paginas/ResumenComercial").then((m) => ({ default: m.ResumenComercial })));
 const CentroCobranzas = lazy(() => import("./paginas/CentroCobranzas").then((m) => ({ default: m.CentroCobranzas })));
 const Series = lazy(() => import("./paginas/Series").then((m) => ({ default: m.Series })));
 const Facturas = lazy(() => import("./paginas/Facturas").then((m) => ({ default: m.Facturas })));
@@ -95,6 +96,7 @@ import { Valeria } from "./Valeria";
 const SECCIONES = [
   { id: "resumen", titulo: "Resumen", grupo: "Panel principal", C: Resumen, i: "resumen", p: ["admin.reportes"] },
   { id: "puesta", titulo: "Puesta en marcha", grupo: "Panel principal", C: PuestaEnMarcha, i: "conteos", p: ["admin.config"] },
+  { id: "resumen-comercial", titulo: "Resumen y comparador", grupo: "Área comercial", C: ResumenComercial, i: "reportes", p: ["admin.reportes", "admin.vender"] },
   { id: "vender", titulo: "Vender", grupo: "Área comercial", C: Vender, i: "venta", p: ["admin.vender"] },
   { id: "consultaexistencias", titulo: "Consultar existencias", grupo: "Área comercial", C: ConsultaExistencias, i: "inventario", p: ["admin.vender"] },
   { id: "porcobrar", titulo: "Ventas por cobrar", grupo: "Área comercial", C: PorCobrarTodas, i: "venta", p: ["admin.facturas"] },
@@ -252,6 +254,7 @@ const DESCRIPCION: Record<string, string> = {
   respaldos: "Copias de seguridad: en este equipo, USB/OneDrive y la nube",
   licencia: "Plan, vigencia y activación de FactHome",
   actualizaciones: "Nuevas versiones del sistema",
+  "resumen-comercial": "Ventas, cotizaciones y crédito del período, embudos y comparador de planes para el cliente",
   "centro-cobranzas": "Cola de gestión por prioridad, promesas, cartera por estado y vencimientos",
   clientes: "Empresas, licencias y sus instalaciones",
 };

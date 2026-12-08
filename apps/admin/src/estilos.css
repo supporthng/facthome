@@ -1930,3 +1930,38 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .ev-puntos { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
 .ev-puntos.ok { background: #e6f4ea; color: #1e7a3c; } .ev-puntos.medio { background: #fff4db; color: #8a5a00; } .ev-puntos.bajo { background: #fdecec; color: #c62828; }
 .ev-total td { font-weight: 800; background: #e6f4ea; }
+
+/* ===== Área comercial: resumen, embudos y comparador ===== */
+.rc-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 14px 0 18px; }
+.rc-ind { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 16px; border: 1px solid var(--borde); border-radius: 16px; background: var(--panel); }
+.rc-ind span { font-size: 13px; font-weight: 700; } .rc-ind b { font-size: 28px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rc-ind small { font-size: 12.5px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.rc-cambio { position: absolute; top: 14px; right: 14px; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
+.rc-cambio.sube { background: #e6f4ea; color: #1e7a3c; } .rc-cambio.baja { background: #fdecec; color: #c62828; }
+.rc-embudos { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 18px; }
+.rc-embudo h2 { margin: 0 0 12px; }
+.rc-paso { display: grid; grid-template-columns: minmax(120px, 1.4fr) 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 13.5px; }
+.rc-barra-fondo { display: flex; justify-content: center; }
+.rc-barra { min-width: 36px; height: 32px; border-radius: 8px; background: var(--primario); color: #fff; display: flex; align-items: center; justify-content: center; }
+.rc-barra b { font-size: 14px; font-weight: 800; } .rc-paso small { font-weight: 700; color: var(--suave); }
+.rc-comparar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.rc-catalogo { flex: 999 1 520px; min-width: 0; } .rc-catalogo h2 { margin: 0; flex: 0 0 auto; }
+.rc-cat-cab { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+.rc-fila-sel td { background: color-mix(in srgb, var(--primario) 8%, var(--panel)); }
+.rc-simulador { flex: 1 1 380px; min-width: 0; padding: 0 !important; overflow: hidden; }
+.rc-sim-cab { background: #0f2744; color: #fff; padding: 16px 18px; } .rc-sim-cab h2 { margin: 0; color: #fff; font-size: 18px; }
+.rc-sim-cab p { margin: 4px 0 0; color: #9fb2cc; font-size: 13px; }
+.rc-sim-datos { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 14px 16px 0; }
+.rc-dato { display: flex; flex-direction: column; } .rc-dato span { font-size: 12px; color: var(--suave); } .rc-dato b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rc-planes { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.rc-plan { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 10px 12px; text-align: left; font: inherit; color: var(--texto); background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; cursor: pointer; }
+.rc-plan.activo { background: color-mix(in srgb, var(--primario) 9%, var(--panel)); border: 2px solid var(--primario); }
+.rc-plan.no-aplica { opacity: .55; }
+.rc-radio { width: 16px; height: 16px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--borde-fuerte, #9fb2cc); box-sizing: border-box; }
+.rc-plan.activo .rc-radio { border: 5px solid var(--primario); }
+.rc-plan-nombre { flex: 1; display: flex; flex-direction: column; min-width: 0; } .rc-plan-nombre small { font-size: 11.5px; color: var(--suave); }
+.rc-plan-num { display: flex; flex-direction: column; align-items: flex-end; } .rc-plan-num small { font-size: 11px; color: var(--suave); }
+.rc-plan-num b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-detalle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 16px; padding: 12px; border-radius: 12px; background: var(--fondo); }
+.rc-detalle div { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; } .rc-detalle span { color: var(--suave); } .rc-detalle b { font-variant-numeric: tabular-nums; }
+.rc-sim-pie { display: flex; gap: 8px; padding: 14px 16px 16px; } .rc-sim-pie .boton { flex: 1; text-align: center; justify-content: center; }
