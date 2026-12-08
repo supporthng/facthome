@@ -1,0 +1,11 @@
+import { describe, expect, it } from "vitest";
+import { permisoDeRuta } from "./sesion.js";
+
+describe("cuentas por pagar", () => {
+  it("leer y pagar pide el permiso de cuentas por pagar", () => {
+    expect(permisoDeRuta("GET", "/central/cxp")).toBe("admin.cxp");
+    expect(permisoDeRuta("GET", "/central/cxp/proveedores/0190")).toBe("admin.cxp");
+    expect(permisoDeRuta("POST", "/central/cxp/pagos")).toBe("admin.cxp");
+    expect(permisoDeRuta("POST", "/central/cxp/pagos/0190/anular")).toBe("admin.cxp");
+  });
+});
