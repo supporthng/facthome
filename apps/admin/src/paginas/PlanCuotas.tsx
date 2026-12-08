@@ -448,6 +448,14 @@ interface EstadoCuenta {
 /** Estado de cuenta del contrato para el cliente: imprimir o mandar el resumen por WhatsApp */
 function EstadoCuentaContrato({ clienteId, plan, onCerrar }: { clienteId: string; plan: Plan; onCerrar: () => void }) {
   const d = useDatos<EstadoCuenta>(`/central/cxc/${clienteId}/planes/${plan.id}/estado-cuenta`);
+  const [correo, setCorreo] = useState<{ abierto: boolean; para: string; enviando: boolean; msg: string; ok: boolean }>({ abierto: false, para: "", enviando: false, msg: "", ok: false });
+  const enviarCorreo = async () => {
+    setCorreo((c) => ({ ...c, enviando: true, msg: "" }));
+    try {
+      const r = await api<{ para: string }>(`/central/cxc/${clienteId}/planes/${plan.id}/estado-cuenta/correo`, { cuerpo: correo.para.trim() ? { para: correo.para.trim() } : {} });
+      setCorreo({ abierto: false, para: "", enviando: false, msg: `Estado de cuenta enviado a ${r.para}.`, ok: true });
+    } catch (e) { setCorreo((c) => ({ ...c, enviando: false, msg: (e as Error).message, ok: false })); }
+  };
   const imprimir = () => {
     document.body.classList.add("imprimir-solo");
     const quitar = () => { document.body.classList.remove("imprimir-solo"); window.removeEventListener("afterprint", quitar); };
@@ -506,8 +514,17 @@ function EstadoCuentaContrato({ clienteId, plan, onCerrar }: { clienteId: string
             )}
           </div>
         )}
+        {correo.msg && <div className="no-imprimir"><Aviso texto={correo.msg} tipo={correo.ok ? "ok" : "error"} /></div>}
+        {correo.abierto && (
+          <div className="fila-acciones no-imprimir" style={{ alignItems: "end" }}>
+            <label className="campo" style={{ flex: 1 }}><span>Correo del cliente (vacío: el que tiene guardado)</span>
+              <input type="email" value={correo.para} onChange={(e) => setCorreo((c) => ({ ...c, para: e.target.value }))} placeholder="cliente@correo.com" /></label>
+            <button className="boton primario" disabled={correo.enviando} onClick={enviarCorreo}>{correo.enviando ? "Enviando…" : "Enviar"}</button>
+          </div>
+        )}
         <div className="fila-acciones no-imprimir">
           <button className="boton primario" disabled={!x} onClick={imprimir}>Imprimir</button>
+          <button className="boton" disabled={!x} onClick={() => setCorreo((c) => ({ ...c, abierto: !c.abierto, msg: "" }))}>Enviar por correo</button>
           {wa ? <a className="boton" href={wa} target="_blank" rel="noreferrer">Enviar resumen por WhatsApp</a> : x && <span className="suave pequeno">El cliente no tiene un teléfono válido para WhatsApp.</span>}
           {recordatorio && <a className="boton" href={recordatorio} target="_blank" rel="noreferrer">Recordatorio de cuota</a>}
           <button className="boton" onClick={onCerrar}>Cerrar</button>

@@ -4,6 +4,9 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { uuidv7, llenarPlantilla, montoEnLetras, CONTRATO_MODELO, PAGARE_MODELO } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
+import { enviarCorreo, correoListo } from "../correo/transporte.js";
+import { marcaDe } from "../correo/envios.js";
+import { correoEstadoContrato } from "../correo/plantillas.js";
 import { armarCuotas, rebajarCuotas, type Frecuencia } from "./credito-plan.js";
 import { aplicarAbono } from "./cxc-aplicar.js";
 import { emitirRecibo } from "./venta-plazos.js";
@@ -41,9 +44,7 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
    * Estado de cuenta de un contrato, para el cliente: lo que se le financió, lo pagado, lo que falta, lo vencido, la mora, la próxima
    * cuota, el calendario y la lista de pagos (abonos a sus facturas desde que se hizo el contrato, con los anulados y devoluciones).
    */
-  app.get("/central/cxc/:clienteId/planes/:id/estado-cuenta", async (req) => {
-    const { clienteId, id } = z.object({ clienteId: uuid, id: uuid }).parse(req.params);
-    const empresaId = empresaDe(req);
+  const estadoCuentaContrato = async (empresaId: string, clienteId: string, id: string) => {
     await clienteDe(empresaId, clienteId);
     const p = (await pool.query<ContratoBase & { numero: number; nombre: string; capital: string; interes: string; total: string; inicial: string;
       cliente: string; documento: string | null; telefono: string | null; inicio: string }>(
@@ -74,6 +75,30 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
       proxima: proxima ? { numero: proxima.numero, vence: proxima.vence, monto: proxima.pendiente } : null,
       calendario: e.calendario, pagos,
     };
+  };
+  app.get("/central/cxc/:clienteId/planes/:id/estado-cuenta", async (req) => {
+    const { clienteId, id } = z.object({ clienteId: uuid, id: uuid }).parse(req.params);
+    return estadoCuentaContrato(empresaDe(req), clienteId, id);
+  });
+  /** El mismo estado de cuenta, por correo al cliente (con su calendario de cuotas). Guarda el correo en el cliente si no lo tenía. */
+  app.post("/central/cxc/:clienteId/planes/:id/estado-cuenta/correo", async (req) => {
+    const { clienteId, id } = z.object({ clienteId: uuid, id: uuid }).parse(req.params);
+    const b = z.object({
+      para: z.string().trim().toLowerCase().email("Correo inválido").max(120).optional(),
+      mensaje: z.string().trim().max(1000).optional(),
+    }).parse(req.body ?? {});
+    const empresaId = empresaDe(req);
+    const correo = (await pool.query<{ c: string | null }>("SELECT correo AS c FROM clientes WHERE id = $1 AND empresa_id = $2", [clienteId, empresaId])).rows[0]?.c ?? null;
+    const para = b.para ?? correo;
+    if (!para) throw new ErrorNegocio("Escriba el correo del cliente");
+    if (!(await correoListo(empresaId))) throw new ErrorNegocio("Falta configurar el correo: Negocio › Correo y envíos.");
+    const d = await estadoCuentaContrato(empresaId, clienteId, id);
+    const mail = correoEstadoContrato(await marcaDe(empresaId), d, b.mensaje);
+    try {
+      await enviarCorreo(empresaId, { para: [para], asunto: mail.asunto, html: mail.html, texto: mail.texto });
+    } catch (e) { throw new ErrorNegocio(`No se pudo enviar: ${(e as Error).message}`, 502); }
+    if (!correo) await pool.query("UPDATE clientes SET correo = $2 WHERE id = $1 AND correo IS NULL", [clienteId, para]);
+    return { ok: true, para };
   });
 
   // ---------------------------------------------------------- Contrato legal y pagaré
