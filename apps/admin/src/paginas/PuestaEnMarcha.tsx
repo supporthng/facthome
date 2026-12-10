@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { puede } from "../api";
-import { useDatos } from "../ui";
+import { api, puede } from "../api";
+import { Aviso, useDatos } from "../ui";
 
 interface Paso { id: string; titulo: string; detalle: string; ir: string; listo: boolean; opcional?: boolean; estado?: string }
 interface Datos { pasos: Paso[]; hechos: number; necesarios: number }
@@ -55,7 +55,43 @@ export function PuestaEnMarcha() {
         {oculta ? "El aviso de puesta en marcha está oculto en el inicio de este equipo." : "Mientras falten pasos necesarios, el inicio muestra un aviso para seguir aquí."}{" "}
         <button className="enlace" onClick={() => { guardarOculta(!oculta); setOculta(!oculta); }}>{oculta ? "Volver a mostrarlo" : "Ya no mostrar en el inicio"}</button>
       </p>
+      {puede("*") && <EmpresaPrueba />}
     </div>
+  );
+}
+
+/**
+ * Empresa de prueba «Mueblería Demo»: una empresa aparte, con datos inventados, para practicar sin tocar la real
+ * (vender, financiar, cobrar, facturar con e-CF simulado). Se entra con su propio usuario.
+ */
+function EmpresaPrueba() {
+  const e = useDatos<{ existe: boolean; activa: boolean; permitida: boolean; acceso?: { usuario: string; clave: string; pinCaja: Record<string, string> } }>("/central/empresa-prueba");
+  const [msg, setMsg] = useState<{ t: string; tipo: "ok" | "error" } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const hacer = async (ruta: string, ok: string) => {
+    setOcupado(true); setMsg(null);
+    try { await api(ruta, { cuerpo: {} }); setMsg({ t: ok, tipo: "ok" }); e.recargar(); } catch (x) { setMsg({ t: (x as Error).message, tipo: "error" }); }
+    setOcupado(false);
+  };
+  const d = e.datos;
+  if (!d || !d.permitida) return null;
+  return (
+    <section className="tarjeta" style={{ marginTop: 18 }}>
+      <h3 style={{ marginTop: 0 }}>Empresa de prueba</h3>
+      <p>«Mueblería Demo» es una empresa <b>aparte de la suya</b>, con productos, clientes, planes de financiamiento y facturación electrónica simulada, todo inventado.
+        Sirve para practicar y enseñar al personal: lo que se haga allí no toca sus ventas, su inventario ni sus comprobantes.</p>
+      {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
+      {d.activa && d.acceso ? (
+        <>
+          <p>Para entrar, cierre la sesión y use el usuario <b>{d.acceso.usuario}</b> con la contraseña <b>{d.acceso.clave}</b>.
+            En la caja, los PIN son: {Object.entries(d.acceso.pinCaja).map(([k, v]) => `${k} ${v}`).join(" · ")}.</p>
+          <button className="boton" disabled={ocupado} onClick={() => confirm("¿Apagar la empresa de prueba? Sus datos se guardan y se puede volver a encender.") && hacer("/central/empresa-prueba/apagar", "Empresa de prueba apagada.")}>Apagar la empresa de prueba</button>
+        </>
+      ) : (
+        <button className="boton primario" disabled={ocupado} onClick={() => hacer("/central/empresa-prueba", d.existe ? "Empresa de prueba encendida." : "Empresa de prueba creada.")}>
+          {ocupado ? "Preparando…" : d.existe ? "Volver a encender la empresa de prueba" : "Crear la empresa de prueba"}</button>
+      )}
+    </section>
   );
 }
 

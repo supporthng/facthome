@@ -741,7 +741,8 @@ function openMain(onShown) {
     if (canal !== 'facthome:ventana' || selected !== 'admin' || win.isDestroyed() || win.isKiosk()) return;
     if (modo === 'entrar') {
       if (win.isMaximized()) win.unmaximize();
-      win.setMinimumSize(420, 560); win.setResizable(false); win.setMaximizable(false); win.setSize(460, 620); win.center();
+      // Pantalla de entrada «la casa»: el símbolo a la izquierda y la tarjeta a la derecha, sin desplazarse
+      win.setMinimumSize(420, 600); win.setResizable(false); win.setMaximizable(false); win.setSize(980, 660); win.center();
     } else if (modo === 'app') {
       win.setResizable(true); win.setMaximizable(true); win.setMinimumSize(900, 600); win.setSize(1280, 820); win.center();
     }
