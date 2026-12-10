@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, rd, num, sesionActual, encabezados } from "../api";
 import { Aviso, Encabezado, Kpi, SelectorSucursal, Tabla, useCatalogo, useDatos } from "../ui";
+import { useFuncionSeguridad } from "../seguridad";
 
 const ESTADOS: Record<string, string> = {
   ACEPTADO: "Aceptado", ACEPTADO_COND: "Aceptado condicional", RECHAZADO: "Rechazado", EN_PROCESO: "En proceso",
@@ -16,7 +17,8 @@ export function ComprobantesNcf() {
   const [vista, setVista] = useState<"rangos" | "secuencias" | "anular">("rangos");
   return (
     <>
-      <Encabezado titulo="Comprobantes (NCF)" descripcion="Configure los rangos NCF tradicionales (serie B) y las secuencias e-NCF que usa cada sucursal." />
+      <Encabezado titulo="NCF serie B y sin comprobante" descripcion="Los rangos NCF tradicionales (serie B) que autoriza la DGII, la venta interna sin comprobante y las secuencias e-NCF de cada sucursal." />
+      <SinComprobante />
       <div className="pestanas">
         <button className={vista === "rangos" ? "activa" : ""} onClick={() => setVista("rangos")}>Rangos NCF (serie B)</button>
         <button className={vista === "secuencias" ? "activa" : ""} onClick={() => setVista("secuencias")}>Secuencias e-NCF</button>
@@ -24,6 +26,29 @@ export function ComprobantesNcf() {
       </div>
       {vista === "rangos" ? <RangosNCF /> : vista === "secuencias" ? <Secuencias /> : <AnularSinUsar />}
     </>
+  );
+}
+
+/**
+ * Venta interna sin comprobante fiscal: viene apagada a propósito (es una función de seguridad). Aquí se ve si está encendida
+ * y cómo se factura mientras la empresa no está certificada en e-CF.
+ */
+function SinComprobante() {
+  const { habilitada, cargando } = useFuncionSeguridad("venta_sin_comprobante");
+  if (cargando) return null;
+  return (
+    <div className="panel" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginBottom: 12 }}>
+      <div style={{ flex: "1 1 360px" }}>
+        <b>Facturar sin e-CF.</b> Mientras la empresa no esté certificada, en <a href="#fiscal">Facturación electrónica › Configuración</a> elija
+        «Todavía no»: se factura con <b>NCF serie B</b> (cargue abajo los rangos B01, B02, B14 y B15 que le autorizó la DGII).
+        <div className="pequeno" style={{ marginTop: 4 }}>
+          <b>Venta interna sin comprobante:</b> {habilitada
+            ? <span className="texto-ok">encendida: al facturar aparece «Interna, sin comprobante fiscal».</span>
+            : <span className="suave">apagada (así viene). Se enciende en Administración › Seguridad, y solo la usan quienes usted autorice.</span>}
+        </div>
+      </div>
+      <a className="boton chico" href="#seguridad">{habilitada ? "Ver en Seguridad" : "Encender en Seguridad"}</a>
+    </div>
   );
 }
 
