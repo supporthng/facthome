@@ -531,6 +531,18 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(det.saldoDespues).toBe("3450.00");
   });
 
+  it("roles de fábrica: se agregan una vez a la empresa que no los tiene, sin duplicar ni volver a crear uno borrado", async () => {
+    const { asegurarRolesFabrica, ROLES_FABRICA } = await import("./roles-fabrica.js");
+    const { pool } = await import("./db.js");
+    await q("UPDATE empresas SET roles_fabrica = false WHERE id = $1", [D.empresa]);
+    await asegurarRolesFabrica(pool);
+    const nombres = async () => (await q<{ nombre: string }>("SELECT nombre FROM roles WHERE empresa_id = $1", [D.empresa])).map((r) => r.nombre);
+    for (const r of ROLES_FABRICA) expect((await nombres()).filter((n) => n === r.nombre)).toHaveLength(1);
+    await q("DELETE FROM roles WHERE empresa_id = $1 AND nombre = 'Cobrador' AND NOT EXISTS (SELECT 1 FROM usuarios u WHERE u.rol_id = roles.id)", [D.empresa]);
+    await asegurarRolesFabrica(pool);
+    expect(await nombres()).not.toContain("Cobrador");
+  });
+
   it("el centro de cobranzas cuenta la cartera activa completa y arma la cola de lo vencido", async () => {
     const r = ok(await pedir("GET", "/central/cobranza/centro"));
     const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");
