@@ -531,6 +531,14 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(det.saldoDespues).toBe("3450.00");
   });
 
+  it("empresa de prueba: se ve que existe (la semilla es la misma) y solo se crea en el servidor principal", async () => {
+    const e = ok(await pedir("GET", "/central/empresa-prueba"));
+    expect(e.existe).toBe(true);
+    expect(e.activa).toBe(true);
+    expect(e.acceso.usuario).toBe("admin");
+    if (!e.permitida) expect((await pedir("POST", "/central/empresa-prueba", {})).estado).toBe(400);
+  });
+
   it("el centro de cobranzas cuenta la cartera activa completa y arma la cola de lo vencido", async () => {
     const r = ok(await pedir("GET", "/central/cobranza/centro"));
     const activos = (await contratos()).filter((x) => x.estado === "ACTIVO");

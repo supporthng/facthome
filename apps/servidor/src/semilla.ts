@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import "./entorno.js";
 import { uuidv7 } from "@facthome/compartido";
+import type { PoolClient } from "pg";
 import { enTransaccion, pool } from "./db.js";
 import { migrar } from "./migrar.js";
 import { hashPin } from "./autorizacion.js";
@@ -88,8 +89,25 @@ const garantia: Record<string, number> = { ELE001: 12, ELE002: 12, ELE003: 12, E
 export async function semilla() {
   await migrar(() => {});
   await enTransaccion(async (c) => {
+    if (!(await cargarDemostracion(c))) return console.log("Los datos de demostración ya existen.");
+    console.log("Datos de demostración creados.");
+    console.log("  Administración: usuario admin, contraseña admin1234 (cámbiela)");
+    console.log("  PIN de caja: María 1111 · Carlos (supervisor) 4321 · Administrador 1234");
+    console.log("  Códigos: sofá 1001, mesa Roma 2001, nevera 5001, juego de comedor 7001, flete 9001");
+    console.log(`  Sucursal principal: ${DEMO.sucursal}`);
+    console.log(`  Caja 1: ${DEMO.caja1}`);
+    console.log(`  Cajera: ${DEMO.cajera}`);
+  });
+}
+
+/**
+ * Crea la empresa de demostración «Mueblería Demo» dentro de la transacción dada (también desde la Administración,
+ * como empresa de prueba aparte de la real). Devuelve false si ya existía.
+ */
+export async function cargarDemostracion(c: PoolClient) {
+  {
     const ya = await c.query("SELECT 1 FROM empresas WHERE id = $1", [DEMO.empresa]);
-    if (ya.rowCount) return console.log("Los datos de demostración ya existen.");
+    if (ya.rowCount) return false;
 
     const q = (sql: string, p: unknown[]) => c.query(sql, p);
     // Mueblería donde la misma persona factura, financia y cobra (se apaga en Datos de la empresa para enviar las facturas a caja)
@@ -248,14 +266,8 @@ export async function semilla() {
         [uuidv7(), uuidv7(), aut, DEMO.sucursal, tipo, mitad / 5, DEMO.sucursal2, mitad / 5 + 1, (mitad / 5) * 2]);
     }
 
-    console.log("Datos de demostración creados.");
-    console.log("  Administración: usuario admin, contraseña admin1234 (cámbiela)");
-    console.log("  PIN de caja: María 1111 · Carlos (supervisor) 4321 · Administrador 1234");
-    console.log("  Códigos: sofá 1001, mesa Roma 2001, nevera 5001, juego de comedor 7001, flete 9001");
-    console.log(`  Sucursal principal: ${DEMO.sucursal}`);
-    console.log(`  Caja 1: ${DEMO.caja1}`);
-    console.log(`  Cajera: ${DEMO.cajera}`);
-  });
+    return true;
+  }
 }
 
 // Se ejecuta solo con «npm run semilla» (las pruebas la importan y la llaman ellas mismas)
