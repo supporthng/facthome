@@ -6,6 +6,7 @@ import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { hashClave, claveSegura } from "../sesion.js";
 import { hashPin } from "../autorizacion.js";
 import { resolverSucursalLocal } from "../contexto.js";
+import { crearRolesFabrica } from "../roles-fabrica.js";
 
 /**
  * PRIMER USO de una nube nueva (la de un cliente o el portal).
@@ -67,6 +68,7 @@ export async function rutasInicio(app: FastifyInstance) {
                ($1,$4,'Administrador','{*}'),
                ($2,$4,'Supervisor','{venta.crear,venta.descuento,venta.anular,venta.corregir,cliente.precio,caja.retiro,caja.gasto,cxc.abono,turno.abrir}'),
                ($3,$4,'Cajero','{venta.crear,turno.abrir,cxc.abono}')`, [rolAdmin, rolSup, rolCaj, empresa]);
+      await crearRolesFabrica(q, empresa);
       await q("INSERT INTO usuarios (id, empresa_id, rol_id, nombre, usuario, clave_hash, pin_hash) VALUES ($1,$2,$3,$4,$5,$6,$7)",
         [admin, empresa, rolAdmin, b.nombre, b.usuario, await hashClave(b.clave), b.pin ? hashPin(empresa, b.pin) : null]);
       await q(`INSERT INTO impuestos (id, empresa_id, nombre, tipo, tasa) VALUES

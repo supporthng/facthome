@@ -6,6 +6,7 @@ import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { crearToken, puedeAdministrar, verificarClave } from "../sesion.js";
 import type { PoolClient } from "pg";
 import { sesionAdmin } from "./sesion.js";
+import { crearRolesFabrica } from "../roles-fabrica.js";
 
 /**
  * Empresas enlazadas: cada RNC es una empresa aparte (catálogo, usuarios, NCF y reportes propios).
@@ -57,6 +58,7 @@ export async function rutasCentralEmpresas(app: FastifyInstance) {
                ($1,$4,'Administrador','{*}'),
                ($2,$4,'Supervisor','{venta.crear,venta.descuento,venta.anular,venta.corregir,cliente.precio,caja.retiro,caja.gasto,cxc.abono,turno.abrir}'),
                ($3,$4,'Cajero','{venta.crear,turno.abrir,cxc.abono}')`, [rolAdmin, rolSup, rolCaj, empresa]);
+      await crearRolesFabrica(q, empresa);
       await q("INSERT INTO usuarios (id, empresa_id, rol_id, nombre, usuario, clave_hash) VALUES ($1,$2,$3,$4,$5,$6)", [admin, empresa, rolAdmin, me.nombre, me.usuario, me.clave_hash]);
       await q(`INSERT INTO impuestos (id, empresa_id, nombre, tipo, tasa) VALUES
                ($1,$4,'ITBIS 18%','ITBIS',0.18), ($2,$4,'ITBIS 16%','ITBIS',0.16), ($3,$4,'Exento','ITBIS',0)`, [uuidv7(), uuidv7(), uuidv7(), empresa]);

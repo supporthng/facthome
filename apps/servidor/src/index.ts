@@ -16,6 +16,8 @@ import { iniciarMaster } from "./master.js";
 import { iniciarAlta } from "./sync/alta.js";
 import { iniciarLatido, iniciarVigilancia } from "./incidentes.js";
 import { iniciarRespaldos } from "./respaldo/respaldo.js";
+import { asegurarRolesFabrica } from "./roles-fabrica.js";
+import { pool } from "./db.js";
 
 /**
  * Punto de entrada del servidor FactHome.
@@ -87,6 +89,8 @@ if (!enVercel && config.modo !== "portal") {
   if (config.modo === "central") iniciarVigilancia((m) => app.log.warn(m));
   // Servidor MASTER (central instalado en el negocio): túnel, licencia y aviso al portal
   if (config.modo === "central") await iniciarMaster((m) => app.log.info(m));
+  // Roles de fábrica (gerente de tienda, cobros, cobrador, vendedor, contabilidad) para las empresas que todavía no los tienen
+  if (config.modo === "central") asegurarRolesFabrica(pool).then((n) => n && app.log.info(`Roles de fábrica agregados a ${n} empresa(s)`)).catch((e) => app.log.warn(`Roles de fábrica: ${(e as Error).message}`));
   // Tienda que trabaja sola (sin nube): renueva su licencia con el portal cada hora si toca
   // Sin licencia, la instalación se anuncia al portal (solicitud de activación) poco después de arrancar
   if (config.modo === "central" || (config.modo === "sucursal" && !syncActiva())) setTimeout(() => renovarSiToca((m) => app.log.info(m)).catch(() => {}), 30_000).unref();
