@@ -2047,3 +2047,6 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .entrar-casa-punto { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #e9a23b; box-shadow: 0 0 0 4px color-mix(in srgb, #e9a23b 22%, transparent); }
 /* Solo cuando cabe con holgura (unos 340 px entre el símbolo y la tarjeta); si no, la entrada queda como antes, sin apretar el texto */
 @media (max-width: 1440px) { .entrar-casa-info { display: none; } }
+
+/* Lo que no sale al imprimir una lista (botones de acción de cada fila) */
+@media print { .no-imprimir { display: none !important; } }
