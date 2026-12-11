@@ -997,4 +997,41 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(enEstado.calendario[0].estado).toBe("PAGADA");
     expect(ec.pagos.length).toBeGreaterThan(0);
   });
+
+  it("caja de cobros: recibe la entrega del cobrador (con su diferencia), la suma al turno y reimprime recibos", async () => {
+    const plan = (await q<{ id: string; cliente_id: string }>("SELECT id, cliente_id FROM cxc_planes WHERE empresa_id = $1 AND estado = 'ACTIVO' ORDER BY numero DESC LIMIT 1", [D.empresa]))[0]!;
+    await q("INSERT INTO cobranza_asignaciones (plan_id, cobrador_id) VALUES ($1, $2) ON CONFLICT (plan_id) DO UPDATE SET cobrador_id = EXCLUDED.cobrador_id", [plan.id, D.supervisor]);
+    // dos cobros de la calle (sin turno): 1,500 en efectivo y 700 por transferencia
+    for (const [monto, forma] of [["1500.00", "EFECTIVO"], ["700.00", "TRANSFERENCIA"]]) {
+      await q(`INSERT INTO recibos_ingreso (id, sucursal_id, numero, tipo, cliente_id, monto, forma_pago, saldo_anterior, saldo_nuevo, usuario_id)
+               VALUES (gen_random_uuid(), $1, (SELECT COALESCE(MAX(numero),0)+1 FROM recibos_ingreso WHERE sucursal_id = $1), 'ABONO', $2, $3, $4, 0, 0, $5)`,
+        [D.sucursal, plan.cliente_id, monto, forma, D.supervisor]);
+    }
+    const filas = ok(await pedir("GET", `/cajas/${D.caja1}/cobradores`)) as { cobradorId: string; efectivo: string; otros: string; pendiente: string; recibos: number; fecha: string }[];
+    const f = filas.find((x) => x.cobradorId === D.supervisor)!;
+    expect(f).toMatchObject({ efectivo: "1500.00", otros: "700.00", pendiente: "1500.00", recibos: 2 });
+    expect((ok(await pedir("GET", `/cajas/${D.caja1}/cobradores/${D.supervisor}/recibos?fecha=${f.fecha}`)) as unknown[]).length).toBe(2);
+    const { crearToken } = await import("./sesion.js");
+    const sesion = crearToken({ t: "caja", u: D.admin, e: D.empresa, c: D.caja1, n: "Administrador", p: ["*"] }, 1);
+    const entregar = (payload: object) => app.inject({ method: "POST", url: `/cajas/${D.caja1}/cobradores/entregas`, headers: { "x-sesion-caja": sesion },
+      payload: { usuarioId: D.admin, cobradorId: D.supervisor, fecha: f.fecha, ...payload } });
+    const antes = ok(await pedir("GET", `/cajas/${D.caja1}/turno/resumen`));
+    // trae 100 menos: sin explicación no se recibe
+    expect((await entregar({ monto: "1400.00" })).statusCode).toBe(400);
+    const r = await entregar({ monto: "1400.00", nota: "Entrega 100 mañana" });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ esperado: "1500.00", entregado: "1400.00", diferencia: "-100.00" });
+    const despues = ok(await pedir("GET", `/cajas/${D.caja1}/turno/resumen`));
+    expect(Number(despues.porForma.EFECTIVO) - Number(antes.porForma.EFECTIVO)).toBe(1400);
+    expect(despues.entregas).toBe(antes.entregas + 1);
+    expect((ok(await pedir("GET", `/cajas/${D.caja1}/cobradores`)) as typeof filas).find((x) => x.cobradorId === D.supervisor)!.pendiente).toBe("100.00");
+    // la oficina ve la entrega en el cierre de cobranza
+    const cierre = ok(await pedir("GET", `/central/cobranza/cierre?fecha=${f.fecha}`));
+    expect(cierre.cobradores.find((x: { cobradorId: string }) => x.cobradorId === D.supervisor).entregado).toBe("1400.00");
+    // recibos de hoy para reimprimir
+    const recibos = ok(await pedir("GET", `/cajas/${D.caja1}/recibos`)) as { id: string; recibo: string }[];
+    expect(recibos.length).toBeGreaterThan(0);
+    const uno = ok(await pedir("GET", `/cajas/${D.caja1}/recibos/${recibos[0]!.id}`));
+    expect(uno).toMatchObject({ recibo: recibos[0]!.recibo, copia: true });
+  });
 });

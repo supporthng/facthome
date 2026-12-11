@@ -1429,3 +1429,6 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 @media (max-width: 900px) { .cb-cuerpo { grid-template-columns: 1fr; overflow-y: auto; } }
 .cb-contrato { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; background: #F3F6FA; }
 .cb-contrato.atrasado { background: #fdf1e2; }
+.cb-resumen { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 8px 14px; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(15,39,68,.08); font-variant-numeric: tabular-nums; }
+.cb-cuerpo { grid-template-rows: auto minmax(0, 1fr); }
+.cb-fila:disabled { cursor: default; opacity: .7; }
