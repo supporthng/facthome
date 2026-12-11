@@ -228,9 +228,11 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
     const b = z.object({
       usuarioId: uuid,
       monto,
-      formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA"]),
+      formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA", "MIXTO"]),
       referencia: z.string().trim().max(40).optional(),
       recibido: monto.optional(),
+      /** Mixto: lo que se paga con cada forma (2 o 3, sin repetir); suman el monto */
+      pagos: z.array(z.object({ formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA"]), monto, referencia: z.string().trim().max(40).optional() })).min(2).max(3).optional(),
       modo: z.enum(["CUENTA", "FACTURA", "CONTRATO"]).default("CUENTA"), ventaId: uuid.optional(),
       /** Pago a un contrato: se reparte entre sus facturas; con `cargarMora` primero se carga la mora acumulada (se cobra en el mismo pago) */
       planId: uuid.optional(), cargarMora: z.boolean().optional(),
@@ -238,12 +240,20 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
     if (b.modo === "CONTRATO" && !b.planId) throw new ErrorNegocio("Elija el contrato");
     const s = sesionCaja(req);
     if (!tienePermiso(s.p, "cxc.abono")) throw new ErrorNegocio("Su usuario no puede cobrar abonos", 403);
-    if (b.formaPago === "TARJETA" && !/^[A-Za-z0-9-]{4,}$/.test(b.referencia ?? "")) throw new ErrorNegocio("Escriba el número de aprobación de la tarjeta");
     const valor = new Decimal(b.monto);
     if (valor.lte(0)) throw new ErrorNegocio("El monto debe ser mayor que cero");
-    if (b.formaPago === "EFECTIVO" && b.recibido && new Decimal(b.recibido).lt(valor)) throw new ErrorNegocio("Lo recibido es menos que el abono");
+    // Cómo se paga: una sola forma, o mixto (cada forma con su parte)
+    const formas = b.formaPago === "MIXTO" ? (b.pagos ?? []) : [{ formaPago: b.formaPago, monto: b.monto, referencia: b.referencia }];
+    if (b.formaPago === "MIXTO") {
+      if (formas.length < 2) throw new ErrorNegocio("En un pago mixto indique lo que se paga con cada forma");
+      if (new Set(formas.map((f) => f.formaPago)).size !== formas.length) throw new ErrorNegocio("No repita la misma forma de pago");
+      if (!formas.reduce((a, f) => a.plus(f.monto), new Decimal(0)).eq(valor)) throw new ErrorNegocio("Las partes del pago mixto no suman el monto");
+      if (formas.some((f) => new Decimal(f.monto).lte(0))) throw new ErrorNegocio("Cada parte del pago mixto debe ser mayor que cero");
+    }
+    if (formas.some((f) => f.formaPago === "TARJETA" && !/^[A-Za-z0-9-]{4,}$/.test(f.referencia ?? ""))) throw new ErrorNegocio("Escriba el número de aprobación de la tarjeta");
+    const efectivo = formas.find((f) => f.formaPago === "EFECTIVO");
+    if (efectivo && b.recibido && new Decimal(b.recibido).lt(efectivo.monto)) throw new ErrorNegocio("Lo recibido es menos que lo que se paga en efectivo");
     const ctx = await contextoCaja(cajaId);
-    const movId = uuidv7();
 
     const res = await enTransaccion(async (c) => {
       const turnoId = await turnoAbierto(c, cajaId);
@@ -269,45 +279,57 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
       const saldo = saldoActual;
       if (saldo.lte(0)) throw new ErrorNegocio(`${cl.rows[0].nombre} no tiene deuda`);
       if (valor.gt(saldo)) throw new ErrorNegocio(`El cliente debe ${saldo.toFixed(2)}: el abono no puede ser mayor`);
-      let partes;
-      if (contrato) {
-        // A las facturas del contrato (la más vieja primero); lo que no quepa queda a la cuenta del cliente
-        const fs = await facturasContrato(c, contrato);
-        const reparto = repartirACuenta(fs.map((f) => ({ ventaId: f.ventaId, pendiente: f.pendiente })), valor);
-        partes = [];
-        for (const parte of reparto) {
-          const id = uuidv7();
-          await c.query(
-            `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id, forma_pago, referencia, notas)
-             VALUES ($1,$2,$3,'ABONO',$4,$5,$6,$7,$8,$9,$10)`,
-            [id, ctx.sucursalId, clienteId, parte.monto.neg().toFixed(2), parte.ventaId, turnoId, b.usuarioId, b.formaPago, b.referencia ?? null,
-              `Pago al contrato ${codigoContrato(contrato.numero)}${mora.gt(0) ? ` (incluye mora ${mora.toFixed(2)})` : ""}`]);
-          partes.push({ id, ventaId: parte.ventaId, monto: parte.monto.toFixed(2) });
+      // Cada forma de pago se aplica por su lado (cada movimiento lleva su forma), una tras otra
+      const partes: { id: string; ventaId: string | null; monto: string }[] = [];
+      const movIds: string[] = [];
+      for (const f of formas) {
+        const parteValor = new Decimal(f.monto);
+        if (contrato) {
+          // A las facturas del contrato (la más vieja primero); lo que no quepa queda a la cuenta del cliente
+          const fs = await facturasContrato(c, contrato);
+          for (const parte of repartirACuenta(fs.map((x) => ({ ventaId: x.ventaId, pendiente: x.pendiente })), parteValor)) {
+            const id = uuidv7();
+            await c.query(
+              `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id, forma_pago, referencia, notas)
+               VALUES ($1,$2,$3,'ABONO',$4,$5,$6,$7,$8,$9,$10)`,
+              [id, ctx.sucursalId, clienteId, parte.monto.neg().toFixed(2), parte.ventaId, turnoId, b.usuarioId, f.formaPago, f.referencia ?? null,
+                `Pago al contrato ${codigoContrato(contrato.numero)}${mora.gt(0) ? ` (incluye mora ${mora.toFixed(2)})` : ""}`]);
+            partes.push({ id, ventaId: parte.ventaId, monto: parte.monto.toFixed(2) });
+          }
+        } else {
+          partes.push(...await aplicarAbono(c, {
+            clienteId, sucursalId: ctx.sucursalId, usuarioId: b.usuarioId, turnoId, monto: parteValor, formaPago: f.formaPago, referencia: f.referencia ?? null,
+            modo: b.modo === "FACTURA" ? "FACTURA" : "CUENTA", ventaId: b.ventaId ?? null,
+          }));
         }
-      } else {
-        partes = await aplicarAbono(c, {
-          clienteId, sucursalId: ctx.sucursalId, usuarioId: b.usuarioId, turnoId, monto: valor, formaPago: b.formaPago, referencia: b.referencia ?? null,
-          modo: b.modo === "FACTURA" ? "FACTURA" : "CUENTA", ventaId: b.ventaId ?? null,
-        });
+        const movId = uuidv7();
+        await c.query(
+          `INSERT INTO movimientos_caja (id, sucursal_id, turno_id, tipo, monto, concepto, usuario_id, forma_pago, referencia, cliente_id)
+           VALUES ($1,$2,$3,'ABONO_CLIENTE',$4,$5,$6,$7,$8,$9)`,
+          [movId, ctx.sucursalId, turnoId, parteValor.toFixed(2), `Abono de ${cl.rows[0].nombre}${formas.length > 1 ? " (pago mixto)" : ""}`, b.usuarioId, f.formaPago, f.referencia ?? null, clienteId],
+        );
+        movIds.push(movId);
       }
       const ids = partes.filter((x) => x.ventaId).map((x) => x.ventaId);
       const det = ids.length ? (await c.query<{ id: string; factura: number; documento: string | null; pendiente: string }>(
         `SELECT v.id, v.numero_interno AS factura, COALESCE(d.encf, v.numero_documento) AS documento, COALESCE(f.pendiente, 0) AS pendiente
            FROM ventas v LEFT JOIN ecf_documentos d ON d.venta_id = v.id LEFT JOIN rpt_cxc_facturas f ON f.venta_id = v.id
           WHERE v.id = ANY($1::uuid[])`, [ids])).rows : [];
-      const aplicaciones = partes.map((x) => {
-        const f = det.find((y) => y.id === x.ventaId);
-        return { ventaId: x.ventaId, factura: f?.factura ?? null, documento: f?.documento ?? null, aplicado: x.monto, pendiente: f ? new Decimal(f.pendiente).toFixed(2) : null };
+      // Lo aplicado a cada factura (en un pago mixto, una factura puede recibir de varias formas)
+      const porFactura = new Map<string, Decimal>();
+      for (const x of partes) porFactura.set(x.ventaId ?? "", (porFactura.get(x.ventaId ?? "") ?? new Decimal(0)).plus(x.monto));
+      const aplicaciones = [...porFactura.entries()].map(([ventaId, aplicado]) => {
+        const f = det.find((y) => y.id === ventaId);
+        return { ventaId: ventaId || null, factura: f?.factura ?? null, documento: f?.documento ?? null, aplicado: aplicado.toFixed(2), pendiente: f ? new Decimal(f.pendiente).toFixed(2) : null };
       });
-      await c.query(
-        `INSERT INTO movimientos_caja (id, sucursal_id, turno_id, tipo, monto, concepto, usuario_id, forma_pago, referencia, cliente_id)
-         VALUES ($1,$2,$3,'ABONO_CLIENTE',$4,$5,$6,$7,$8,$9)`,
-        [movId, ctx.sucursalId, turnoId, valor.toFixed(2), `Abono de ${cl.rows[0].nombre}`, b.usuarioId, b.formaPago, b.referencia ?? null, clienteId],
-      );
       await encolarFilas(c, "cxc_movimientos", partes.map((x) => x.id));
-      await encolarFilas(c, "movimientos_caja", [movId]);
+      await encolarFilas(c, "movimientos_caja", movIds);
+      const nombreForma: Record<string, string> = { EFECTIVO: "Efectivo", TARJETA: "Tarjeta", TRANSFERENCIA: "Transferencia" };
+      const referencia = formas.length > 1
+        ? formas.filter((f) => f.referencia).map((f) => `${nombreForma[f.formaPago]} ${f.referencia}`).join(" · ").slice(0, 60) || null
+        : (b.referencia ?? null);
       const rec = await emitirRecibo(c, {
-        sucursalId: ctx.sucursalId, tipo: "ABONO", clienteId, ventaId: aplicaciones.find((a) => a.ventaId)?.ventaId ?? null, monto: valor, formaPago: b.formaPago, referencia: b.referencia ?? null,
+        sucursalId: ctx.sucursalId, tipo: "ABONO", clienteId, ventaId: aplicaciones.find((a) => a.ventaId)?.ventaId ?? null, monto: valor, formaPago: b.formaPago, referencia,
         saldoAnterior: saldo, saldoNuevo: saldo.minus(valor), aplicaciones, usuarioId: b.usuarioId, turnoId,
       });
       return {
@@ -318,8 +340,9 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
         abono: valor.toFixed(2),
         saldoNuevo: saldo.minus(valor).toFixed(2),
         formaPago: b.formaPago,
-        referencia: b.referencia ?? null,
-        cambio: b.formaPago === "EFECTIVO" && b.recibido ? new Decimal(b.recibido).minus(valor).toFixed(2) : "0.00",
+        referencia,
+        pagos: formas.length > 1 ? formas.map((f) => ({ formaPago: f.formaPago, monto: new Decimal(f.monto).toFixed(2), referencia: f.referencia ?? null })) : undefined,
+        cambio: efectivo && b.recibido ? new Decimal(b.recibido).minus(efectivo.monto).toFixed(2) : "0.00",
         cajero: s.n,
         fecha: new Date().toISOString(),
         contrato: contrato ? codigoContrato(contrato.numero) : null,

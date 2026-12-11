@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, rd, type Ajustes } from "./api";
 import type { ConfigCaja } from "./App";
-import { ReciboImpreso, type PagoContrato, type Recibo } from "./Caja";
+import { ReciboImpreso, useFormaPago, type PagoContrato, type Recibo } from "./Caja";
 import { imprimir } from "./imprimir";
 import type { PorCobrarResumen } from "./PorCobrar";
 import { HojaTicket } from "./Ticket";
@@ -423,9 +423,6 @@ export function ApartadosCaja({ ajustes, config, usuarioId, onFacturar, onCerrar
   const [lista, setLista] = useState<ApartadoCaja[] | null>(null);
   const [abono, setAbono] = useState<ApartadoCaja | null>(null);
   const [monto, setMonto] = useState("");
-  const [forma, setForma] = useState<"EFECTIVO" | "TARJETA" | "TRANSFERENCIA">("EFECTIVO");
-  const [recibido, setRecibido] = useState("");
-  const [referencia, setReferencia] = useState("");
   const [recibo, setRecibo] = useState<(Recibo & { completo?: boolean }) | null>(null);
   const [msg, setMsg] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -440,14 +437,13 @@ export function ApartadosCaja({ ajustes, config, usuarioId, onFacturar, onCerrar
     } catch (e) { setMsg((e as Error).message); }
   };
   const valor = Number(monto) || 0;
-  const cambio = forma === "EFECTIVO" && Number(recibido) > valor ? Number(recibido) - valor : 0;
+  const pago = useFormaPago(valor);
   const abonar = async () => {
     if (!abono) return;
     setEnviando(true); setMsg("");
     try {
       setRecibo(await api(ajustes.servidor, `/cajas/${ajustes.cajaId}/apartados/${abono.id}/abonos`, {
-        cuerpo: { usuarioId, monto: valor.toFixed(2), formaPago: forma, ...(referencia.trim() ? { referencia: referencia.trim() } : {}),
-          ...(forma === "EFECTIVO" && recibido ? { recibido: Number(recibido).toFixed(2) } : {}) } }));
+        cuerpo: { usuarioId, monto: valor.toFixed(2), ...pago.cuerpo() } }));
     } catch (e) { setMsg((e as Error).message); } finally { setEnviando(false); }
   };
 
@@ -476,15 +472,11 @@ export function ApartadosCaja({ ajustes, config, usuarioId, onFacturar, onCerrar
           <label className="campo"><span>Monto del abono</span><input autoFocus className="entrada-media" inputMode="decimal" value={monto} onChange={(e) => setMonto(soloMonto(e.target.value))} placeholder="0.00" /></label>
           <div className="campo"><span>&nbsp;</span><button className="boton" onClick={() => setMonto(Number(abono.saldo).toFixed(2))}>Lo que falta ({rd(abono.saldo)})</button></div>
         </div>
-        <div className="chips-categoria">
-          {(["EFECTIVO", "TARJETA", "TRANSFERENCIA"] as const).map((f) => <button key={f} className={"chip" + (forma === f ? " activo" : "")} onClick={() => setForma(f)}>{f[0] + f.slice(1).toLowerCase()}</button>)}
-        </div>
-        {forma === "EFECTIVO" && <label className="campo"><span>Recibido (para el cambio)</span><input className="entrada-media" inputMode="decimal" value={recibido} onChange={(e) => setRecibido(soloMonto(e.target.value))} placeholder={monto || "0.00"} /></label>}
-        {forma !== "EFECTIVO" && <label className="campo"><span>{forma === "TARJETA" ? "Número de aprobación" : "Referencia de la transferencia"}</span><input value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>}
-        {cambio > 0 && <p>Cambio: <b>{rd(cambio)}</b></p>}
+        {pago.controles}
+        {valor > 0 && pago.error && <p className="error">{pago.error}</p>}
         {valor > Number(abono.saldo) && <p className="error">El abono no puede pasar de lo que falta.</p>}
         {msg && <p className="error">{msg}</p>}
-        <button className="boton cobrar" disabled={enviando || valor <= 0 || valor > Number(abono.saldo) || (forma === "EFECTIVO" && !!recibido && Number(recibido) < valor)} onClick={abonar}>
+        <button className="boton cobrar" disabled={enviando || valor <= 0 || valor > Number(abono.saldo) || !!pago.error} onClick={abonar}>
           {enviando ? "Cobrando…" : `Cobrar ${rd(valor)}`}</button>
         <button className="enlace" onClick={() => setAbono(null)}>← Apartados</button>
       </Modal>
@@ -505,7 +497,7 @@ export function ApartadosCaja({ ajustes, config, usuarioId, onFacturar, onCerrar
               <span className="cb-fila-monto"><small className="suave">Falta</small><b>{rd(a.saldo)}</b></span>
               <span className="fila-acciones" style={{ margin: 0 }}>
                 {a.enCaja ? <small className="suave">Ya está en «Por cobrar»</small> : <>
-                  {Number(a.saldo) > 0 && <button className="boton primario chico" onClick={() => { setAbono(a); setMonto(""); setRecibido(""); setReferencia(""); setForma("EFECTIVO"); setMsg(""); }}>Abonar</button>}
+                  {Number(a.saldo) > 0 && <button className="boton primario chico" onClick={() => { setAbono(a); setMonto(""); setMsg(""); }}>Abonar</button>}
                   {a.conSeries
                     ? <small className="suave" title="Tiene productos con número de serie">Lo factura el vendedor</small>
                     : <button className="boton chico" onClick={() => facturar(a)}>Se lo lleva</button>}

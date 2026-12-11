@@ -183,6 +183,74 @@ export interface Recibo {
   copia?: boolean;
   /** abono a un apartado */
   concepto?: string;
+  /** pago mixto: lo que se pagó con cada forma */
+  pagos?: { formaPago: string; monto: string; referencia: string | null }[];
+}
+
+const cent = (v: string | number) => Math.round((Number(v) || 0) * 100);
+const dinero = (c: number) => (c / 100).toFixed(2);
+const tarjetaOk = (r: string) => /^[A-Za-z0-9-]{4,}$/.test(r.trim());
+
+/**
+ * Forma de pago de un abono en la caja: efectivo, tarjeta, transferencia o mixto (tarjeta y transferencia se escriben y el efectivo
+ * cubre lo que falta). Devuelve los controles, el error (si lo hay), la devuelta y lo que se manda al servidor.
+ */
+export function useFormaPago(total: number) {
+  const [forma, setForma] = useState<"EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "MIXTO">("EFECTIVO");
+  const [recibido, setRecibido] = useState("");
+  const [referencia, setReferencia] = useState("");
+  const [tarjeta, setTarjeta] = useState("");
+  const [refTarjeta, setRefTarjeta] = useState("");
+  const [transferencia, setTransferencia] = useState("");
+  const [refTransf, setRefTransf] = useState("");
+  const totalC = cent(total);
+  const otrosC = forma === "MIXTO" ? cent(tarjeta) + cent(transferencia) : 0;
+  const efectivoC = forma === "MIXTO" ? Math.max(totalC - otrosC, 0) : forma === "EFECTIVO" ? totalC : 0;
+  const cambioC = efectivoC > 0 && cent(recibido) > efectivoC ? cent(recibido) - efectivoC : 0;
+  const error = forma === "MIXTO" && otrosC === 0 ? "Escriba lo que se paga con tarjeta o transferencia; el resto se cobra en efectivo."
+    : forma === "MIXTO" && otrosC > totalC ? "Tarjeta y transferencia pasan del monto."
+    : forma === "MIXTO" && otrosC === totalC && cent(tarjeta) > 0 && cent(transferencia) > 0 ? ""
+    : forma === "MIXTO" && otrosC === totalC ? "Si se paga todo con una sola forma, elija esa forma en vez de mixto."
+    : forma === "TARJETA" && !tarjetaOk(referencia) ? "Escriba el número de aprobación de la tarjeta."
+    : forma === "MIXTO" && cent(tarjeta) > 0 && !tarjetaOk(refTarjeta) ? "Escriba el número de aprobación de la tarjeta."
+    : efectivoC > 0 && recibido && cent(recibido) < efectivoC ? "El efectivo recibido es menor que lo que se paga en efectivo." : "";
+  const cuerpo = () => {
+    if (forma !== "MIXTO") return { formaPago: forma, ...(referencia.trim() ? { referencia: referencia.trim() } : {}), ...(forma === "EFECTIVO" && recibido ? { recibido: dinero(cent(recibido)) } : {}) };
+    const pagos: { formaPago: string; monto: string; referencia?: string }[] = [];
+    if (cent(tarjeta) > 0) pagos.push({ formaPago: "TARJETA", monto: dinero(cent(tarjeta)), ...(refTarjeta.trim() ? { referencia: refTarjeta.trim() } : {}) });
+    if (cent(transferencia) > 0) pagos.push({ formaPago: "TRANSFERENCIA", monto: dinero(cent(transferencia)), ...(refTransf.trim() ? { referencia: refTransf.trim() } : {}) });
+    if (efectivoC > 0) pagos.push({ formaPago: "EFECTIVO", monto: dinero(efectivoC) });
+    return { formaPago: "MIXTO", pagos, ...(efectivoC > 0 && recibido ? { recibido: dinero(cent(recibido)) } : {}) };
+  };
+  const reiniciar = () => { setRecibido(""); setReferencia(""); setTarjeta(""); setRefTarjeta(""); setTransferencia(""); setRefTransf(""); };
+  const controles = (
+    <>
+      <div className="chips-categoria">
+        {([["EFECTIVO", "Efectivo"], ["TARJETA", "Tarjeta"], ["TRANSFERENCIA", "Transferencia"], ["MIXTO", "Mixto"]] as const).map(([f, t]) => (
+          <button key={f} className={"chip" + (forma === f ? " activo" : "")} onClick={() => { setForma(f); reiniciar(); }}>{t}</button>
+        ))}
+      </div>
+      {forma === "MIXTO" && (
+        <>
+          <div className="dos-columnas">
+            <label className="campo"><span>Tarjeta</span><input className="entrada-media" inputMode="decimal" value={tarjeta} placeholder="0.00" onChange={(e) => setTarjeta(soloMonto(e.target.value))} /></label>
+            <label className="campo"><span>Número de aprobación</span><input value={refTarjeta} maxLength={40} onChange={(e) => setRefTarjeta(e.target.value)} /></label>
+          </div>
+          <div className="dos-columnas">
+            <label className="campo"><span>Transferencia</span><input className="entrada-media" inputMode="decimal" value={transferencia} placeholder="0.00" onChange={(e) => setTransferencia(soloMonto(e.target.value))} /></label>
+            <label className="campo"><span>Referencia (opcional)</span><input value={refTransf} maxLength={40} onChange={(e) => setRefTransf(e.target.value)} /></label>
+          </div>
+          <p>Efectivo (lo que falta): <b>{rd(dinero(efectivoC))}</b></p>
+        </>
+      )}
+      {efectivoC > 0 && <label className="campo"><span>Efectivo recibido (para la devuelta)</span>
+        <input className="entrada-media" inputMode="decimal" value={recibido} onChange={(e) => setRecibido(soloMonto(e.target.value))} placeholder={dinero(efectivoC)} /></label>}
+      {(forma === "TARJETA" || forma === "TRANSFERENCIA") && <label className="campo"><span>{forma === "TARJETA" ? "Número de aprobación" : "Referencia de la transferencia"}</span>
+        <input value={referencia} maxLength={40} onChange={(e) => setReferencia(e.target.value)} /></label>}
+      {cambioC > 0 && <p>Devuelta: <b>{rd(dinero(cambioC))}</b></p>}
+    </>
+  );
+  return { controles, error, cuerpo, forma };
 }
 
 /** Pago a un contrato desde la caja de cobros: lo atrasado más la mora (que se carga en el mismo pago) o la próxima cuota */
@@ -195,9 +263,6 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, contrato,
   const [ventaId, setVentaId] = useState(ventaInicial ?? "");
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
   const [monto, setMonto] = useState(contrato ? Number(contrato.monto).toFixed(2) : "");
-  const [forma, setForma] = useState<"EFECTIVO" | "TARJETA" | "TRANSFERENCIA">("EFECTIVO");
-  const [recibido, setRecibido] = useState("");
-  const [referencia, setReferencia] = useState("");
   const [recibo, setRecibo] = useState<Recibo | null>(null);
   const [msg, setMsg] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -214,15 +279,14 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, contrato,
   const tope = contrato ? Number(cuenta?.saldo ?? 0) + Number(contrato.mora) : aplicar === "FACTURA" ? Number(elegida?.pendiente ?? 0) : Number(cuenta?.saldo ?? 0);
 
   const valor = Number(monto) || 0;
-  const cambio = forma === "EFECTIVO" && Number(recibido) > valor ? Number(recibido) - valor : 0;
-  const valido = valor > 0 && valor <= tope + 0.001 && (!!contrato || aplicar === "CUENTA" || !!elegida) && (forma !== "TARJETA" || /^[A-Za-z0-9-]{4,}$/.test(referencia))
-    && (forma !== "EFECTIVO" || !recibido || Number(recibido) >= valor);
+  const pago = useFormaPago(valor);
+  const valido = valor > 0 && valor <= tope + 0.001 && (!!contrato || aplicar === "CUENTA" || !!elegida) && !pago.error;
 
   const cobrar = async () => {
     setEnviando(true); setMsg("");
     try {
       setRecibo(await api<Recibo>(ajustes.servidor, `/cajas/${ajustes.cajaId}/clientes/${cliente.id}/abonos`, {
-        cuerpo: { monto: valor.toFixed(2), formaPago: forma, referencia: referencia || undefined, recibido: forma === "EFECTIVO" && recibido ? Number(recibido).toFixed(2) : undefined,
+        cuerpo: { monto: valor.toFixed(2), ...pago.cuerpo(),
           ...(contrato ? { modo: "CONTRATO", planId: contrato.planId, cargarMora: Number(contrato.mora) > 0 } : { modo: aplicar, ...(aplicar === "FACTURA" ? { ventaId } : {}) }) },
       }));
     } catch (e) { setMsg((e as Error).message); } finally { setEnviando(false); }
@@ -294,14 +358,8 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, contrato,
                 </label>
                 <div className="campo"><span>&nbsp;</span><button className="boton" onClick={() => setMonto(contrato ? Number(contrato.monto).toFixed(2) : tope.toFixed(2))}>{contrato ? `Lo indicado (${rd(contrato.monto)})` : aplicar === "FACTURA" ? `Paga la factura (${rd(tope)})` : `Paga todo (${rd(cuenta.saldo)})`}</button></div>
               </div>
-              <div className="chips-categoria">
-                {(["EFECTIVO", "TARJETA", "TRANSFERENCIA"] as const).map((f) => (
-                  <button key={f} className={"chip" + (forma === f ? " activo" : "")} onClick={() => setForma(f)}>{f[0] + f.slice(1).toLowerCase()}</button>
-                ))}
-              </div>
-              {forma === "EFECTIVO" && <label className="campo"><span>Recibido (para el cambio)</span><input className="entrada-media" inputMode="decimal" value={recibido} onChange={(e) => setRecibido(soloMonto(e.target.value))} placeholder={monto || "0.00"} /></label>}
-              {forma !== "EFECTIVO" && <label className="campo"><span>{forma === "TARJETA" ? "Número de aprobación" : "Referencia de la transferencia"}</span><input value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>}
-              {cambio > 0 && <p>Cambio: <b>{rd(cambio)}</b></p>}
+              {pago.controles}
+              {valor > 0 && pago.error && <p className="error">{pago.error}</p>}
               {valor > tope && <p className="error">{aplicar === "FACTURA" && !elegida ? "Elija la factura." : "El pago no puede ser mayor que lo que debe."}</p>}
               {msg && <p className="error">{msg}</p>}
               <button className="boton cobrar" disabled={!valido || enviando} onClick={cobrar}>{enviando ? "Cobrando…" : `Cobrar ${rd(valor)}`}</button>
@@ -344,7 +402,9 @@ export function ReciboImpreso({ r, config, onCerrar }: { r: Recibo; config?: Con
         <div className="t-fila t-total"><span>PAGO</span><span>{rd(r.abono)}</span></div>
         <div className="t-fila"><span>Saldo pendiente</span><span>{rd(r.saldoNuevo)}</span></div>
         <div className="t-linea" />
-        <div className="t-fila"><span>Forma de pago</span><span>{r.formaPago[0] + r.formaPago.slice(1).toLowerCase()}{r.referencia ? ` ${r.referencia}` : ""}</span></div>
+        {r.pagos?.length
+          ? r.pagos.map((p, i) => <div key={i} className="t-fila"><span>{p.formaPago[0] + p.formaPago.slice(1).toLowerCase()}{p.referencia ? ` ${p.referencia}` : ""}</span><span>{rd(p.monto)}</span></div>)
+          : <div className="t-fila"><span>Forma de pago</span><span>{r.formaPago[0] + r.formaPago.slice(1).toLowerCase()}{r.referencia ? ` ${r.referencia}` : ""}</span></div>}
         {Number(r.cambio) > 0 && <div className="t-fila"><span>Cambio</span><span>{rd(r.cambio)}</span></div>}
         <div className="t-fila"><span>Cajero</span><span>{r.cajero}</span></div>
         <div className="t-centro t-pie">Documento no fiscal · Gracias por su pago</div>
