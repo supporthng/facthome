@@ -78,7 +78,9 @@ function EmpresaPrueba() {
   return (
     <section className="tarjeta" style={{ marginTop: 18 }}>
       <h3 style={{ marginTop: 0 }}>Empresa de prueba</h3>
-      <p>«Mueblería Demo» es una empresa <b>aparte de la suya</b>, con productos, clientes, planes de financiamiento y facturación electrónica simulada, todo inventado.
+      <p>«Mueblería Demo» es una empresa <b>aparte de la suya</b>, con 40 productos de muebles y electrodomésticos, 40 clientes, planes de financiamiento y
+        facturación electrónica simulada, todo inventado. Trae historia de una tienda que ya trabaja: contratos al día y atrasados (con mora), un cobrador
+        con su ruta, ventas esperando cobro en la caja, apartados con abonos e interesados del CRM.
         Sirve para practicar y enseñar al personal: lo que se haga allí no toca sus ventas, su inventario ni sus comprobantes.</p>
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       {d.activa && d.acceso ? (
