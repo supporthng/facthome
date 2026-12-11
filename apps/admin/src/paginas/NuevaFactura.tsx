@@ -351,6 +351,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
     if (entrega && entrega.direccion.trim().length < 5) return "Escriba la dirección de entrega (pestaña Entrega).";
     if (entrega && (!entrega.fecha || entrega.fecha < hoyLocal())) return "Elija la fecha de entrega: hoy o un día después (pestaña Entrega).";
     if (enviando && t.pideCliente && !cliente?.documento) return "Ese comprobante requiere un cliente con RNC o cédula: elija el cliente o use factura de consumo.";
+    if (aPlazos && planesVenta.datos && !planesVenta.datos.length) return "No hay planes de financiamiento: créelos en Área crediticia › Planes de financiamiento.";
     if ((enviando || plazosUnico) && aPlazos) {
       if (!cliente) return "La venta con financiamiento requiere un cliente.";
       if (!planVenta) return "Elija el plan de financiamiento (pestaña Financiamiento).";
@@ -662,8 +663,9 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
           <div className="nv-seg" role="group" aria-label="Condición de la venta">
             <button className={condicion === "CONTADO" ? "on" : ""} onClick={() => elegirCondicion("CONTADO")}>Contado</button>
             <button className={condicion === "CREDITO" ? "on" : ""} onClick={() => elegirCondicion("CREDITO")}>Crédito</button>
-            {hayPlanes && <button className={condicion === "FINANCIAMIENTO" ? "on" : ""} onClick={() => elegirCondicion("FINANCIAMIENTO")}>Financiamiento</button>}
+            <button className={condicion === "FINANCIAMIENTO" ? "on" : ""} onClick={() => elegirCondicion("FINANCIAMIENTO")} title="Inicial y el resto en cuotas, con su plan">Financiamiento</button>
           </div>
+          {condicion === "CREDITO" && <span className="suave pequeno" style={{ fontWeight: "normal" }}>Sin inicial ni cuotas: el total queda en la cuenta del cliente. Para inicial y cuotas, elija «Financiamiento».</span>}
         </div>
         {(vendedores.datos?.length ?? 0) > 0 && (
           <label className="campo"><span>Vendedor</span>
@@ -805,13 +807,21 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
         <div className="nv-pestanas">
           <div className="nv-tabs" role="tablist">
             <button role="tab" aria-selected={pestana === "descuentos"} className={pestana === "descuentos" ? "on" : ""} onClick={() => setPestana("descuentos")}>Descuentos</button>
-            {hayPlanes && <button role="tab" aria-selected={pestana === "financiamiento"} className={pestana === "financiamiento" ? "on" : ""} onClick={() => setPestana("financiamiento")}>Financiamiento</button>}
+            <button role="tab" aria-selected={pestana === "financiamiento"} className={pestana === "financiamiento" ? "on" : ""} onClick={() => setPestana("financiamiento")}>Financiamiento</button>
             <button role="tab" aria-selected={pestana === "entrega"} className={pestana === "entrega" ? "on" : ""} onClick={() => setPestana("entrega")}>Entrega{entrega ? " ✓" : ""}</button>
             <button role="tab" aria-selected={pestana === "notas"} className={pestana === "notas" ? "on" : ""} onClick={() => setPestana("notas")}>Notas</button>
           </div>
           <div className="nv-tab">
             {pestana === "descuentos" && bloqueDescuentos}
-            {pestana === "financiamiento" && (aPlazos ? bloquePlazos : <p className="suave">Elija «Financiamiento» en la condición de la venta para armar el plan de cuotas.</p>)}
+            {pestana === "financiamiento" && (!hayPlanes
+              ? <p className="suave">{planesVenta.datos ? <>Todavía no hay planes de financiamiento. Créelos en <b>Área crediticia › Planes de financiamiento</b> (cantidad de cuotas, frecuencia, interés e inicial mínima) y aparecerán aquí.</> : "Cargando los planes…"}</p>
+              : aPlazos ? bloquePlazos
+              : <div className="nv-plazos">
+                  <p className="suave" style={{ marginTop: 0 }}>{condicion === "CREDITO"
+                    ? "A crédito, el total queda como cuenta por cobrar del cliente, sin inicial ni cuotas."
+                    : "Para cobrar una inicial y dividir el resto en cuotas, elija el financiamiento."}</p>
+                  <button className="boton" onClick={() => elegirCondicion("FINANCIAMIENTO")}>Vender con financiamiento (inicial y cuotas)</button>
+                </div>)}
             {pestana === "entrega" && <BloqueEntrega e={entrega} cliente={cliente} onCambio={setEntrega} />}
             {pestana === "notas" && bloqueNotas}
           </div>
@@ -823,6 +833,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
           <div className="nv-fila"><span>Descuentos</span><span className={n(cot?.descuento ?? 0) > 0 ? "nv-desc" : ""}>{n(cot?.descuento ?? 0) > 0 ? `−${rd(cot!.descuento)}` : rd(0)}</span></div>
           <div className="nv-fila"><span>ITBIS</span><span>{rd(cot?.itbis ?? 0)}</span></div>
           <div className="nv-total"><span>Total</span><b>{rd(total)}</b></div>
+          {aPlazos && !prev && <div className="nv-financ">Financiamiento: elija el plan y la inicial en la pestaña Financiamiento para ver las cuotas.</div>}
           {aPlazos && prev && <div className="nv-financ">Inicial <b>{rd(prev.inicial)}</b> · se financia {rd(prev.financiado)} en {prev.plan.cuotas} cuotas de <b>{rd(prev.cuotaMonto)}</b>.</div>}
           {condicion === "CREDITO" && <div className="nv-financ">A crédito: el total queda como cuenta por cobrar de {cliente?.nombre ?? "el cliente"}.</div>}
         </div>
