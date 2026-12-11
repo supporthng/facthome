@@ -181,6 +181,8 @@ export interface Recibo {
   contrato?: string | null; mora?: string;
   /** reimpresión */
   copia?: boolean;
+  /** abono a un apartado */
+  concepto?: string;
 }
 
 /** Pago a un contrato desde la caja de cobros: lo atrasado más la mora (que se carga en el mismo pago) o la próxima cuota */
@@ -325,6 +327,7 @@ export function ReciboImpreso({ r, config, onCerrar }: { r: Recibo; config?: Con
         <div className="t-fila"><span>Fecha</span><span>{fechaHora(r.fecha)}</span></div>
         <div className="t-fila"><span>Cliente</span><span>{r.cliente.nombre}</span></div>
         {r.cliente.documento && <div className="t-fila"><span>Documento</span><span>{r.cliente.documento}</span></div>}
+        {r.concepto && <div className="t-fila"><span>Concepto</span><span>{r.concepto}</span></div>}
         {r.contrato && <div className="t-fila"><span>Contrato</span><span>{r.contrato}</span></div>}
         {Number(r.mora ?? 0) > 0 && <div className="t-fila"><span>Incluye mora</span><span>{rd(r.mora!)}</span></div>}
         <div className="t-linea" />

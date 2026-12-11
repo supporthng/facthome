@@ -45,7 +45,7 @@ export function TamanoPantalla() {
 import { ClientesCaja } from "./Clientes";
 import { TurnoCaja } from "./Turno";
 import { AbonoCliente, MovimientosCaja, PagoFactura, type PagoContrato } from "./Caja";
-import { CobradoresCaja, CobrosCaja, EstadoCuenta, RecibosCaja } from "./Cobros";
+import { ApartadosCaja, CobradoresCaja, CobrosCaja, EstadoCuenta, RecibosCaja } from "./Cobros";
 import { Facturas, Pausadas, PinSupervisor, PrecioVariable, type Aprobacion, type VentaPausada } from "./Operaciones";
 import { AbrirGaveta, AjustesTerminal, CambiarPrecio, ConfirmarCancelar, Cotizacion as CotizacionImpresa, DescuentoVenta, Existencias, NotaVenta, repartir } from "./Herramientas";
 import type { MetodoPago } from "./Cobro";
@@ -66,7 +66,7 @@ interface Linea {
 }
 
 type Modal = null | "precio" | "buscar" | "cliente" | "cobro" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
-  | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura" | "abono" | "estadoCuenta" | "cobradores" | "recibos";
+  | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura" | "abono" | "estadoCuenta" | "cobradores" | "recibos" | "apartados";
 
 /**
  * Pantalla de venta. Todo lo que pasa mientras se escanea ocurre en memoria:
@@ -635,11 +635,11 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           <footer className="pv-funciones" aria-label="Funciones">
             <BotonFuncion tono="azul" icono="salidaEfectivo" texto="Salida de efectivo" tecla="Alt+S" onClick={() => setModal("salida")} />
             <BotonFuncion tono="azul" icono="devolucion" texto="Facturas y devolución" tecla="F9" onClick={() => setModal("facturasPin")} />
+            <BotonFuncion tono="azul" icono="caja" texto="Apartados" tecla="" onClick={() => setModal("apartados")} />
             <BotonFuncion tono="verde" icono="moto" texto="Entrega de cobradores" tecla="" onClick={() => setModal("cobradores")} />
             <BotonFuncion tono="gris" icono="recibo" texto="Recibos" tecla="" onClick={() => setModal("recibos")} />
             <BotonFuncion tono="gris" icono="impresora" texto="Reimprimir última" tecla="" disabled={!ultima} onClick={reimprimirUltima} />
             <BotonFuncion tono="verde" icono="gaveta" texto="Abrir gaveta" tecla="Alt+G" onClick={() => setModal("gaveta")} />
-            <BotonFuncion tono="gris" icono="cierre" texto="Cerrar turno" tecla="F10" onClick={() => setModal("turno")} />
           </footer>
         </>
       ) : <>
@@ -871,6 +871,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
       )}
       {modal === "pagoFactura" && <PagoFactura ajustes={ajustes} config={config} onCerrar={() => setModal(null)} />}
       {modal === "cobradores" && <CobradoresCaja ajustes={ajustes} config={config} usuarioId={usuario.id} onCerrar={() => setModal(null)} />}
+      {modal === "apartados" && <ApartadosCaja ajustes={ajustes} config={config} usuarioId={usuario.id} onCerrar={() => setModal(null)}
+        onFacturar={(id) => { setPorCobrarId(id); setModal("porCobrar"); }} />}
       {modal === "recibos" && <RecibosCaja ajustes={ajustes} config={config} onCerrar={() => setModal(null)} />}
       {modal === "estadoCuenta" && clienteCuenta && <EstadoCuenta ajustes={ajustes} config={config} cliente={clienteCuenta} onCerrar={() => { setClienteCuenta(null); setModal(null); }} />}
       {modal === "abono" && abono && (

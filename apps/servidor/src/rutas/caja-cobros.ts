@@ -1,12 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { Decimal } from "decimal.js";
-import { uuidv7 } from "@facthome/compartido";
+import { uuidv7, codigoApartado, saldoApartado } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { contextoCaja } from "../contexto.js";
 import { encolarFilas } from "../sync/outbox.js";
 import { tienePermiso, type SesionCaja } from "../sesion.js";
 import { reporteTurno } from "./cierre.js";
+import { emitirRecibo } from "./venta-plazos.js";
+import { cotizar, resumen } from "./ventas.js";
 
 /**
  * Caja de cobros (mueblería), lo que no es cobrar una factura ni un abono:
@@ -14,6 +16,8 @@ import { reporteTurno } from "./cierre.js";
  *    (movimiento ENTREGA_COBRADOR) y queda como entrega del cobrador (cobranza_entregas), igual que si se anotara en la oficina.
  *  - Recibos de pago de la sucursal para reimprimir (cualquier día o cliente).
  *  - Resumen del turno abierto: lo cobrado por forma de pago, sin cerrar el turno.
+ *  - Apartados de la sucursal: recibir abonos (con recibo, entran al cuadre) y, cuando el cliente se lo lleva, pasarlo a «Por cobrar»
+ *    de contado para facturarlo (lo abonado entra como pago previo). Con productos de serie o a plazos, lo completa el vendedor.
  */
 const uuid = z.string().uuid();
 const fechaZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida");
@@ -31,6 +35,9 @@ async function reciboImpreso(id: string, empresaId: string) {
        FROM recibos_ingreso r JOIN sucursales s ON s.id = r.sucursal_id JOIN clientes c ON c.id = r.cliente_id LEFT JOIN usuarios u ON u.id = r.usuario_id
       WHERE r.id = $1 AND s.empresa_id = $2`, [id, empresaId])).rows[0];
   if (!r) throw new ErrorNegocio("No existe ese recibo", 404);
+  // Abono a un apartado: no hay facturas afectadas, sino el apartado
+  const aps = (r.aplicaciones ?? []) as { concepto?: string }[];
+  if (r.tipo === "APARTADO") return { ...r, aplicaciones: [], concepto: aps[0]?.concepto ?? "Abono a un apartado", cambio: "0.00", copia: true };
   return { ...r, cambio: "0.00", copia: true };
 }
 
@@ -167,5 +174,118 @@ export async function rutasCajaCobros(app: FastifyInstance) {
       porForma: Object.fromEntries(Object.entries(formas).map(([k, v]) => [k, v.toFixed(2)])), total: total.toFixed(2),
       salidas: (r.efectivo as { salidas: string }).salidas,
     };
+  });
+
+  // ------------------------------------------------------------------ Apartados
+  const SQL_APARTADO = `SELECT a.id, a.numero, cl.id AS "clienteId", cl.nombre AS cliente, cl.documento, cl.telefono, a.total::text, a.pagado::text,
+        GREATEST(a.total - a.pagado, 0)::text AS saldo, to_char(a.vence, 'YYYY-MM-DD') AS vence, (a.vence < (now() AT TIME ZONE 'America/Santo_Domingo')::date) AS vencido,
+        (a.venta_por_cobrar_id IS NOT NULL) AS "enCaja", a.items,
+        EXISTS (SELECT 1 FROM jsonb_array_elements(a.items) i JOIN presentaciones pr ON pr.id = (i->>'presentacionId')::uuid
+                 JOIN productos p ON p.id = pr.producto_id WHERE p.usa_series) AS "conSeries"
+      FROM apartados a JOIN clientes cl ON cl.id = a.cliente_id`;
+
+  /** Apartados activos de la sucursal de la caja (por cliente, cédula, teléfono o número) */
+  app.get("/cajas/:cajaId/apartados", async (req) => {
+    const { cajaId } = z.object({ cajaId: uuid }).parse(req.params);
+    const { q } = z.object({ q: z.string().trim().max(60).optional() }).parse(req.query);
+    const ctx = await contextoCaja(cajaId);
+    const texto = q?.trim() || null;
+    const rows = (await pool.query(
+      `${SQL_APARTADO}
+        WHERE a.sucursal_id = $1 AND a.estado = 'ACTIVO'
+          AND ($2::text IS NULL OR cl.nombre ILIKE '%' || $2 || '%' OR cl.documento LIKE $2 || '%'
+               OR (length(regexp_replace($2, '\\D', '', 'g')) >= 7 AND regexp_replace(COALESCE(cl.telefono, ''), '\\D', '', 'g') LIKE '%' || regexp_replace($2, '\\D', '', 'g') || '%')
+               OR ($2 ~* '^(apa-?)?[0-9]{1,6}$' AND a.numero = regexp_replace($2, '\\D', '', 'g')::int))
+        ORDER BY a.vence, a.numero LIMIT 60`, [ctx.sucursalId, texto])).rows;
+    const ids = [...new Set(rows.flatMap((r) => (r.items as { presentacionId: string }[]).map((i) => i.presentacionId)))];
+    const nombres = new Map((await pool.query<{ id: string; nombre: string }>(
+      "SELECT pr.id, p.nombre FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE pr.id = ANY($1::uuid[])", [ids])).rows.map((x) => [x.id, x.nombre]));
+    return rows.map(({ items, ...r }) => ({ ...r, codigo: codigoApartado(r.numero),
+      productos: (items as { presentacionId: string; cantidad: string }[]).map((i) => `${Number(i.cantidad)} × ${nombres.get(i.presentacionId) ?? "producto"}`) }));
+  });
+
+  /** Abono a un apartado en la caja: recibo numerado y entra al cuadre del turno como abono de cliente */
+  app.post("/cajas/:cajaId/apartados/:id/abonos", async (req, rep) => {
+    const { cajaId, id } = z.object({ cajaId: uuid, id: uuid }).parse(req.params);
+    const b = z.object({
+      usuarioId: uuid, monto: z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido"), formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA"]),
+      referencia: z.string().trim().max(40).optional(), recibido: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+    }).parse(req.body);
+    const s = sesionCaja(req);
+    if (!tienePermiso(s.p, "cxc.abono")) throw new ErrorNegocio("Su usuario no puede cobrar abonos", 403);
+    if (b.formaPago === "TARJETA" && !/^[A-Za-z0-9-]{4,}$/.test(b.referencia ?? "")) throw new ErrorNegocio("Escriba el número de aprobación de la tarjeta");
+    const valor = new Decimal(b.monto);
+    if (b.formaPago === "EFECTIVO" && b.recibido && new Decimal(b.recibido).lt(valor)) throw new ErrorNegocio("Lo recibido es menos que el abono");
+    const ctx = await contextoCaja(cajaId);
+    const res = await enTransaccion(async (c) => {
+      const t = await c.query<{ id: string }>("SELECT id FROM turnos WHERE caja_id = $1 AND estado = 'ABIERTO'", [cajaId]);
+      if (!t.rowCount) throw new ErrorNegocio("La caja no tiene un turno abierto", 409);
+      const turnoId = t.rows[0]!.id;
+      const a = (await c.query<{ numero: number; estado: string; total: string; pagado: string; venta_por_cobrar_id: string | null; cliente_id: string; nombre: string; documento: string | null }>(
+        `SELECT a.numero, a.estado, a.total::text, a.pagado::text, a.venta_por_cobrar_id, a.cliente_id, cl.nombre, cl.documento
+           FROM apartados a JOIN clientes cl ON cl.id = a.cliente_id WHERE a.id = $1 AND a.sucursal_id = $2 FOR UPDATE OF a`, [id, ctx.sucursalId])).rows[0];
+      if (!a) throw new ErrorNegocio("Ese apartado no es de esta sucursal", 404);
+      if (a.estado !== "ACTIVO") throw new ErrorNegocio("Este apartado ya no está activo");
+      if (a.venta_por_cobrar_id) throw new ErrorNegocio("Este apartado ya está en «Por cobrar»: cóbrelo desde ahí");
+      const saldo = new Decimal(saldoApartado(a.total, a.pagado));
+      if (valor.lte(0) || valor.gt(saldo)) throw new ErrorNegocio(`El abono debe ser mayor que cero y no pasar de lo que falta (RD$ ${saldo.toFixed(2)})`);
+      const concepto = `Abono al apartado ${codigoApartado(a.numero)}`;
+      const rec = await emitirRecibo(c, {
+        sucursalId: ctx.sucursalId, tipo: "APARTADO", clienteId: a.cliente_id, monto: valor, formaPago: b.formaPago, referencia: b.referencia ?? null,
+        saldoAnterior: saldo, saldoNuevo: saldo.minus(valor), usuarioId: b.usuarioId, turnoId, aplicaciones: [{ concepto, aplicado: valor.toFixed(2) }],
+      });
+      await c.query("INSERT INTO apartados_pagos (id, apartado_id, tipo, monto, forma_pago, referencia, recibo_id, usuario_id) VALUES ($1,$2,'ABONO',$3,$4,$5,$6,$7)",
+        [uuidv7(), id, valor.toFixed(2), b.formaPago, b.referencia ?? null, rec.id, b.usuarioId]);
+      await c.query("UPDATE apartados SET pagado = pagado + $2 WHERE id = $1", [id, valor.toFixed(2)]);
+      const movId = uuidv7();
+      await c.query(
+        `INSERT INTO movimientos_caja (id, sucursal_id, turno_id, tipo, monto, concepto, usuario_id, forma_pago, referencia, cliente_id)
+         VALUES ($1,$2,$3,'ABONO_CLIENTE',$4,$5,$6,$7,$8,$9)`,
+        [movId, ctx.sucursalId, turnoId, valor.toFixed(2), concepto, b.usuarioId, b.formaPago, b.referencia ?? null, a.cliente_id]);
+      await encolarFilas(c, "movimientos_caja", [movId]);
+      return {
+        recibo: rec.codigo, reciboId: rec.id, concepto, cliente: { nombre: a.nombre, documento: a.documento },
+        saldoAnterior: saldo.toFixed(2), abono: valor.toFixed(2), saldoNuevo: saldo.minus(valor).toFixed(2), formaPago: b.formaPago, referencia: b.referencia ?? null,
+        cambio: b.formaPago === "EFECTIVO" && b.recibido ? new Decimal(b.recibido).minus(valor).toFixed(2) : "0.00", cajero: s.n, fecha: new Date().toISOString(),
+        aplicaciones: [], completo: saldo.minus(valor).lte(0),
+      };
+    });
+    rep.code(201);
+    return res;
+  });
+
+  /**
+   * El cliente se lleva lo apartado: pasa a «Por cobrar» de contado en esta caja. Lo abonado entra como pago previo y la caja cobra
+   * lo que falte (nada, si ya está pagado). Con productos de serie o a plazos lo completa el vendedor en Apartados.
+   */
+  app.post("/cajas/:cajaId/apartados/:id/facturar", async (req, rep) => {
+    const { cajaId, id } = z.object({ cajaId: uuid, id: uuid }).parse(req.params);
+    const b = z.object({ usuarioId: uuid }).parse(req.body);
+    const ctx = await contextoCaja(cajaId);
+    const a = (await pool.query<{ numero: number; cliente_id: string; items: { presentacionId: string; cantidad: string }[]; pagado: string; conSeries: boolean }>(
+      `SELECT a.numero, a.cliente_id, a.items, a.pagado::text,
+              EXISTS (SELECT 1 FROM jsonb_array_elements(a.items) i JOIN presentaciones pr ON pr.id = (i->>'presentacionId')::uuid
+                       JOIN productos p ON p.id = pr.producto_id WHERE p.usa_series) AS "conSeries"
+         FROM apartados a WHERE a.id = $1 AND a.sucursal_id = $2 AND a.estado = 'ACTIVO' AND a.venta_por_cobrar_id IS NULL`, [id, ctx.sucursalId])).rows[0];
+    if (!a) throw new ErrorNegocio("Ese apartado ya no está activo, ya está en «Por cobrar», o es de otra sucursal", 409);
+    if (a.conSeries) throw new ErrorNegocio("Tiene productos con número de serie: el vendedor lo completa en Apartados para anotar las series.");
+    const items = a.items.map((i) => ({ presentacionId: i.presentacionId, cantidad: i.cantidad }));
+    const q = resumen(await cotizar(pool, ctx, { clienteId: a.cliente_id, items, excluirApartado: id }, false)) as { total: string };
+    if (new Decimal(a.pagado).gt(q.total)) {
+      throw new ErrorNegocio(`Lo abonado (RD$ ${new Decimal(a.pagado).toFixed(2)}) es mayor que el total de hoy (RD$ ${q.total}): que el vendedor revise los precios en Apartados.`);
+    }
+    const porCobrarId = uuidv7();
+    const numero = await enTransaccion(async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('por_cobrar:' || $1))", [ctx.sucursalId]);
+      const r = await c.query<{ numero: string }>(
+        `INSERT INTO ventas_por_cobrar (id, sucursal_id, numero, caja_id, cliente_id, items, total, notas, creada_por, apartado_id, pago_previo, tipo_documento)
+         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,'E32') RETURNING numero::text`,
+        [porCobrarId, ctx.sucursalId, cajaId, a.cliente_id, JSON.stringify(items), q.total, `Apartado ${codigoApartado(a.numero)}`, b.usuarioId, id, a.pagado]);
+      const u = await c.query("UPDATE apartados SET venta_por_cobrar_id = $2 WHERE id = $1 AND venta_por_cobrar_id IS NULL", [id, porCobrarId]);
+      if (!u.rowCount) throw new ErrorNegocio("Ese apartado ya está en «Por cobrar»", 409);
+      return r.rows[0]!.numero;
+    });
+    rep.code(201);
+    return { id: porCobrarId, numero, total: q.total, pagado: a.pagado };
   });
 }
