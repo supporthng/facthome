@@ -19,6 +19,7 @@ const Bancos = lazy(() => import("./paginas/Bancos").then((m) => ({ default: m.B
 const LibroDiario = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroDiario })));
 const LibroMayor = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroMayor })));
 const Nomina = lazy(() => import("./paginas/Nomina").then((m) => ({ default: m.Nomina })));
+const Vacaciones = lazy(() => import("./paginas/Vacaciones").then((m) => ({ default: m.Vacaciones })));
 const Empleados = lazy(() => import("./paginas/Empleados").then((m) => ({ default: m.Empleados })));
 const FormatosDgii = lazy(() => import("./paginas/FormatosDgii").then((m) => ({ default: m.FormatosDgii })));
 const Balanza = lazy(() => import("./paginas/EstadosFinancieros").then((m) => ({ default: m.Balanza })));
@@ -160,6 +161,7 @@ const SECCIONES = [
   { id: "asientos-automaticos", titulo: "Asientos automáticos", grupo: "Contabilidad", C: AsientosAutomaticos, i: "ajustes", p: ["admin.contabilidad"] },
   { id: "empleados", titulo: "Empleados", grupo: "Recursos humanos", C: Empleados, i: "usuarios", p: ["admin.nomina"] },
   { id: "nomina", titulo: "Nómina", grupo: "Recursos humanos", C: Nomina, i: "caja", p: ["admin.nomina"] },
+  { id: "vacaciones", titulo: "Vacaciones", grupo: "Recursos humanos", C: Vacaciones, i: "usuarios", p: ["admin.nomina"] },
   { id: "caja-chica", titulo: "Caja chica", grupo: "Finanzas", C: CajaChica, i: "caja", p: ["admin.cajachica"] },
   { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas", C: Cierres, i: "caja", p: ["admin.cierres"] },
   { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
@@ -230,6 +232,7 @@ type Item = { id: string; titulo: string; grupo: string; C: ComponentType | Lazy
 
 /** Qué hace cada opción (se ve en su recuadro). */
 const DESCRIPCION: Record<string, string> = {
+  vacaciones: "Días de vacaciones ganados, tomados y disponibles de cada empleado (art. 177: 14 días; 18 desde el quinto año)",
   interesados: "CRM: quien pregunta y todavía no compra, su seguimiento por vendedor (llamadas, WhatsApp, visitas), etapas y conversión",
   ubicaciones: "Estantes, niveles y posiciones de cada almacén: dónde se guarda cada artículo al recibir la compra",
   puesta: "Lo que falta para empezar a vender: empresa, comprobantes, productos, cajas y usuarios",

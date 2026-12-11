@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { antiguedad, calcularLiquidacion, diasCesantia, diasPreaviso, diasVacacionesProporcionales } from "./prestaciones.js";
+import { antiguedad, calcularLiquidacion, diasCesantia, diasLaborables, diasPreaviso, diasVacacionesProporcionales, vacacionesGanadas } from "./prestaciones.js";
 
 describe("prestaciones laborales", () => {
   it("antigüedad y escalas del Código de Trabajo", () => {
@@ -25,5 +25,22 @@ describe("prestaciones laborales", () => {
     const d = calcularLiquidacion({ ingreso: "2024-01-02", salida: "2026-09-01", motivo: "RENUNCIA", salarioPromedio: 30000, descontarPreaviso: true });
     expect(d.dias.descuentoPreaviso).toBe(28);
     expect(Number(d.total)).toBeLessThan(Number(r.total));
+  });
+
+  it("vacaciones ganadas: 14 días por año y 18 desde el quinto, por aniversario", () => {
+    expect(vacacionesGanadas("2026-03-15", "2027-03-14")).toMatchObject({ anios: 0, ganados: 0, proximoAniversario: "2027-03-15", diasProximo: 14 });
+    expect(vacacionesGanadas("2026-03-15", "2027-03-15")).toMatchObject({ anios: 1, ganados: 14 });
+    const seis = vacacionesGanadas("2020-01-10", "2026-12-11");
+    expect(seis.anios).toBe(6);
+    expect(seis.periodos.map((p) => p.dias)).toEqual([14, 14, 14, 14, 18, 18]);
+    expect(seis.ganados).toBe(92);
+    expect(seis.periodos[5]).toMatchObject({ desde: "2025-01-10", hasta: "2026-01-10" });
+  });
+
+  it("días laborables: de lunes a viernes o de lunes a sábado", () => {
+    // del lunes 14 al domingo 27 de diciembre de 2026
+    expect(diasLaborables("2026-12-14", "2026-12-27", false)).toBe(10);
+    expect(diasLaborables("2026-12-14", "2026-12-27", true)).toBe(12);
+    expect(diasLaborables("2026-12-19", "2026-12-20", false)).toBe(0);
   });
 });

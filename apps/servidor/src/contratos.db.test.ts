@@ -1135,4 +1135,28 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const crm = ok(await pedir("GET", "/central/crm/interesados?etapa=TODOS")) as { etapa: string }[];
     expect(new Set(crm.map((x) => x.etapa)).size).toBeGreaterThanOrEqual(5);
   });
+
+  it("vacaciones: lo ganado por aniversario, saldo, no pasar del saldo ni cruzarse, y anular", async () => {
+    const { cedulaPrueba } = await import("./rutas/datos-prueba.js");
+    const e = ok(await pedir("POST", "/central/nomina/empleados", { nombres: "Luis", apellidos: "Vacaciones Prueba", cedula: cedulaPrueba(901), cargo: "Chofer",
+      fechaIngreso: "2020-01-10", salario: "30000.00", sucursalId: D.sucursal, frecuenciaPago: "QUINCENAL" }));
+    const nuevo = ok(await pedir("POST", "/central/nomina/empleados", { nombres: "Marta", apellidos: "Recién Llegada", cedula: cedulaPrueba(902), cargo: "Cajera",
+      fechaIngreso: "2026-06-01", salario: "28000.00", sucursalId: D.sucursal, frecuenciaPago: "QUINCENAL" }));
+    type F = { id: string; ganados: number; tomados: number; saldo: number; anios: number };
+    const fila = async (id: string) => (ok(await pedir("GET", "/central/nomina/vacaciones")) as F[]).find((x) => x.id === id)!;
+    const antes = await fila(e.id);
+    expect(antes.anios).toBeGreaterThanOrEqual(6);
+    expect(antes.ganados).toBe(antes.anios * 14 + (antes.anios - 4) * 4); // 14 los primeros cuatro años y 18 desde el quinto
+    expect(ok(await pedir("GET", "/central/nomina/vacaciones-dias?desde=2026-12-14&hasta=2026-12-27&sabado=1")).dias).toBe(12);
+    // la recién llegada todavía no tiene vacaciones
+    expect((await pedir("POST", "/central/nomina/vacaciones", { empleadoId: nuevo.id, desde: "2026-12-14", hasta: "2026-12-15", dias: 2 })).estado).toBe(400);
+    const v = ok(await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2026-12-14", hasta: "2026-12-27", dias: 12, nota: "Navidad" }));
+    expect(v.saldo).toBe(antes.saldo - 12);
+    expect((await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2026-12-20", hasta: "2026-12-30", dias: 7 })).estado).toBe(400);
+    expect((await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2027-02-01", hasta: "2027-06-01", dias: 60 })).estado).toBe(400);
+    const det = ok(await pedir("GET", `/central/nomina/vacaciones/${e.id}`));
+    expect(det.registros[0]).toMatchObject({ dias: 12, nota: "Navidad", estado: "VIGENTE" });
+    ok(await pedir("POST", `/central/nomina/vacaciones/${v.id}/anular`, { motivo: "Se pospusieron" }));
+    expect((await fila(e.id)).saldo).toBe(antes.saldo);
+  });
 });
