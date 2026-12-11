@@ -696,13 +696,11 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           </div>
         </div>
         <div className="nv-totales">
-          {cot ? (
-            <>
-              <div className="nv-fila"><span>Subtotal</span><span>{rd(cot.subtotal)}</span></div>
-              {n(cot.descuento) > 0 && <div className="nv-fila"><span>Descuentos</span><span className="nv-desc">−{rd(cot.descuento)}</span></div>}
-              <div className="nv-fila"><span>ITBIS</span><span>{rd(cot.itbis)}</span></div>
-            </>
-          ) : <div className="nv-fila"><span>{lineas.length ? "Calculando…" : "Sin productos"}</span><span /></div>}
+          {/* El desglose se ve siempre (en cero mientras no haya productos): subtotal, descuentos e ITBIS */}
+          {!cot && lineas.length > 0 && <div className="nv-fila suave"><span>Calculando…</span><span /></div>}
+          <div className="nv-fila"><span>Subtotal</span><span>{rd(cot?.subtotal ?? 0)}</span></div>
+          <div className="nv-fila"><span>Descuentos</span><span className={n(cot?.descuento ?? 0) > 0 ? "nv-desc" : ""}>{n(cot?.descuento ?? 0) > 0 ? `−${rd(cot!.descuento)}` : rd(0)}</span></div>
+          <div className="nv-fila"><span>ITBIS</span><span>{rd(cot?.itbis ?? 0)}</span></div>
           <div className="nv-total"><span>Total</span><b>{rd(total)}</b></div>
           {aPlazos && prev && <div className="nv-financ">Inicial <b>{rd(prev.inicial)}</b> · se financia {rd(prev.financiado)} en {prev.plan.cuotas} cuotas de <b>{rd(prev.cuotaMonto)}</b>.</div>}
           {condicion === "CREDITO" && <div className="nv-financ">A crédito: el total queda como cuenta por cobrar de {cliente?.nombre ?? "el cliente"}.</div>}
