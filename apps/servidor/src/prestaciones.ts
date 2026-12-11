@@ -81,3 +81,31 @@ export function calcularLiquidacion(d: DatosLiquidacion) {
     total: Decimal.max(0, total).toFixed(2),
   };
 }
+
+/** Días de vacaciones de un año de servicio (art. 177): 14 días laborables; desde el quinto año, 18 */
+export const diasVacacionesDelAnio = (anioDeServicio: number) => (anioDeServicio >= 5 ? 18 : 14);
+
+/**
+ * Vacaciones ganadas a una fecha: un período por cada aniversario cumplido desde el ingreso, con sus días.
+ * Devuelve también el próximo aniversario y cuántos días dará.
+ */
+export function vacacionesGanadas(ingreso: string, aFecha: string) {
+  const { anios } = antiguedad(ingreso, aFecha);
+  const i = new Date(dia(ingreso));
+  const aniversario = (n: number) => new Date(Date.UTC(i.getUTCFullYear() + n, i.getUTCMonth(), i.getUTCDate())).toISOString().slice(0, 10);
+  const periodos = Array.from({ length: anios }, (_, k) => ({ periodo: k + 1, desde: aniversario(k), hasta: aniversario(k + 1), dias: diasVacacionesDelAnio(k + 1) }));
+  return {
+    anios, periodos, ganados: periodos.reduce((a, p) => a + p.dias, 0),
+    proximoAniversario: aniversario(anios + 1), diasProximo: diasVacacionesDelAnio(anios + 1),
+  };
+}
+
+/** Días laborables entre dos fechas (ambas incluidas): de lunes a viernes, o de lunes a sábado */
+export function diasLaborables(desde: string, hasta: string, conSabado: boolean) {
+  let n = 0;
+  for (let t = dia(desde); t <= dia(hasta); t += 864e5) {
+    const d = new Date(t).getUTCDay();
+    if (d !== 0 && (conSabado || d !== 6)) n++;
+  }
+  return n;
+}
