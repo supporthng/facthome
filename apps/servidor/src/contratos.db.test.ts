@@ -827,4 +827,36 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const f8 = ok(await pedir("GET", `/central/dgii/608?periodo=${mes}`));
     expect(f8.archivo.contenido.startsWith(`608|${f8.rnc}|${mes}|`)).toBe(true);
   });
+
+  it("empleados y parámetros de nómina: ficha, cédula única, salida, cálculo con los parámetros del sistema o los de la empresa", async () => {
+    const datos = { nombres: "Ana", apellidos: "Prueba Nómina", cedula: "001-0000001-1", cargo: "Vendedora", fechaIngreso: "2026-01-15", salario: "50000.00",
+      sucursalId: D.sucursal, frecuenciaPago: "QUINCENAL" };
+    const e = ok(await pedir("POST", "/central/nomina/empleados", datos));
+    expect(e.numero).toBeGreaterThan(0);
+    expect((await pedir("POST", "/central/nomina/empleados", { ...datos, nombres: "Otra" })).estado).toBe(400);
+    expect((await pedir("POST", "/central/nomina/empleados", { ...datos, cedula: "123" })).estado).toBe(400);
+    ok(await pedir("PUT", `/central/nomina/empleados/${e.id}`, { ...datos, cargo: "Encargada de tienda", salario: "55000" }));
+    const ficha = ok(await pedir("GET", `/central/nomina/empleados/${e.id}`));
+    expect([ficha.cargo, ficha.salario, ficha.cedula, ficha.sucursal !== null]).toEqual(["Encargada de tienda", "55000.00", "00100000011", true]);
+    expect(ok(await pedir("GET", `/central/nomina/empleados?buscar=${encodeURIComponent("prueba nómina")}`)).length).toBe(1);
+    // cálculo con los valores del sistema (2026)
+    let c = ok(await pedir("GET", "/central/nomina/calcular?salario=50000&frecuencia=MENSUAL&anio=2026"));
+    expect([c.sfs, c.afp, c.isr, c.neto]).toEqual(["1520.00", "1435.00", "1854.00", "45191.00"]);
+    // la empresa cambia los riesgos laborales para su clase de riesgo
+    const par = ok(await pedir("GET", "/central/nomina/parametros?anio=2026"));
+    expect(par.propios).toBe(false);
+    const { anio: _a, propios: _p, ...valores } = par;
+    ok(await pedir("PUT", "/central/nomina/parametros/2026", { ...valores, srlEmpleador: 0.012 }));
+    c = ok(await pedir("GET", "/central/nomina/calcular?salario=50000&frecuencia=MENSUAL&anio=2026"));
+    expect(c.srl).toBe("600.00");
+    expect(ok(await pedir("GET", "/central/nomina/parametros?anio=2026")).propios).toBe(true);
+    ok(await pedir("DELETE", "/central/nomina/parametros/2026"));
+    expect(ok(await pedir("GET", "/central/nomina/calcular?salario=50000&anio=2026")).srl).toBe("550.00");
+    // salida y reactivación
+    expect((await pedir("POST", `/central/nomina/empleados/${e.id}/salida`, { fecha: "2025-12-01", motivo: "RENUNCIA" })).estado).toBe(400);
+    ok(await pedir("POST", `/central/nomina/empleados/${e.id}/salida`, { fecha: "2026-11-30", motivo: "RENUNCIA", nota: "Se muda" }));
+    expect(ok(await pedir("GET", `/central/nomina/empleados?buscar=${encodeURIComponent("prueba nómina")}`)).length).toBe(0);
+    expect(ok(await pedir("GET", `/central/nomina/empleados?buscar=${encodeURIComponent("prueba nómina")}&todos=1`))[0].motivoSalida).toBe("RENUNCIA");
+    ok(await pedir("POST", `/central/nomina/empleados/${e.id}/reactivar`, {}));
+  });
 });
