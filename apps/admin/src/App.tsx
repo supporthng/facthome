@@ -18,6 +18,7 @@ const CajaChica = lazy(() => import("./paginas/CajaChica").then((m) => ({ defaul
 const Bancos = lazy(() => import("./paginas/Bancos").then((m) => ({ default: m.Bancos })));
 const LibroDiario = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroDiario })));
 const LibroMayor = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroMayor })));
+const AsientosAutomaticos = lazy(() => import("./paginas/AsientosAutomaticos").then((m) => ({ default: m.AsientosAutomaticos })));
 const CatalogoCuentas = lazy(() => import("./paginas/CatalogoCuentas").then((m) => ({ default: m.CatalogoCuentas })));
 const Conciliacion = lazy(() => import("./paginas/Conciliacion").then((m) => ({ default: m.Conciliacion })));
 const CuentasPorPagar = lazy(() => import("./paginas/CuentasPorPagar").then((m) => ({ default: m.CuentasPorPagar })));
@@ -145,6 +146,7 @@ const SECCIONES = [
   { id: "catalogo-cuentas", titulo: "Catálogo de cuentas", grupo: "Contabilidad", C: CatalogoCuentas, i: "kardex", p: ["admin.contabilidad"] },
   { id: "libro-diario", titulo: "Libro diario", grupo: "Contabilidad", C: LibroDiario, i: "reportes", p: ["admin.contabilidad"] },
   { id: "libro-mayor", titulo: "Libro mayor", grupo: "Contabilidad", C: LibroMayor, i: "kardex", p: ["admin.contabilidad"] },
+  { id: "asientos-automaticos", titulo: "Asientos automáticos", grupo: "Contabilidad", C: AsientosAutomaticos, i: "ajustes", p: ["admin.contabilidad"] },
   { id: "caja-chica", titulo: "Caja chica", grupo: "Finanzas", C: CajaChica, i: "caja", p: ["admin.cajachica"] },
   { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas", C: Cierres, i: "caja", p: ["admin.cierres"] },
   { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
@@ -273,6 +275,7 @@ const DESCRIPCION: Record<string, string> = {
   bancos: "Cuentas bancarias, saldos, depósitos, retiros y transferencias",
   "catalogo-cuentas": "Las cuentas contables (activos, pasivos, capital, ingresos, costos y gastos) y las de los asientos automáticos",
   "libro-diario": "Asientos contables: nuevos, corregir y anular; el debe siempre igual al haber",
+  "asientos-automaticos": "Generar los asientos que faltan, la cuenta contable de cada banco y la contrapartida de depósitos y retiros",
   "libro-mayor": "Lo que pasó en una cuenta en un período, con su saldo después de cada asiento",
   conciliacion: "Cuadrar cada cuenta con el estado del banco: marcar, anotar comisiones y cerrar el corte",
   cxp: "Lo que se debe a cada proveedor, vencimientos y pagos con comprobante",

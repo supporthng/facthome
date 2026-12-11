@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
+import { anularAsientosDe, contabilizar, contabilizarAparte } from "../asientos-auto.js";
 
 /**
  * Bancos (permiso «admin.bancos», también para leer): las cuentas bancarias de la empresa y sus movimientos.
@@ -45,9 +46,10 @@ export async function anularMovimientosDe(c: Db, filtro: { cxpPagoId?: string; t
   const conc = await c.query(
     `SELECT 1 FROM bancos_movimientos WHERE NOT anulado AND conciliado AND (cxp_pago_id = $1 OR turno_id = $2)`, [filtro.cxpPagoId ?? null, filtro.turnoId ?? null]);
   if (conc.rowCount) throw new ErrorNegocio("Ese movimiento ya está conciliado con el estado del banco: no se puede anular");
-  await c.query(
+  const r = await c.query<{ id: string }>(
     `UPDATE bancos_movimientos SET anulado = true, anulado_por = $3, anulado_en = now(), motivo_anulacion = $4
-      WHERE NOT anulado AND (cxp_pago_id = $1 OR turno_id = $2)`, [filtro.cxpPagoId ?? null, filtro.turnoId ?? null, usuarioId, motivo]);
+      WHERE NOT anulado AND (cxp_pago_id = $1 OR turno_id = $2) RETURNING id`, [filtro.cxpPagoId ?? null, filtro.turnoId ?? null, usuarioId, motivo]);
+  await anularAsientosDe(c, "BANCO", r.rows.map((x) => x.id), motivo, usuarioId);
 }
 
 export async function rutasCentralBancos(app: FastifyInstance) {
@@ -166,6 +168,7 @@ export async function rutasCentralBancos(app: FastifyInstance) {
       `UPDATE bancos_movimientos m SET conciliacion_id = c.id FROM bancos_conciliaciones c
         WHERE m.id = $1 AND c.id = $2 AND c.empresa_id = $3 AND c.estado = 'ABIERTA' AND c.cuenta_id = m.cuenta_id AND m.fecha <= c.fecha_corte`,
       [id, b.conciliacionId, empresaId]);
+    await contabilizarAparte(empresaId, "BANCO", id, usuarioDe(req)); // cargos e intereses; depósitos y retiros cuando tengan contrapartida
     rep.code(201);
     return { id };
   });
@@ -185,7 +188,8 @@ export async function rutasCentralBancos(app: FastifyInstance) {
       const transferenciaId = uuidv7();
       const desc = b.descripcion || null;
       await registrarMovimiento(c, { empresaId, cuentaId: de.id, fecha, tipo: "TRANSFERENCIA", monto: `-${b.monto}`, descripcion: desc ?? `A ${a.nombre}`, referencia: b.referencia, transferenciaId, usuarioId });
-      await registrarMovimiento(c, { empresaId, cuentaId: a.id, fecha, tipo: "TRANSFERENCIA", monto: b.monto, descripcion: desc ?? `Desde ${de.nombre}`, referencia: b.referencia, transferenciaId, usuarioId });
+      const entra = await registrarMovimiento(c, { empresaId, cuentaId: a.id, fecha, tipo: "TRANSFERENCIA", monto: b.monto, descripcion: desc ?? `Desde ${de.nombre}`, referencia: b.referencia, transferenciaId, usuarioId });
+      await contabilizar(c, empresaId, "BANCO", entra, usuarioId);
       await c.query("COMMIT");
       rep.code(201);
       return { transferenciaId };
@@ -206,9 +210,10 @@ export async function rutasCentralBancos(app: FastifyInstance) {
     if (m.caja_chica_mov_id) throw new ErrorNegocio("Es dinero de la caja chica: anúlelo desde Bancos › Caja chica");
     const conc = await pool.query("SELECT 1 FROM bancos_movimientos WHERE conciliado AND (id = $1 OR ($2::uuid IS NOT NULL AND transferencia_id = $2))", [id, m.transferencia_id]);
     if (conc.rowCount) throw new ErrorNegocio("Ya está conciliado con el estado del banco: no se puede anular");
-    await pool.query(
+    const anulados = await pool.query<{ id: string }>(
       `UPDATE bancos_movimientos SET anulado = true, anulado_por = $3, anulado_en = now(), motivo_anulacion = $4
-        WHERE NOT anulado AND empresa_id = $2 AND (id = $1 OR ($5::uuid IS NOT NULL AND transferencia_id = $5))`, [id, empresaId, usuarioDe(req), motivo, m.transferencia_id]);
+        WHERE NOT anulado AND empresa_id = $2 AND (id = $1 OR ($5::uuid IS NOT NULL AND transferencia_id = $5)) RETURNING id`, [id, empresaId, usuarioDe(req), motivo, m.transferencia_id]);
+    await anularAsientosDe(pool, "BANCO", anulados.rows.map((x) => x.id), `Movimiento de banco anulado: ${motivo}`, usuarioDe(req));
     return { ok: true };
   });
 }

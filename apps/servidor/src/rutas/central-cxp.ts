@@ -5,6 +5,7 @@ import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { anularMovimientosDe, cuentaDe, registrarMovimiento } from "./central-bancos.js";
+import { anularAsientosDe, contabilizar } from "../asientos-auto.js";
 
 /**
  * Cuentas por pagar (permiso «admin.cxp», también para leer): lo que se debe a cada proveedor por las compras a crédito.
@@ -160,6 +161,7 @@ export async function rutasCentralCxp(app: FastifyInstance) {
       for (const a of aplic) await c.query("INSERT INTO cxp_aplicaciones (pago_id, compra_id, monto) VALUES ($1,$2,$3)", [id, a.compraId, a.monto]);
       if (b.cuentaId) await registrarMovimiento(c, { empresaId, cuentaId: b.cuentaId, fecha, tipo: "PAGO_PROVEEDOR", monto: total.neg(), descripcion: `Pago a ${pv.nombre}`,
         referencia: b.referencia, cxpPagoId: id, usuarioId: usuarioDe(req) });
+      await contabilizar(c, empresaId, "PAGO", id, usuarioDe(req));
       await c.query("COMMIT");
       rep.code(201);
       return { id, numero, monto: total.toFixed(2), aplicaciones: aplic };
@@ -178,6 +180,7 @@ export async function rutasCentralCxp(app: FastifyInstance) {
         [id, empresaDe(req), usuarioDe(req), motivo]);
       if (!r.rowCount) throw new ErrorNegocio("Ese pago no existe o ya está anulado", 404);
       await anularMovimientosDe(c, { cxpPagoId: id }, usuarioDe(req), `Pago anulado: ${motivo}`);
+      await anularAsientosDe(c, "PAGO", [id], `Pago anulado: ${motivo}`, usuarioDe(req));
       await c.query("COMMIT");
       return { ok: true };
     } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }

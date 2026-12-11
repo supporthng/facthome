@@ -6,6 +6,7 @@ import { uuidv7 } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { cuentaDe, registrarMovimiento } from "./central-bancos.js";
+import { anularAsientosDe, contabilizar } from "../asientos-auto.js";
 
 /**
  * Caja chica (fondo fijo).
@@ -110,8 +111,10 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
       const k = await cajaDe(c, empresaId, id, permitidas, true);
       if (!k.activa) throw new ErrorNegocio(`La caja chica «${k.nombre}» está cerrada`);
       if (new Decimal(b.monto).gt(k.saldo)) throw new ErrorNegocio(`En la caja solo hay RD$ ${new Decimal(k.saldo).toFixed(2)}: pida la reposición`);
-      return nuevoMov(c, { cajaId: id, fecha, tipo: "GASTO", monto: `-${b.monto}`, concepto: b.concepto, categoria: b.categoria, beneficiario: b.beneficiario,
+      const mov = await nuevoMov(c, { cajaId: id, fecha, tipo: "GASTO", monto: `-${b.monto}`, concepto: b.concepto, categoria: b.categoria, beneficiario: b.beneficiario,
         ncf: b.ncf, itbis: b.itbis ?? 0, usuarioId: usuarioDe(req) });
+      await contabilizar(c, empresaId, "CAJA_CHICA", mov, usuarioDe(req));
+      return mov;
     });
     rep.code(201);
     return { id: movId };
@@ -127,7 +130,8 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
       const dif = new Decimal(b.contado).minus(k.saldo);
       if (dif.isZero()) return { cuadra: true, diferencia: "0.00" };
       if (!(b.nota && b.nota.length >= 3)) throw new ErrorNegocio(`La caja ${dif.gt(0) ? "tiene de más" : "tiene de menos"} RD$ ${dif.abs().toFixed(2)}: explique la diferencia`);
-      await nuevoMov(c, { cajaId: id, fecha: hoyRD(), tipo: "AJUSTE", monto: dif, concepto: `Arqueo: ${dif.gt(0) ? "sobrante" : "faltante"} · ${b.nota}`, usuarioId: usuarioDe(req) });
+      const mov = await nuevoMov(c, { cajaId: id, fecha: hoyRD(), tipo: "AJUSTE", monto: dif, concepto: `Arqueo: ${dif.gt(0) ? "sobrante" : "faltante"} · ${b.nota}`, usuarioId: usuarioDe(req) });
+      await contabilizar(c, empresaId, "CAJA_CHICA", mov, usuarioDe(req));
       return { cuadra: false, diferencia: dif.toFixed(2) };
     });
   });
@@ -146,6 +150,7 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
     if (m.tipo === "APERTURA" || m.tipo === "REPOSICION") throw new ErrorNegocio("La apertura y las reposiciones se anulan desde Bancos › Caja chica");
     if (m.reposicion_id) throw new ErrorNegocio("Ese gasto ya se repuso: anule primero la reposición");
     await pool.query("UPDATE caja_chica_movimientos SET anulado = true, anulado_por = $2, anulado_en = now(), motivo_anulacion = $3 WHERE id = $1", [id, usuarioDe(req), motivo]);
+    await anularAsientosDe(pool, "CAJA_CHICA", [id], `Caja chica: ${motivo}`, usuarioDe(req));
     return { ok: true };
   });
 
@@ -167,6 +172,7 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
         const bm = await registrarMovimiento(c, { empresaId, cuentaId: b.cuentaId, fecha, tipo: "CAJA_CHICA", monto: `-${b.fondo}`, descripcion: `Fondo de caja chica «${b.nombre}»`, usuarioId });
         await c.query("UPDATE bancos_movimientos SET caja_chica_mov_id = $2 WHERE id = $1", [bm, mov]);
       }
+      await contabilizar(c, empresaId, "CAJA_CHICA", mov, usuarioId); // caja chica contra el banco o la caja
     });
     rep.code(201);
     return { id };
@@ -202,6 +208,7 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
           referencia: b.referencia, usuarioId });
         await c.query("UPDATE bancos_movimientos SET caja_chica_mov_id = $2 WHERE id = $1", [bm, mov]);
       }
+      await contabilizar(c, empresaId, "CAJA_CHICA", mov, usuarioId);
       return { id: mov, gastos: g.n, monto: new Decimal(g.total).toFixed(2) };
     });
     rep.code(201);
@@ -224,6 +231,7 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
       await c.query("UPDATE caja_chica_movimientos SET reposicion_id = NULL WHERE reposicion_id = $1", [id]);
       await c.query("UPDATE bancos_movimientos SET anulado = true, anulado_por = $2, anulado_en = now(), motivo_anulacion = $3 WHERE caja_chica_mov_id = $1 AND NOT anulado",
         [id, usuarioId, `Caja chica: ${motivo}`]);
+      await anularAsientosDe(c, "CAJA_CHICA", [id], `Caja chica: ${motivo}`, usuarioId);
     });
     return { ok: true };
   });
