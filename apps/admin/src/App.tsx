@@ -16,6 +16,7 @@ const PorCobrarTodas = lazy(() => import("./paginas/PorCobrarTodas").then((m) =>
 const Vender = lazy(() => import("./paginas/Vender").then((m) => ({ default: m.Vender })));
 const CajaChica = lazy(() => import("./paginas/CajaChica").then((m) => ({ default: m.CajaChica })));
 const Bancos = lazy(() => import("./paginas/Bancos").then((m) => ({ default: m.Bancos })));
+const Conciliacion = lazy(() => import("./paginas/Conciliacion").then((m) => ({ default: m.Conciliacion })));
 const CuentasPorPagar = lazy(() => import("./paginas/CuentasPorPagar").then((m) => ({ default: m.CuentasPorPagar })));
 const ResumenComercial = lazy(() => import("./paginas/ResumenComercial").then((m) => ({ default: m.ResumenComercial })));
 const CentroCobranzas = lazy(() => import("./paginas/CentroCobranzas").then((m) => ({ default: m.CentroCobranzas })));
@@ -137,6 +138,7 @@ const SECCIONES = [
   { id: "recibos", titulo: "Recibos de ingreso", grupo: "Área de cobranzas", C: RecibosIngreso, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
   { id: "cxp", titulo: "Cuentas por pagar", grupo: "Finanzas", C: CuentasPorPagar, i: "compras", p: ["admin.cxp"] },
   { id: "bancos", titulo: "Bancos", grupo: "Finanzas", C: Bancos, i: "caja", p: ["admin.bancos"] },
+  { id: "conciliacion", titulo: "Conciliación bancaria", grupo: "Finanzas", C: Conciliacion, i: "caja", p: ["admin.bancos"] },
   { id: "caja-chica", titulo: "Caja chica", grupo: "Finanzas", C: CajaChica, i: "caja", p: ["admin.cajachica"] },
   { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas", C: Cierres, i: "caja", p: ["admin.cierres"] },
   { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
@@ -263,6 +265,7 @@ const DESCRIPCION: Record<string, string> = {
   "resumen-comercial": "Ventas, cotizaciones y crédito del período, embudos y comparador de planes para el cliente",
   "caja-chica": "Fondo fijo para gastos menores: gastos con comprobante, reposición y arqueo",
   bancos: "Cuentas bancarias, saldos, depósitos, retiros y transferencias",
+  conciliacion: "Cuadrar cada cuenta con el estado del banco: marcar, anotar comisiones y cerrar el corte",
   cxp: "Lo que se debe a cada proveedor, vencimientos y pagos con comprobante",
   "centro-cobranzas": "Cola de gestión por prioridad, promesas, cartera por estado y vencimientos",
   clientes: "Empresas, licencias y sus instalaciones",

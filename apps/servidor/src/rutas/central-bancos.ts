@@ -10,7 +10,8 @@ import { pool, ErrorNegocio } from "../db.js";
  *  · Cada cuenta tiene un saldo inicial a una fecha; su saldo es ese más los movimientos no anulados (+ entra, − sale).
  *  · Movimientos a mano: depósito, retiro, cargo del banco, interés y ajuste. Transferencia entre cuentas (dos patas, misma moneda).
  *  · Los depósitos del efectivo de un cierre y los pagos a proveedores se registran desde su pantalla y se anulan allí.
- *  · Un movimiento no se borra: se anula con su motivo (una transferencia se anula entera). Lo conciliado con el banco no se anula.
+ *  · Un movimiento no se borra: se anula con su motivo (una transferencia se anula entera). Lo conciliado con el banco no se anula
+ *    (la conciliación está en central-conciliacion.ts).
  */
 const uuid = z.string().uuid();
 const fechaZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida");
@@ -89,10 +90,15 @@ export async function rutasCentralBancos(app: FastifyInstance) {
     const { id } = z.object({ id: uuid }).parse(req.params);
     const b = CuentaZ.extend({ activa: z.boolean().default(true) }).parse(req.body);
     const empresaId = empresaDe(req);
-    const act = (await pool.query<{ moneda: string; movs: number }>(
-      "SELECT moneda, (SELECT count(*)::int FROM bancos_movimientos m WHERE m.cuenta_id = b.id) AS movs FROM bancos_cuentas b WHERE id = $1 AND empresa_id = $2", [id, empresaId])).rows[0];
+    const act = (await pool.query<{ moneda: string; movs: number; saldo_inicial: string; fecha_saldo_inicial: string; conciliada: boolean }>(
+      `SELECT moneda, (SELECT count(*)::int FROM bancos_movimientos m WHERE m.cuenta_id = b.id) AS movs, saldo_inicial::text,
+              to_char(fecha_saldo_inicial,'YYYY-MM-DD') AS fecha_saldo_inicial,
+              EXISTS (SELECT 1 FROM bancos_conciliaciones c WHERE c.cuenta_id = b.id AND c.estado = 'CERRADA') AS conciliada
+         FROM bancos_cuentas b WHERE id = $1 AND empresa_id = $2`, [id, empresaId])).rows[0];
     if (!act) throw new ErrorNegocio("No existe esa cuenta bancaria", 404);
     if (act.movs > 0 && act.moneda !== b.moneda) throw new ErrorNegocio("La cuenta ya tiene movimientos: no se le puede cambiar la moneda");
+    if (act.conciliada && (!new Decimal(act.saldo_inicial).equals(b.saldoInicial) || (b.fechaSaldoInicial && b.fechaSaldoInicial !== act.fecha_saldo_inicial)))
+      throw new ErrorNegocio("La cuenta ya tiene conciliaciones cerradas: el saldo inicial ya no se cambia (anote un ajuste)");
     try {
       await pool.query(
         `UPDATE bancos_cuentas SET banco = $3, nombre = $4, numero = $5, tipo = $6, moneda = $7, saldo_inicial = $8, fecha_saldo_inicial = COALESCE($9, fecha_saldo_inicial), activa = $10
@@ -146,6 +152,7 @@ export async function rutasCentralBancos(app: FastifyInstance) {
     const b = z.object({
       cuentaId: uuid, fecha: fechaZ.optional(), tipo: z.enum(["DEPOSITO", "RETIRO", "CARGO", "INTERES", "AJUSTE"]), monto: montoZ, sale: z.boolean().optional(),
       descripcion: z.string().trim().max(200).optional(), referencia: z.string().trim().max(60).optional(),
+      conciliacionId: uuid.optional(), // anotado desde la conciliación abierta: queda marcado en ella
     }).parse(req.body);
     const fecha = b.fecha ?? hoyRD();
     if (fecha > hoyRD()) throw new ErrorNegocio("La fecha no puede ser futura");
@@ -155,6 +162,10 @@ export async function rutasCentralBancos(app: FastifyInstance) {
     const sale = b.tipo === "RETIRO" || b.tipo === "CARGO" || (b.tipo === "AJUSTE" && !!b.sale);
     const id = await registrarMovimiento(pool, { empresaId, cuentaId: b.cuentaId, fecha, tipo: b.tipo, monto: sale ? `-${b.monto}` : b.monto,
       descripcion: b.descripcion, referencia: b.referencia, usuarioId: usuarioDe(req) });
+    if (b.conciliacionId) await pool.query(
+      `UPDATE bancos_movimientos m SET conciliacion_id = c.id FROM bancos_conciliaciones c
+        WHERE m.id = $1 AND c.id = $2 AND c.empresa_id = $3 AND c.estado = 'ABIERTA' AND c.cuenta_id = m.cuenta_id AND m.fecha <= c.fecha_corte`,
+      [id, b.conciliacionId, empresaId]);
     rep.code(201);
     return { id };
   });

@@ -498,6 +498,60 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     }
   });
 
+  it("conciliación bancaria: se marca lo que trae el estado, se cierra solo sin diferencia y lo conciliado ya no se anula", async () => {
+    const cu = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco de prueba", nombre: "Conciliación prueba", saldoInicial: "10000.00", fechaSaldoInicial: "2026-01-01" }));
+    const mov = async (tipo: string, monto: string, fecha: string, extra = {}) => ok(await pedir("POST", "/central/bancos/movimientos", { cuentaId: cu.id, tipo, monto, fecha, ...extra })).id as string;
+    const dep1 = await mov("DEPOSITO", "5000.00", "2026-02-03");
+    const ret1 = await mov("RETIRO", "1200.00", "2026-02-10");
+    const dep2 = await mov("DEPOSITO", "800.00", "2026-02-27"); // el banco lo acredita en marzo: queda en tránsito
+    await mov("DEPOSITO", "300.00", "2026-03-05"); // después del corte: no entra
+    const estado = async () => ok(await pedir("GET", `/central/bancos/cuentas/${cu.id}/conciliacion`));
+    expect((await estado()).abierta).toBeNull();
+    expect((await pedir("POST", `/central/bancos/cuentas/${cu.id}/conciliacion`, { fechaCorte: "2099-01-01", saldoBanco: "0" })).estado).toBe(400);
+    // estado del banco al 28/02: 10,000 + 5,000 − 1,200 − 150 de comisión = 13,650
+    const c = ok(await pedir("POST", `/central/bancos/cuentas/${cu.id}/conciliacion`, { fechaCorte: "2026-02-28", saldoBanco: "13650.00" }));
+    expect((await pedir("POST", `/central/bancos/cuentas/${cu.id}/conciliacion`, { fechaCorte: "2026-02-28", saldoBanco: "1" })).estado).toBe(400);
+    let e = await estado();
+    expect(e.abierta.movimientos).toHaveLength(3);
+    expect(e.abierta.despuesDelCorte).toBe(1);
+    expect(e.abierta.saldoLibros).toBe("14600.00");
+    expect(e.abierta.diferencia).toBe("3650.00");
+    ok(await pedir("POST", `/central/bancos/conciliaciones/${c.id}/marcar`, { ids: [dep1, ret1], marcado: true }));
+    e = await estado();
+    expect(e.abierta.diferencia).toBe("-150.00");
+    expect((await pedir("POST", `/central/bancos/conciliaciones/${c.id}/cerrar`, {})).estado).toBe(400);
+    // la comisión que solo aparece en el banco se anota desde la conciliación y queda marcada
+    await mov("CARGO", "150.00", "2026-02-28", { descripcion: "Comisión de manejo", conciliacionId: c.id });
+    e = await estado();
+    expect(e.abierta.diferencia).toBe("0.00");
+    expect(e.abierta.enTransito).toBe("800.00");
+    expect(e.abierta.movimientos.find((m: { id: string }) => m.id === dep2).marcado).toBe(false);
+    ok(await pedir("POST", `/central/bancos/conciliaciones/${c.id}/cerrar`, {}));
+    e = await estado();
+    expect(e.abierta).toBeNull();
+    expect(e.ultimaCerrada.fechaCorte).toBe("2026-02-28");
+    expect((await pedir("POST", `/central/bancos/movimientos/${dep1}/anular`, { motivo: "no se puede: conciliado" })).estado).toBe(400);
+    expect((await pedir("PUT", `/central/bancos/cuentas/${cu.id}`, { banco: "Banco de prueba", nombre: "Conciliación prueba", saldoInicial: "9000.00" })).estado).toBe(400);
+    const hist = ok(await pedir("GET", `/central/bancos/cuentas/${cu.id}/conciliaciones`));
+    expect(hist[0].movimientos).toBe(3);
+    // el corte siguiente tiene que ir después, y el depósito en tránsito sale en él
+    expect((await pedir("POST", `/central/bancos/cuentas/${cu.id}/conciliacion`, { fechaCorte: "2026-02-15", saldoBanco: "0" })).estado).toBe(400);
+    const c2 = ok(await pedir("POST", `/central/bancos/cuentas/${cu.id}/conciliacion`, { fechaCorte: "2026-03-31", saldoBanco: "14750.00" }));
+    e = await estado();
+    expect(e.abierta.movimientos.map((m: { id: string }) => m.id)).toContain(dep2);
+    expect((await pedir("POST", `/central/bancos/conciliaciones/${hist[0].id}/reabrir`, {})).estado).toBe(400); // hay otra abierta
+    ok(await pedir("POST", `/central/bancos/conciliaciones/${c2.id}/marcar`, { ids: e.abierta.movimientos.map((m: { id: string }) => m.id), marcado: true }));
+    expect((await estado()).abierta.diferencia).toBe("0.00");
+    ok(await pedir("POST", `/central/bancos/conciliaciones/${c2.id}/descartar`, {}));
+    expect((await estado()).abierta).toBeNull();
+    // reabrir la última cerrada devuelve sus movimientos a «sin conciliar»
+    ok(await pedir("POST", `/central/bancos/conciliaciones/${hist[0].id}/reabrir`, {}));
+    e = await estado();
+    expect(e.abierta.id).toBe(hist[0].id);
+    expect(e.abierta.diferencia).toBe("0.00");
+    ok(await pedir("POST", `/central/bancos/conciliaciones/${c.id}/cerrar`, {}));
+  });
+
   it("caja chica: fondo desde el banco, gastos hasta lo que hay, reposición, arqueo y anulaciones", async () => {
     const cta = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco de prueba", nombre: "Cuenta caja chica prueba", saldoInicial: "50000.00" }));
     const saldoBanco = async () => Number((ok(await pedir("GET", "/central/bancos/cuentas")) as { id: string; saldo: string }[]).find((c) => c.id === cta.id)!.saldo);
