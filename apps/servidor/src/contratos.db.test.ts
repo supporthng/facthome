@@ -261,6 +261,9 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const items = [{ presentacionId: sofa, cantidad: "1", exhibicionId: p.id }];
     const cot = ok(await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, items }));
     expect(centavos(cot.lineas[0].precio)).toBe(1_999_500);
+    // la pantalla de venta recibe la existencia de la sucursal y la lista de precios con que se vende
+    expect(typeof cot.existencias[sofa]).toBe("string");
+    expect(cot.listaPrecio?.nombre).toBeTruthy();
     const v = ok(await pedir("POST", "/central/facturas", { cajaId: D.caja1, tipoDocumento: "E32", items, pagos: [{ formaPago: "EFECTIVO", monto: cot.total }] }));
     const linea = (await q<{ e: string }>("SELECT pieza_exhibicion_id::text AS e FROM venta_items WHERE venta_id = $1", [v.id]))[0]!;
     expect(linea.e).toBe(p.id);

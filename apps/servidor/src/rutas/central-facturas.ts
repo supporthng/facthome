@@ -613,7 +613,15 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     const q = resumen(crudo);
     // Avisa en pantalla qué líneas pasan del precio mínimo o del descuento máximo, y si el usuario puede autorizarlo él mismo
     const bajoMinimo = await revisarMinimos(pool, crudo, b.items);
-    return { ...q, ...(bajoMinimo.length ? { bajoMinimo, puedeAutorizarMinimo: tienePermiso(permisos(req), "venta.bajo_minimo") } : {}), ...(cz.numero ? { cotizacion: { numero: cz.numero, vigente: cz.cotizadas.size > 0, presentaciones: [...cz.cotizadas] } } : {}) };
+    // Para la pantalla: cuánto hay de cada producto en la sucursal que cobra y con qué lista de precios se está vendiendo
+    const ids = [...new Set(b.items.map((i) => i.presentacionId))];
+    const existencias = Object.fromEntries((await pool.query<{ presentacionId: string; existencia: string; factor: string; tipo: string; controlaStock: boolean }>(
+      `${SQL_PRESENTACION} AND pr.id = ANY($5::uuid[])`, [ctx.empresaId, ctx.sucursalId, ctx.almacenId, null, ids])).rows
+      .map((x) => [x.presentacionId, x.tipo === "SERVICIO" || !x.controlaStock ? null : String(Math.floor(Number(x.existencia) / (Number(x.factor) || 1)))])) as Record<string, string | null>;
+    const lista = crudo.nivelVenta
+      ? (await pool.query<{ nombre: string; nivel: number | null }>("SELECT nombre, nivel FROM listas_precio WHERE id = $1", [crudo.nivelVenta])).rows[0] ?? null
+      : null;
+    return { ...q, existencias, listaPrecio: lista, ...(bajoMinimo.length ? { bajoMinimo, puedeAutorizarMinimo: tienePermiso(permisos(req), "venta.bajo_minimo") } : {}), ...(cz.numero ? { cotizacion: { numero: cz.numero, vigente: cz.cotizadas.size > 0, presentaciones: [...cz.cotizadas] } } : {}) };
   };
   for (const u of ["/central/facturas/cotizar", "/central/ventas/cotizar"]) app.post(u, cotizarFactura);
 

@@ -2060,3 +2060,10 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .vp-corte { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #64748b; }
 .vp-corte span { position: absolute; right: 6mm; top: -2.4em; font: 600 10px/1 system-ui, sans-serif; color: #64748b; background: #fff; padding: 2px 4px; }
 @media print { .vp-corte { display: none !important; } }
+
+/* Venta: crédito del cliente y existencia por línea */
+.nv-credito { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: #f3f6fa; border: 1px solid #dde5ef; font-weight: normal; }
+.nv-credito > div { display: flex; flex-direction: column; min-width: 96px; }
+.nv-credito span { font-size: 11.5px; color: #5b6b7e; }
+.nv-credito b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.nv-poca { color: #b7791f; font-weight: 600; }

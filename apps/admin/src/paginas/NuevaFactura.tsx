@@ -18,6 +18,10 @@ interface Cotizacion {
   /** líneas que pasan del precio mínimo o del descuento máximo del producto */
   bajoMinimo?: string[]; puedeAutorizarMinimo?: boolean;
   subtotal: string; descuento: string; itbis: string; total: string;
+  /** cuánto hay de cada producto en la sucursal que cobra (null = servicio o sin control de existencia) */
+  existencias?: Record<string, string | null>;
+  /** lista de precios con que se está vendiendo (la del cliente o la predeterminada) */
+  listaPrecio?: { nombre: string; nivel: number | null } | null;
   lineas: { presentacionId: string; descripcion: string; cantidad: string; precio: string | null; tasaItbis?: string; incluyeItbis?: boolean; bruto?: string; descuento?: string; descuentoGeneral?: string; itbis?: string; total: string }[];
 }
 interface LineaF { clave: string; presentacionId: string; nombre: string; cantidad: string; descuento: string; /** precio libre (vacío = el de lista) */ precio: string; /** el producto pide número de serie por unidad */ usaSeries?: boolean; /** series escritas (una por unidad; separadas por coma, espacio o renglón) */ series: string; /** vendedor de la línea (vacío = quien arma la factura) */ vendedorId: string;
@@ -421,7 +425,10 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const bloqueCliente = (
         <div className="campo campo-prov"><span>Cliente {t.pideCliente ? "(obligatorio)" : "(opcional: sin cliente = mostrador)"}</span>
           {cliente ? (
-            <span className="en-linea"><b>{cliente.nombre}</b><span className="suave">{cliente.documento ?? "sin documento"}</span><button className="boton fantasma" onClick={() => setCliente(null)}>✕ Quitar</button></span>
+            <>
+              <span className="en-linea"><b>{cliente.nombre}</b><span className="suave">{cliente.documento ?? "sin documento"}</span><button className="boton fantasma" onClick={() => setCliente(null)}>✕ Quitar</button></span>
+              <CreditoCliente c={cliente} lista={cot?.listaPrecio ?? null} />
+            </>
           ) : (
             <div className="selector-producto">
               <input value={busca} placeholder="Buscar cliente por nombre, RNC, cédula o teléfono…" onChange={(e) => setBusca(e.target.value)} />
@@ -438,6 +445,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                     ➕ <b>Crear cliente nuevo</b> <span className="suave">{dgii && !dgii.nombre ? (dgii.cargado ? `${dgii.numero} no está en el padrón de la DGII` : "el padrón de la DGII no está cargado (Fiscal › Padrón DGII)") : `«${busca.trim()}»`}</span></button>
                 </div>
               )}
+              {cot?.listaPrecio && <span className="suave pequeno" style={{ fontWeight: "normal" }}>Vendiendo con {cot.listaPrecio.nombre}</span>}
             </div>
           )}
         </div>
@@ -621,7 +629,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           <span className="suave">{validas.length} {validas.length === 1 ? "línea" : "líneas"}</span></div>
         {!lineas.length ? <div className="nv-vacio"><b>Todavía no hay productos</b><span className="suave">Escriba el nombre, el código o la serie arriba y presione Enter para agregarlo.</span></div> : (
           <div className="tabla-contenedor"><table className="tabla nv-tabla">
-            <thead><tr><th>#</th><th>Producto</th><th>Código</th><th className="der">Cant.</th><th className="der">Precio{puedeLibre ? " (editable)" : ""}</th>{puedeDescuento && <th className="der">Desc. RD$</th>}{variosVendedores && <th>Vendedor</th>}<th className="der">ITBIS</th><th className="der">Total</th><th /></tr></thead>
+            <thead><tr><th>#</th><th>Producto</th><th>Código</th><th className="der" title="Lo que hay en la sucursal que cobra">Exist.</th><th className="der">Cant.</th><th className="der">Precio{puedeLibre ? " (editable)" : ""}</th>{puedeDescuento && <th className="der">Desc. RD$</th>}{variosVendedores && <th>Vendedor</th>}<th className="der">ITBIS</th><th className="der">Total</th><th /></tr></thead>
             <tbody>{lineas.map((l, i) => {
               const c = cot?.lineas.find((x) => x.presentacionId === l.presentacionId);
               return (
@@ -634,6 +642,13 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
                       onChange={(e) => setLineas((ls) => ls.map((x) => (x.clave === l.clave ? { ...x, series: e.target.value.toUpperCase() } : x)))} />}
                     {l.usaSeries && <span className={seriesDe(l).length === n(l.cantidad) ? "suave pequeno texto-ok" : "suave pequeno"}>{seriesDe(l).length} de {n(l.cantidad)} series</span>}</td>
                   <td className="suave">{skuDe(l.presentacionId)}</td>
+                  <td className="der">{(() => {
+                    const ex = cot?.existencias?.[l.presentacionId];
+                    if (ex === undefined) return <span className="suave">…</span>;
+                    if (ex === null) return <span className="suave">—</span>;
+                    const pide = lineas.filter((x) => x.presentacionId === l.presentacionId).reduce((a, x) => a + n(x.cantidad), 0);
+                    return <span className={n(ex) < pide ? "texto-alerta" : n(ex) <= 2 ? "nv-poca" : ""} title={n(ex) < pide ? "No alcanza la existencia de esta sucursal" : undefined}>{n(ex).toLocaleString("es-DO")}</span>;
+                  })()}</td>
                   <td className="der" style={{ width: 90 }}><input className="numero" inputMode="decimal" value={l.cantidad} aria-label="Cantidad"
                     ref={(el) => { if (el) cantRefs.current.set(l.clave, el); else cantRefs.current.delete(l.clave); }}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); buscarRef.current?.focus(); } }}
@@ -947,3 +962,18 @@ function ClienteRapido({ inicial, onCerrar, onListo }: { inicial: { nombre: stri
   );
 }
 
+/** Crédito del cliente en la venta: lista de precios, límite, lo que debe y lo que le queda disponible */
+function CreditoCliente({ c, lista }: { c: ClienteB; lista: { nombre: string; nivel: number | null } | null }) {
+  const limite = n(c.limiteCredito ?? 0);
+  const saldo = n(c.saldo ?? 0);
+  const disp = Math.round((limite - saldo) * 100) / 100;
+  return (
+    <div className="nv-credito">
+      <div><span>Lista de precios</span><b>{lista?.nombre ?? (c.nivel ? `Precio ${c.nivel}` : "—")}</b></div>
+      <div><span>Límite de crédito</span><b>{limite > 0 ? rd(limite) : "Sin crédito"}</b></div>
+      <div><span>Balance</span><b className={saldo > 0 ? "texto-alerta" : ""}>{rd(saldo)}</b></div>
+      <div><span>Disponible</span><b className={limite > 0 && disp <= 0 ? "texto-alerta" : limite > 0 ? "texto-ok" : "suave"}>{limite > 0 ? rd(Math.max(0, disp)) : "—"}</b></div>
+      {(c.diasCredito ?? 0) > 0 && <div><span>Plazo</span><b>{c.diasCredito} días</b></div>}
+    </div>
+  );
+}
