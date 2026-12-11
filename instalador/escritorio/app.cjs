@@ -654,16 +654,18 @@ async function midoTicket(wc) {
 }
 let anchoTicketMm = 0;
 let papelTicket = '';
+const HOJAS = { carta: [215900, 279400], mediacarta: [139700, 215900], mediacartah: [215900, 139700], matricial: [241300, 279400], matricialmedia: [241300, 139700] };
 function opcionesImp(mm, impresora) {
   const o = { silent: true, printBackground: false, margins: { marginType: 'none' } };
   const destino = impresora === undefined ? impCfg.impresora : impresora;
   if (destino) o.deviceName = destino;
-  if (papelTicket === 'matricial' || papelTicket === 'matricialmedia') {
-    // Matricial con papel continuo de 9½ pulg. (Epson LX): página completa (11 pulg.) o media (5½ pulg.); los márgenes los pone el formato
-    o.pageSize = { width: 241300, height: papelTicket === 'matricial' ? 279400 : 139700 };
+  if (HOJAS[papelTicket]) {
+    // Hoja o papel continuo según el formato de la empresa (data-papel): carta, media carta vertical o acostada, o matricial de 9½ pulg. (micras);
+    // el contenido continúa en otra hoja si es largo, y los márgenes los pone el formato
+    o.pageSize = { width: HOJAS[papelTicket][0], height: HOJAS[papelTicket][1] };
     o.margins = { marginType: 'default' };
   } else if (anchoTicketMm > 100) {
-    // Hoja: carta (8½ × 11 pulg.) o media carta (5½ × 8½ pulg.) con los márgenes normales; el contenido continúa en otra hoja si es largo
+    // Página de una versión anterior sin data-papel: carta (8½ × 11 pulg.) o media carta (5½ × 8½ pulg.) según el ancho
     o.pageSize = anchoTicketMm > 170 ? { width: 215900, height: 279400 } : { width: 139700, height: 215900 };
     o.margins = { marginType: 'default' };
   } else if (mm) o.pageSize = { width: impCfg.ancho * 1000, height: (mm + 8) * 1000 };   // micras: el largo exacto del ticket

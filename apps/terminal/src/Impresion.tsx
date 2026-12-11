@@ -9,7 +9,7 @@ interface Puente {
 interface Impresora { nombre: string; mostrar: string; descripcion: string; predeterminada: boolean; estado: number }
 interface Intento { en: string; impresora: string; ancho: number; origen: string; mm: number; ok: boolean; motivo: string }
 interface Estado { impresoras: Impresora[]; impresora: string; ancho: number; registro: Intento[]; estaciones?: Record<string, string> }
-const NOMBRE_PAPEL: Record<string, string> = { carta: "Carta (8½ × 11 pulg.)", mediacarta: "Media carta (5½ × 8½ pulg.)",
+const NOMBRE_PAPEL: Record<string, string> = { carta: "Carta (8½ × 11 pulg.)", mediacarta: "Media carta vertical (5½ × 8½ pulg.)", mediacartah: "Media carta acostada (8½ × 5½ pulg.)",
   matricial: "Matricial, continuo 9½ × 11 pulg.", matricialmedia: "Matricial, media página continua 9½ × 5½ pulg." };
 const puente = () => (window as unknown as { facthome?: Puente }).facthome;
 
@@ -18,7 +18,7 @@ export const hayModuloImpresion = () => !!puente()?.impresionEstado;
 /** Impresora y papel de esta terminal, prueba de impresión y los últimos errores. */
 export function ImpresionTerminal({ estaciones = [], papel = "80" }: { estaciones?: { id: string; nombre: string }[]; /** papel del formato de impresión de la empresa */ papel?: string }) {
   const matricial = papel === "matricial" || papel === "matricialmedia";
-  const hoja = matricial || papel === "carta" || papel === "mediacarta";
+  const hoja = matricial || papel === "carta" || papel === "mediacarta" || papel === "mediacartah";
   const [e, setE] = useState<Estado | null>(null);
   const [prueba, setPrueba] = useState<string>("");
   const [probando, setProbando] = useState(false);
