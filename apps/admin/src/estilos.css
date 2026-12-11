@@ -2073,3 +2073,8 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .nv-entrega-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
 .nv-entrega-campos .ancho { grid-column: 1 / -1; }
 @media (max-width: 760px) { .nv-entrega-campos { grid-template-columns: 1fr; } }
+
+/* Venta: recuperar la venta sin terminar y atajos de teclado */
+.nv-recuperar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.nv-atajos { margin: 6px 0 0; }
+.nv-atajos kbd { font-size: 11px; }
