@@ -178,13 +178,14 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
     const r = await pool.query(
       `SELECT cl.id AS "clienteId", cl.nombre, cl.documento,
               (SELECT COALESCE(SUM(x.monto), 0) FROM cxc_movimientos x WHERE x.cliente_id = cl.id) AS saldo,
-              jsonb_agg(jsonb_build_object('ventaId', f.venta_id, 'factura', v.numero_interno, 'documento', COALESCE(d.encf, v.numero_documento),
+              COALESCE(jsonb_agg(jsonb_build_object('ventaId', f.venta_id, 'factura', v.numero_interno, 'documento', COALESCE(d.encf, v.numero_documento),
                         'fecha', f.creado_en, 'pendiente', f.pendiente,
                         'coincide', (v.numero_interno::text = $2 OR COALESCE(d.encf, v.numero_documento, '') ILIKE '%' || $2))
-                        ORDER BY f.creado_en) AS facturas
+                        ORDER BY f.creado_en) FILTER (WHERE v.id IS NOT NULL), '[]'::jsonb) AS facturas
          FROM clientes cl
-         JOIN rpt_cxc_facturas f ON f.cliente_id = cl.id AND f.pendiente > 0
-         JOIN ventas v ON v.id = f.venta_id
+         -- también los que deben sin factura (saldos traídos de otro sistema o deuda general de un contrato)
+         LEFT JOIN rpt_cxc_facturas f ON f.cliente_id = cl.id AND f.pendiente > 0
+         LEFT JOIN ventas v ON v.id = f.venta_id
          LEFT JOIN ecf_documentos d ON d.venta_id = f.venta_id
         WHERE cl.empresa_id = $1
           AND (cl.nombre ILIKE '%' || $2 || '%' OR cl.documento LIKE $2 || '%'
@@ -194,7 +195,9 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
                -- número de contrato: CON-0012, con-12 o 12
                OR ($2 ~* '^(con-?)?[0-9]{1,6}$' AND cl.id IN (SELECT cliente_id FROM cxc_planes WHERE empresa_id = $1 AND numero = regexp_replace($2, '\\D', '', 'g')::int))
                OR v.numero_interno::text = $2 OR COALESCE(d.encf, v.numero_documento, '') ILIKE '%' || $2)
-        GROUP BY cl.id ORDER BY cl.nombre LIMIT 15`,
+        GROUP BY cl.id
+       HAVING (SELECT COALESCE(SUM(x.monto), 0) FROM cxc_movimientos x WHERE x.cliente_id = cl.id) > 0
+        ORDER BY cl.nombre LIMIT 15`,
       [ctx.empresaId, q],
     );
     const out = [];

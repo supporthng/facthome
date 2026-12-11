@@ -1113,4 +1113,26 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(r.perdidos).toBeGreaterThanOrEqual(1);
     expect(r.motivos.map((m: { motivo: string }) => m.motivo)).toContain("Es la misma persona");
   });
+
+  it("empresa de prueba: carga su historia (productos, clientes, contratos atrasados, caja, apartados y CRM) una sola vez", async () => {
+    const { cargarHistoriaPrueba } = await import("./rutas/datos-prueba.js");
+    const { enTransaccion } = await import("./db.js");
+    const r = await enTransaccion((c) => cargarHistoriaPrueba(c, D.empresa, D.admin));
+    expect(r).toMatchObject({ clientes: 40, contratos: 14, porCobrar: 3, apartados: 3, interesados: 6, cobradores: 1 });
+    expect(r!.atrasados).toBeGreaterThanOrEqual(5);
+    expect(await enTransaccion((c) => cargarHistoriaPrueba(c, D.empresa, D.admin))).toBeNull();
+    expect((await q<{ n: number }>("SELECT COUNT(*)::int AS n FROM productos WHERE empresa_id = $1 AND sku = 'TEC004'", [D.empresa]))[0]!.n).toBe(1);
+    // un cliente con contrato atrasado aparece en la caja (debe sin factura) con su mora
+    const atrasado = (await q<{ telefono: string }>(
+      `SELECT c.telefono FROM cxc_planes p JOIN clientes c ON c.id = p.cliente_id JOIN cobranza_asignaciones a ON a.plan_id = p.id
+        WHERE p.empresa_id = $1 AND p.notas = 'Datos de prueba' ORDER BY p.numero LIMIT 1`, [D.empresa]))[0]!;
+    const res = ok(await pedir("GET", `/cajas/${D.caja1}/cxc/buscar?q=${encodeURIComponent(atrasado.telefono)}`)) as { facturas: unknown[]; contratos: { vencidas: number; mora: string }[] }[];
+    expect(res[0]!.facturas).toEqual([]);
+    expect(res[0]!.contratos[0]!.vencidas).toBeGreaterThan(0);
+    expect(Number(res[0]!.contratos[0]!.mora)).toBeGreaterThan(0);
+    const apartados = ok(await pedir("GET", `/cajas/${D.caja1}/apartados`)) as { vencido: boolean }[];
+    expect(apartados.some((a) => a.vencido)).toBe(true);
+    const crm = ok(await pedir("GET", "/central/crm/interesados?etapa=TODOS")) as { etapa: string }[];
+    expect(new Set(crm.map((x) => x.etapa)).size).toBeGreaterThanOrEqual(5);
+  });
 });
