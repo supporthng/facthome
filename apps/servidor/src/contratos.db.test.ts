@@ -885,7 +885,7 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     ok(await pedir("POST", `/central/nomina/nominas/${n.id}/reabrir`, {}));
     ok(await pedir("POST", `/central/nomina/nominas/${n.id}/aprobar`, {}));
     // se paga desde el banco: sale el neto total y se hace el asiento
-    const banco = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco nómina", nombre: "Nómina", saldoInicial: "500000", fechaSaldoInicial: "2026-01-01" }));
+    const banco = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco nómina", nombre: "Pago de nómina prueba", saldoInicial: "500000", fechaSaldoInicial: "2026-01-01" }));
     const pago = ok(await pedir("POST", `/central/nomina/nominas/${n.id}/pagar`, { cuentaId: banco.id }));
     expect(pago.neto).toBe(d.totales.neto);
     expect(pago.asiento).toBeGreaterThan(0);
