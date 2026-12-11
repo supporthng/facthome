@@ -2032,3 +2032,17 @@ section.pn-tarjeta { margin-bottom: 14px; }
   .kc-imprimible { position: fixed; inset: 0; padding: 24px; background: #fff; color: #000; border: 0; }
   .kc-imprimible .no-imprimir { display: none; }
 }
+
+/* Entrada: lo que hay adentro, en el espacio entre el símbolo y la tarjeta */
+.entrar-casa-info { position: absolute; left: clamp(360px, 36vw, 620px); top: 50%; transform: translateY(-50%); width: min(440px, calc(100vw - clamp(360px, 36vw, 620px) - 560px));
+  color: #dbe5f1; z-index: 1; }
+.entrar-casa-info small { display: block; color: #e9a23b; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+.entrar-casa-info h2 { margin: 0 0 12px; color: #f3f6fa; font-size: clamp(26px, 2.4vw, 36px); line-height: 1.15; letter-spacing: -.02em; font-weight: 800; }
+.entrar-casa-info p { margin: 0 0 26px; color: #a9bbd1; font-size: 16px; line-height: 1.5; }
+.entrar-casa-info ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.entrar-casa-info li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 14px;
+  background: color-mix(in srgb, #ffffff 5%, transparent); border: 1px solid color-mix(in srgb, #ffffff 10%, transparent); }
+.entrar-casa-info li b { display: block; color: #f3f6fa; font-size: 15px; margin-bottom: 2px; }
+.entrar-casa-info li span { color: #a9bbd1; font-size: 14px; line-height: 1.45; }
+.entrar-casa-punto { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #e9a23b; box-shadow: 0 0 0 4px color-mix(in srgb, #e9a23b 22%, transparent); }
+@media (max-width: 1180px) { .entrar-casa-info { display: none; } }
