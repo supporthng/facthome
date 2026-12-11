@@ -9,7 +9,7 @@ import { CATALOGO_FABRICA, USOS, compararCodigos, padreDe } from "../catalogo-fa
  *  · Árbol con código jerárquico. Una cuenta nueva cuelga de una de grupo y hereda su tipo (y su naturaleza, salvo que se diga otra).
  *  · Solo las cuentas de detalle reciben asientos; las de grupo suman a sus hijas.
  *  · «Usos»: a qué cuenta de detalle va cada parte de los asientos automáticos (caja, bancos, ventas, ITBIS…).
- *  · No se borra una cuenta con hijas o con un uso asignado (cuando haya asientos, tampoco una que los tenga).
+ *  · No se borra una cuenta con hijas, con un uso asignado o con asientos; una con asientos tampoco pasa a ser de grupo.
  */
 const uuid = z.string().uuid();
 const codigoZ = z.string().trim().regex(/^\d{1,4}(\.\d{1,4}){0,5}$/, "Código inválido: use números separados por punto (1.1.10)");
@@ -91,6 +91,8 @@ export async function rutasCentralContabilidad(app: FastifyInstance) {
     const c = await cuentaDe(empresaId, id);
     if (!c.padre_id && (b.detalle || !b.activa)) throw new ErrorNegocio("Las cuentas de primer nivel son de grupo y siempre están activas");
     if (b.detalle && c.hijas > 0) throw new ErrorNegocio("Tiene cuentas debajo: no puede ser de detalle");
+    const conAsientos = async () => !!(await pool.query("SELECT 1 FROM cont_lineas WHERE cuenta_id = $1 LIMIT 1", [id])).rowCount;
+    if (!b.detalle && c.detalle && await conAsientos()) throw new ErrorNegocio("Ya tiene asientos: no puede volverse de grupo (cree una cuenta nueva)");
     if (!b.detalle && c.uso) throw new ErrorNegocio("Los asientos automáticos la usan: asigne ese uso a otra cuenta antes de volverla de grupo");
     if (!b.activa && c.uso) throw new ErrorNegocio("Los asientos automáticos la usan: asigne ese uso a otra cuenta antes de desactivarla");
     if (!b.activa && (await pool.query("SELECT 1 FROM cont_cuentas WHERE padre_id = $1 AND activa", [id])).rowCount) throw new ErrorNegocio("Tiene cuentas activas debajo: desactívelas primero");
@@ -105,6 +107,7 @@ export async function rutasCentralContabilidad(app: FastifyInstance) {
     if (!c.padre_id) throw new ErrorNegocio("Las cuentas de primer nivel no se borran");
     if (c.hijas > 0) throw new ErrorNegocio("Tiene cuentas debajo: bórrelas primero");
     if (c.uso) throw new ErrorNegocio("Los asientos automáticos la usan: asigne ese uso a otra cuenta antes de borrarla");
+    if ((await pool.query("SELECT 1 FROM cont_lineas WHERE cuenta_id = $1 LIMIT 1", [id])).rowCount) throw new ErrorNegocio("Ya tiene asientos: desactívela en vez de borrarla");
     await pool.query("DELETE FROM cont_cuentas WHERE id = $1 AND empresa_id = $2", [id, empresaId]);
     return { ok: true };
   });

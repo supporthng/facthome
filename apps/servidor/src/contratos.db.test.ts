@@ -527,6 +527,40 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect((await pedir("DELETE", `/central/contabilidad/cuentas/${(await de("1")).id}`)).estado).toBe(400);
   });
 
+  it("asientos: el debe igual al haber, número consecutivo, corregir, anular y libro mayor con saldo según la naturaleza", async () => {
+    let cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")) as { id: string; codigo: string }[];
+    if (!cuentas.length) { ok(await pedir("POST", "/central/contabilidad/cuentas/fabrica", {})); cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")); }
+    const k = (cod: string) => cuentas.find((c) => c.codigo === cod)!.id;
+    const alquiler = k("6.2.01"), bancos = k("1.1.03"), capital = k("3.1");
+    expect((await pedir("POST", "/central/contabilidad/asientos", { fecha: "2026-05-02", concepto: "No cuadra",
+      lineas: [{ cuentaId: alquiler, debe: "100.00" }, { cuentaId: bancos, haber: "90.00" }] })).estado).toBe(400);
+    expect((await pedir("POST", "/central/contabilidad/asientos", { fecha: "2026-05-02", concepto: "Cuenta de grupo",
+      lineas: [{ cuentaId: k("6.2"), debe: "100.00" }, { cuentaId: bancos, haber: "100.00" }] })).estado).toBe(400);
+    const a1 = ok(await pedir("POST", "/central/contabilidad/asientos", { fecha: "2026-05-01", concepto: "Aporte de capital",
+      lineas: [{ cuentaId: bancos, debe: "50000.00" }, { cuentaId: capital, haber: "50000.00" }] }));
+    const a2 = ok(await pedir("POST", "/central/contabilidad/asientos", { fecha: "2026-05-02", concepto: "Alquiler de mayo",
+      lineas: [{ cuentaId: alquiler, debe: "25000.00", descripcion: "Local principal" }, { cuentaId: bancos, haber: "25000.00" }] }));
+    expect(a2.numero).toBe(a1.numero + 1);
+    const mayor = async (id: string) => ok(await pedir("GET", `/central/contabilidad/mayor?cuentaId=${id}&desde=2026-05-01&hasta=2026-05-31`));
+    expect((await mayor(bancos)).saldoDespues).toBe("25000.00");
+    expect((await mayor(capital)).saldoDespues).toBe("50000.00"); // acreedora: crece en el haber
+    ok(await pedir("PUT", `/central/contabilidad/asientos/${a2.id}`, { fecha: "2026-05-02", concepto: "Alquiler de mayo (corregido)",
+      lineas: [{ cuentaId: alquiler, debe: "24000.00" }, { cuentaId: bancos, haber: "24000.00" }] }));
+    expect((await mayor(bancos)).saldoDespues).toBe("26000.00");
+    const diario = ok(await pedir("GET", "/central/contabilidad/asientos?desde=2026-05-01&hasta=2026-05-31&buscar=alquiler"));
+    expect(diario.asientos).toHaveLength(1);
+    expect(diario.asientos[0].editado).toBe(true);
+    expect(diario.asientos[0].lineas).toHaveLength(2);
+    ok(await pedir("POST", `/central/contabilidad/asientos/${a2.id}/anular`, { motivo: "Prueba" }));
+    expect((await mayor(bancos)).saldoDespues).toBe("50000.00");
+    expect((await pedir("PUT", `/central/contabilidad/asientos/${a2.id}`, { fecha: "2026-05-02", concepto: "Anulado",
+      lineas: [{ cuentaId: alquiler, debe: "1.00" }, { cuentaId: bancos, haber: "1.00" }] })).estado).toBe(400);
+    expect((ok(await pedir("GET", `/central/contabilidad/asientos/${a2.id}`))).anulado).toBe(true);
+    // una cuenta con asientos no se borra ni pasa a ser de grupo
+    expect((await pedir("DELETE", `/central/contabilidad/cuentas/${alquiler}`)).estado).toBe(400);
+    expect((await pedir("PUT", `/central/contabilidad/cuentas/${alquiler}`, { nombre: "Alquiler", naturaleza: "DEUDORA", detalle: false, activa: true })).estado).toBe(400);
+  });
+
   it("conciliación bancaria: se marca lo que trae el estado, se cierra solo sin diferencia y lo conciliado ya no se anula", async () => {
     const cu = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco de prueba", nombre: "Conciliación prueba", saldoInicial: "10000.00", fechaSaldoInicial: "2026-01-01" }));
     const mov = async (tipo: string, monto: string, fecha: string, extra = {}) => ok(await pedir("POST", "/central/bancos/movimientos", { cuentaId: cu.id, tipo, monto, fecha, ...extra })).id as string;
