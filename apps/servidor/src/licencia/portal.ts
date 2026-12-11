@@ -20,7 +20,7 @@ import { firmarLicencia, leerLicencia, DIAS_AVISO, DIAS_GRACIA, type DatosLicenc
 import { llavesPortal } from "./llaves.js";
 
 /**
- * PORTAL DEL PROVEEDOR (MODO=portal) — p. ej. https://facthome.app
+ * PORTAL DEL PROVEEDOR (MODO=portal) — https://portal.facthome.app (facthome.app y www siguen funcionando para las instalaciones de antes)
  *
  * Aquí se administran los clientes que compraron FactHome y sus licencias.
  * NO se guarda ningún dato de los clientes (ventas, productos, clientes…):
@@ -1300,9 +1300,12 @@ async function rutasPaginas(app: FastifyInstance) {
   // Portal
   // La página web de FactHome vive en Onetech (www.onetechrd.com/facthome): la raíz y las páginas informativas redirigen allá.
   // Aquí quedan el portal (/entrar), la demo (/demo) y las propuestas (/propuesta). Con FACTHOME_WEB_PROPIA=1 vuelve la página de antes.
+  // En portal.facthome.app la raíz es la entrada del portal (no la página de Onetech).
   const ONETECH = "https://www.onetechrd.com/facthome";
   const webPropia = process.env.FACTHOME_WEB_PROPIA === "1";
   app.get("/", (req, rep) => {
+    const entrada = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "").toLowerCase().startsWith("portal.");
+    if (entrada) return rep.redirect("/entrar", 302);
     if (!webPropia) return rep.redirect(ONETECH, 302);
     // Los enlaces absolutos de «compartir» (Open Graph) salen del dominio con el que se entró
     const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "").replace(/[^a-zA-Z0-9.:-]/g, "");

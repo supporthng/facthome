@@ -8,9 +8,9 @@ name: Instaladores
 # - Una etiqueta v1.2.3  → además, una versión fija con su número.
 # - También se puede correr a mano (Actions › Instaladores › Run workflow).
 # Opcional: variable del repositorio PORTAL_URL (Settings › Secrets and variables ›
-# Actions › Variables) con la dirección de su portal; si no, https://facthome.app.
+# Actions › Variables) con la dirección de su portal; si no, https://portal.facthome.app.
 
-# DESACTIVADO en FactHome hasta tener portal propio (los instaladores apuntarían a facthome.app): solo corre a mano.
+# Se corre a mano (Actions › Run workflow) cuando el dueño decide publicar; los instaladores apuntan a portal.facthome.app.
 on:
   workflow_dispatch:
 

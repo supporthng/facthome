@@ -53,7 +53,7 @@ param(
   [string]$Empresa = "",
   [string]$Licencia = "",
   [string]$TipoNegocio = "",          # TIENDA | MUEBLERIA (sin valor: MUEBLERIA)
-  [string]$Portal = "https://facthome.app",
+  [string]$Portal = "https://portal.facthome.app",
   [string]$Instancia = "",            # vacío = instalación normal; otro nombre = instancia propia que convive con otro FactHome
   [switch]$NoInteractivo
 )

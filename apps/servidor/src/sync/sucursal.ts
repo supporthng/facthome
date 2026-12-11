@@ -57,7 +57,7 @@ export async function resolverCentral(log?: (m: string) => void): Promise<boolea
   const empresa = (process.env.FACTHOME_EMPRESA ?? "").trim().toLowerCase();
   if (!empresa || Date.now() - ultimaResolucion < 60_000) return false;
   ultimaResolucion = Date.now();
-  const portal = (process.env.FACTHOME_PORTAL_URL || "https://facthome.app").replace(/\/+$/, "");
+  const portal = (process.env.FACTHOME_PORTAL_URL || "https://portal.facthome.app").replace(/\/+$/, "");
   try {
     const r = await fetch(`${portal}/licencias/cliente/${encodeURIComponent(empresa)}`, { signal: AbortSignal.timeout(15_000) });
     if (!r.ok) return false;

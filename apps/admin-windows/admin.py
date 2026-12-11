@@ -1,6 +1,6 @@
 """FactHome Admin para Windows: la administración de FactHome en una ventana propia, para usarla fuera de la oficina.
 
-Abre https://facthome.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la dirección
+Abre https://portal.facthome.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la dirección
 completa que se le indique. La empresa se guarda en %APPDATA%\\FactHomeAdmin\\config.json y la sesión de la web
 (usuario y clave) en la carpeta WebView2 de la app.
 """
@@ -18,7 +18,7 @@ import urllib.request
 import webview
 
 VERSION = "1.0.0"
-PORTAL = "https://facthome.app/"
+PORTAL = "https://portal.facthome.app/"
 CARPETA = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "FactHomeAdmin")
 CONFIG = os.path.join(CARPETA, "config.json")
 WEBVIEW = os.path.join(CARPETA, "webview")
@@ -48,7 +48,7 @@ document.getElementById("f").addEventListener("submit", async (ev) => {
   // Si el puente con la app no responde, se abre la dirección directamente (no se guarda para la próxima vez)
   const directo = () => {
     const c = v.toUpperCase().replace(/-/g, "").match(/^FH([2-9A-HJKMNP-Z]{6})$/);
-    location.href = c ? "https://facthome.app/c/FH-" + c[1] : /^https?:/.test(v) ? v : v.includes(".") ? "https://" + v : "https://facthome.app/" + v + "/";
+    location.href = c ? "https://portal.facthome.app/c/FH-" + c[1] : /^https?:/.test(v) ? v : v.includes(".") ? "https://" + v : "https://portal.facthome.app/" + v + "/";
   };
   try {
     if (!(window.pywebview && window.pywebview.api && window.pywebview.api.guardar)) { directo(); return; }
