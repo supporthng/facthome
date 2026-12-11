@@ -8,12 +8,12 @@ export const ROLES_FABRICA: { nombre: string; permisos: string[] }[] = [
   { nombre: "Gerente de tienda", permisos: [
     "venta.crear", "venta.descuento", "venta.precio", "venta.anular", "venta.corregir", "venta.bajo_minimo", "venta.credito", "cliente.precio",
     "caja.retiro", "caja.salir", "caja.gasto", "cxc.abono",
-    "admin.productos", "admin.precios", "admin.compras", "admin.inventario", "admin.traspasos", "admin.recibir", "admin.clientes", "admin.cotizaciones",
+    "admin.productos", "admin.precios", "admin.compras", "admin.inventario", "admin.traspasos", "admin.recibir", "admin.clientes", "admin.crm", "admin.cotizaciones",
     "admin.cierres", "admin.pedidos", "admin.vender", "admin.comisiones", "admin.apartados", "admin.servicio", "admin.entregas", "admin.facturas",
     "admin.reportes", "admin.cobros", "admin.cajachica"] },
   { nombre: "Encargado de cobros", permisos: ["cxc.abono", "admin.cxc", "admin.cobros", "admin.cobranza", "admin.clientes", "admin.reportes"] },
   { nombre: "Cobrador", permisos: ["cxc.abono", "admin.cobranza"] },
-  { nombre: "Vendedor", permisos: ["venta.crear", "admin.vender", "admin.cotizaciones", "admin.clientes", "admin.apartados", "admin.pedidos"] },
+  { nombre: "Vendedor", permisos: ["venta.crear", "admin.vender", "admin.cotizaciones", "admin.clientes", "admin.crm", "admin.apartados", "admin.pedidos"] },
   { nombre: "Contabilidad y finanzas", permisos: ["admin.contabilidad", "admin.cxp", "admin.bancos", "admin.cajachica", "admin.cierres", "admin.fiscal", "admin.reportes", "admin.facturas", "admin.compras"] },
 ];
 
