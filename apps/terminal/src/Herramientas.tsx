@@ -7,7 +7,7 @@ import type { ConfigCaja, Usuario } from "./App";
 import { Modal, TamanoPantalla, type Cliente } from "./Venta";
 import { leerVistaInicial, guardarVistaInicial, type VistaInicial } from "./vista";
 import { PinSupervisor, type Aprobacion } from "./Operaciones";
-import { EncabezadoTicket } from "./Ticket";
+import { EncabezadoTicket, HojaTicket } from "./Ticket";
 import { estadoPrincipal, fijarPrincipal } from "./contingencia";
 import { leerAjustes } from "./api";
 import { imprimir } from "./imprimir";
@@ -172,7 +172,7 @@ export function Cotizacion({ config, usuario, cliente, lineas, totales, notas, o
             {[3, 7, 15, 30].map((d) => <option key={d} value={d}>{d} días</option>)}
           </select>
         </label>
-        <div className="ticket" id="ticket">
+        <HojaTicket config={config}>
           <EncabezadoTicket config={config} />
           <div className="t-linea" />
           <div className="t-centro"><b>COTIZACIÓN</b></div>
@@ -198,7 +198,7 @@ export function Cotizacion({ config, usuario, cliente, lineas, totales, notas, o
           {notas && <div className="t-nota">Nota: {notas}</div>}
           <div className="t-linea" />
           <div className="t-centro t-pie">Precios sujetos a existencia y a cambio después de la fecha de validez.</div>
-        </div>
+        </HojaTicket>
         <div className="acciones-ticket">
           <button className="boton fantasma" onClick={onCerrar}>Seguir vendiendo</button>
           <button className="boton primario" onClick={() => imprimir()}>Imprimir (Enter)</button>
@@ -314,7 +314,7 @@ export function AjustesTerminal({ config, onCerrar }: { config: ConfigCaja; onCe
       <p className="suave">{config.nombre} · {config.sucursal}</p>
       <TamanoPantalla />
       <VistaInicialCaja cajaId={config.id} />
-      {hayModuloImpresion() && <ImpresionTerminal />}
+      {hayModuloImpresion() && <ImpresionTerminal papel={config.marca?.formato?.papel} />}
       <div className="campo">
         <span>Pantalla del cliente</span>
         <div><button className="boton" onClick={abrirPantallaCliente}>Abrir pantalla del cliente</button></div>

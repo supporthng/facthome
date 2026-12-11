@@ -5,6 +5,7 @@ import { Modal, TamanoPantalla } from "./Venta";
 import { MovimientosCaja } from "./Caja";
 import { useConexion } from "./contingencia";
 import { imprimir as imprimirDirecto } from "./imprimir";
+import { HojaTicket } from "./Ticket";
 
 /**
  * Turno de la caja registradora (F10):
@@ -227,7 +228,7 @@ function ReporteImpreso({ r, config, titulo, onCerrar, textoCerrar, autoImprimir
             {dif === 0 ? "Turno cuadrado" : dif < 0 ? `Faltan ${rd(-dif)}` : `Sobran ${rd(dif)}`}
           </div>
         )}
-        <div className="ticket" id="ticket">
+        <HojaTicket config={config}>
           <div className="t-centro"><b className="t-grande">{config.empresa}</b><div>{r.turno.sucursal} · {r.turno.caja}</div></div>
           <div className="t-linea" />
           <div className="t-centro"><b>{titulo}</b></div>
@@ -303,7 +304,7 @@ function ReporteImpreso({ r, config, titulo, onCerrar, textoCerrar, autoImprimir
           ) : (
             <div className="t-fila t-total"><span>EFECTIVO ESPERADO</span><span>{rd(r.efectivo.esperado)}</span></div>
           )}
-        </div>
+        </HojaTicket>
         <div className="dos-columnas">
           <button className="boton primario" onClick={() => imprimirDirecto()}>Imprimir (Enter)</button>
           <button className="boton" onClick={onCerrar}>{textoCerrar}</button>

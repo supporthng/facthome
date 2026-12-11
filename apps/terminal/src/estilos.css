@@ -230,6 +230,11 @@ kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11px; padding: 
 /* Marca del cliente */
 .boton.cobrar { color: var(--texto-sobre-cobrar, #fff); }
 .logo-barra { height: 34px; max-width: 160px; object-fit: contain; background: #fff; border-radius: 6px; padding: 3px 6px; }
+/* Matricial (Epson LX y parecidas): letra de máquina, todo negro y sin grises ni trazos finos, que la cinta no marca bien */
+.ticket[data-papel^="matricial"] { font-family: "Courier New", Courier, monospace; color: #000; line-height: 1.3; -webkit-font-smoothing: none; }
+.ticket[data-papel^="matricial"] .t-linea { border-top: 1px solid #000; }
+.ticket[data-papel^="matricial"] .t-logo { filter: grayscale(1) contrast(2); }
+@media print { .ticket[data-papel^="matricial"] { padding: 0; border-radius: 0; } }
 .t-logo { max-width: 46mm; max-height: 20mm; object-fit: contain; filter: grayscale(1) contrast(1.4); margin: 0 auto 4px; display: block; }
 
 .marca.con-icono { display: flex; align-items: center; gap: 8px; }
