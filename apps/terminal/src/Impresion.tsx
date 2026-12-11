@@ -9,7 +9,7 @@ interface Puente {
 interface Impresora { nombre: string; mostrar: string; descripcion: string; predeterminada: boolean; estado: number }
 interface Intento { en: string; impresora: string; ancho: number; origen: string; mm: number; ok: boolean; motivo: string }
 interface Estado { impresoras: Impresora[]; impresora: string; ancho: number; registro: Intento[]; estaciones?: Record<string, string> }
-const NOMBRE_PAPEL: Record<string, string> = { carta: "Carta (8½ × 11 pulg.)", mediacarta: "Media carta vertical (5½ × 8½ pulg.)", mediacartah: "Media carta acostada (8½ × 5½ pulg.)",
+const NOMBRE_PAPEL: Record<string, string> = { carta: "Carta (8½ × 11 pulg.)", mediacarta: "Media carta vertical (5½ × 8½ pulg.)", mediacartah: "Media carta acostada (8½ × 5½ pulg., mitad de una hoja carta)",
   matricial: "Matricial, continuo 9½ × 11 pulg.", matricialmedia: "Matricial, media página continua 9½ × 5½ pulg." };
 const puente = () => (window as unknown as { facthome?: Puente }).facthome;
 

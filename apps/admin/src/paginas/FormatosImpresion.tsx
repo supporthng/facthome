@@ -152,7 +152,8 @@ function VistaPapel({ f, m }: { f: FormatoTicket; m: Marca }) {
   const [mv, mh = mv] = pag.margen.split(" ").map((x) => parseFloat(x) || 0);
   const escala = Math.min(1, (ancho - 4) / (anchoMm * mmPx));
   const papel = PAPELES_TICKET.find((p) => p.id === f.papel)?.nombre ?? f.papel;
-  const tamano = altoMm ? `${(anchoMm / 25.4).toFixed(1).replace(".0", "")} × ${(altoMm / 25.4).toFixed(1).replace(".0", "")} pulg.` : `rollo de ${anchoMm} mm`;
+  const corte = pag.corteMm ?? null;
+  const tamano = corte ? "hoja carta derecha; el documento va en la mitad de arriba (8½ × 5½ pulg.)" : altoMm ? `${(anchoMm / 25.4).toFixed(1).replace(".0", "")} × ${(altoMm / 25.4).toFixed(1).replace(".0", "")} pulg.` : `rollo de ${anchoMm} mm`;
   const hoja = !!altoMm;
   const imprimir = () => window.print();
 
@@ -292,17 +293,20 @@ function VistaPapel({ f, m }: { f: FormatoTicket; m: Marca }) {
       <div ref={caja} className="vp-mesa">
         <div className="vp-escala" style={{ zoom: escala }}>
           <div className={"vp-hoja" + (hoja ? " es-hoja" : " es-rollo")}
-            style={{ width: `${anchoMm}mm`, minHeight: altoMm ? `${altoMm}mm` : undefined, padding: hoja ? `${mv}mm ${mh}mm` : "3mm 0",
+            style={{ position: "relative", width: `${anchoMm}mm`, minHeight: altoMm ? `${altoMm}mm` : undefined, padding: hoja ? `${mv}mm ${mh}mm` : "3mm 0",
               ...(altoMm ? { backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${altoMm}mm - 1px), #e53935 calc(${altoMm}mm - 1px), #e53935 ${altoMm}mm)` } : {}) }}>
             <div className={"vista-ticket" + (esMatricial(f) ? " vt-matricial" : "")} style={{ width: med.ancho, fontSize: med.letra, margin: hoja ? 0 : "0 auto", padding: 0, boxShadow: "none" }}>
               {encabezado}
               <div className="vt-linea" />
               {cuerpo}
             </div>
+            {corte && <div className="vp-corte" style={{ top: `${corte}mm` }}><span>✂ corte · mitad de la hoja</span></div>}
           </div>
         </div>
       </div>
-      {hoja && <p className="suave pequeno" style={{ marginBottom: 0 }}>La raya roja marca dónde termina la hoja: lo que pase de ahí sale en la siguiente.</p>}
+      {hoja && <p className="suave pequeno" style={{ marginBottom: 0 }}>{corte
+        ? "Se pone en la impresora una hoja carta derecha; el documento sale en la mitad de arriba y se corta por la línea punteada. Si es más largo, sigue en la mitad de abajo."
+        : "La raya roja marca dónde termina la hoja: lo que pase de ahí sale en la siguiente."}</p>}
       {!hoja && <p className="suave pequeno" style={{ marginBottom: 0 }}>En rollo, el papel se corta justo debajo del último renglón.</p>}
     </div>
   );
