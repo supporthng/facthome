@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, rd, type Ajustes } from "./api";
 import type { ConfigCaja } from "./App";
-import type { PagoContrato } from "./Caja";
+import { ReciboImpreso, type PagoContrato, type Recibo } from "./Caja";
 import { imprimir } from "./imprimir";
 import type { PorCobrarResumen } from "./PorCobrar";
 import { HojaTicket } from "./Ticket";
@@ -33,6 +33,7 @@ export function CobrosCaja({ ajustes, activo, onCobrarVenta, onAbono, onEstadoCu
   onAbono: (cliente: { id: string; nombre: string }, ventaId: string | null, contrato?: PagoContrato) => void;
   onEstadoCuenta: (cliente: { id: string; nombre: string }) => void;
 }) {
+  const resumen = useResumenTurno(ajustes, activo);
   const [lista, setLista] = useState<PorCobrarResumen[] | null>(null);
   const [q, setQ] = useState("");
   const [res, setRes] = useState<ResultadoCxc[] | null>(null);
@@ -72,6 +73,17 @@ export function CobrosCaja({ ajustes, activo, onCobrarVenta, onAbono, onEstadoCu
 
   return (
     <main className="cb-cuerpo">
+      {resumen && (
+        <div className="cb-resumen" aria-label="Lo cobrado en este turno">
+          <span className="suave">En este turno</span>
+          <span>Efectivo <b>{rd(resumen.porForma.EFECTIVO ?? "0")}</b></span>
+          <span>Tarjeta <b>{rd(resumen.porForma.TARJETA ?? "0")}</b></span>
+          <span>Transferencia <b>{rd(resumen.porForma.TRANSFERENCIA ?? "0")}</b></span>
+          <span>Total <b>{rd(resumen.total)}</b></span>
+          <span className="suave">{resumen.facturas} {resumen.facturas === 1 ? "factura" : "facturas"} · {resumen.abonos} {resumen.abonos === 1 ? "abono" : "abonos"}
+            {resumen.entregas ? ` · ${resumen.entregas} ${resumen.entregas === 1 ? "entrega de cobrador" : "entregas de cobradores"}` : ""}</span>
+        </div>
+      )}
       <section className="cb-panel" aria-label="Ventas por cobrar">
         <div className="cb-titulo">
           <h2>Por cobrar</h2>
@@ -222,6 +234,179 @@ export function EstadoCuenta({ ajustes, config, cliente, onCerrar }: { ajustes: 
             <button className="boton primario" onClick={() => imprimir()}>Imprimir</button>
             <button className="boton" onClick={onCerrar}>Cerrar</button>
           </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+interface ResumenTurno { facturas: number; abonos: number; entregas: number; porForma: Record<string, string>; total: string }
+/** Lo cobrado en el turno abierto (se refresca cada 20 s y al cerrar cada ventana) */
+function useResumenTurno(ajustes: Ajustes, activo: boolean) {
+  const [r, setR] = useState<ResumenTurno | null>(null);
+  useEffect(() => {
+    if (!activo) return;
+    let vivo = true;
+    const ver = () => api<ResumenTurno>(ajustes.servidor, `/cajas/${ajustes.cajaId}/turno/resumen`).then((x) => vivo && setR(x)).catch(() => {});
+    ver(); const t = setInterval(ver, 20000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [ajustes, activo]);
+  return r;
+}
+
+interface FilaCobrador { cobradorId: string; cobrador: string; fecha: string; recibos: number; efectivo: string; otros: string; entregado: string; pendiente: string }
+interface ReciboCobrador { id: string; recibo: string; cliente: string; monto: string; formaPago: string; referencia: string | null; fecha: string }
+interface Entrega { id: string; cobrador: string; fecha: string; recibos: number; esperado: string; entregado: string; diferencia: string; nota: string | null; cajero: string; en: string }
+const hoyCaja = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+const soloMonto = (v: string) => v.replace(/[^\d.]/g, "");
+
+/** Entrega de los cobradores de calle: lo cobrado según sus recibos, lo que traen en efectivo y el comprobante con firmas */
+export function CobradoresCaja({ ajustes, config, usuarioId, onCerrar }: { ajustes: Ajustes; config: ConfigCaja; usuarioId: string; onCerrar: () => void }) {
+  const [filas, setFilas] = useState<FilaCobrador[] | null>(null);
+  const [elegido, setElegido] = useState<FilaCobrador | null>(null);
+  const [recibos, setRecibos] = useState<ReciboCobrador[]>([]);
+  const [monto, setMonto] = useState("");
+  const [nota, setNota] = useState("");
+  const [msg, setMsg] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [hecha, setHecha] = useState<Entrega | null>(null);
+  useEffect(() => {
+    api<FilaCobrador[]>(ajustes.servidor, `/cajas/${ajustes.cajaId}/cobradores`).then(setFilas).catch((e) => setMsg((e as Error).message));
+  }, [ajustes]);
+  const elegir = (f: FilaCobrador) => {
+    setElegido(f); setMonto(Number(f.pendiente).toFixed(2)); setNota(""); setMsg(""); setRecibos([]);
+    api<ReciboCobrador[]>(ajustes.servidor, `/cajas/${ajustes.cajaId}/cobradores/${f.cobradorId}/recibos?fecha=${f.fecha}`).then(setRecibos).catch(() => {});
+  };
+  const diferencia = elegido ? Math.round((Number(monto || 0) - Number(elegido.pendiente)) * 100) / 100 : 0;
+  const recibir = async () => {
+    if (!elegido) return;
+    setEnviando(true); setMsg("");
+    try {
+      setHecha(await api<Entrega>(ajustes.servidor, `/cajas/${ajustes.cajaId}/cobradores/entregas`, {
+        cuerpo: { usuarioId, cobradorId: elegido.cobradorId, fecha: elegido.fecha, monto: Number(monto).toFixed(2), ...(nota.trim() ? { nota: nota.trim() } : {}) } }));
+    } catch (e) { setMsg((e as Error).message); } finally { setEnviando(false); }
+  };
+
+  if (hecha) {
+    return (
+      <Modal titulo="Entrega recibida" onCerrar={onCerrar}>
+        <div className="ticket-en-modal">
+          <HojaTicket config={config}>
+            <div className="t-centro"><b className="t-grande">{config.empresa}</b><div>{config.sucursal} · {config.nombre}</div></div>
+            <div className="t-linea" />
+            <div className="t-centro"><b>ENTREGA DE COBRADOR</b></div>
+            <div className="t-fila"><span>Fecha</span><span>{new Date(hecha.en).toLocaleString("es-DO", { timeZone: "America/Santo_Domingo", dateStyle: "short", timeStyle: "short" })}</span></div>
+            <div className="t-fila"><span>Cobrador</span><span>{hecha.cobrador}</span></div>
+            <div className="t-fila"><span>Cobros del día</span><span>{hecha.fecha.split("-").reverse().join("/")} · {hecha.recibos} recibos</span></div>
+            <div className="t-linea" />
+            <div className="t-fila"><span>Según recibos (efectivo)</span><span>{rd(hecha.esperado)}</span></div>
+            <div className="t-fila t-total"><span>ENTREGADO</span><span>{rd(hecha.entregado)}</span></div>
+            {Number(hecha.diferencia) !== 0 && <div className="t-fila"><span>{Number(hecha.diferencia) > 0 ? "Sobrante" : "Faltante"}</span><span>{rd(Math.abs(Number(hecha.diferencia)))}</span></div>}
+            {hecha.nota && <div className="t-nota">Nota: {hecha.nota}</div>}
+            <div className="t-fila"><span>Recibió</span><span>{hecha.cajero}</span></div>
+            <div className="t-firma">Firma cobrador</div>
+            <div className="t-firma">Firma cajero</div>
+          </HojaTicket>
+          <div className="dos-columnas acciones-ticket">
+            <button className="boton primario" onClick={() => imprimir()}>Imprimir</button>
+            <button className="boton" onClick={onCerrar}>Listo</button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+  if (elegido) {
+    return (
+      <Modal titulo={`Entrega de ${elegido.cobrador}`} onCerrar={onCerrar} ancho>
+        <p className="suave" style={{ marginTop: 0 }}>Cobros del {elegido.fecha.split("-").reverse().join("/")}: {elegido.recibos} recibos. Coteje los recibos que trae con esta lista.</p>
+        <div className="tabla-contenedor" style={{ maxHeight: 260, overflowY: "auto" }}>
+          <table className="tabla"><thead><tr><th>Recibo</th><th>Cliente</th><th>Forma</th><th className="der">Monto</th></tr></thead>
+            <tbody>{recibos.map((r) => <tr key={r.id}><td>{r.recibo}</td><td>{r.cliente}</td><td>{r.formaPago[0] + r.formaPago.slice(1).toLowerCase()}{r.referencia ? ` · ${r.referencia}` : ""}</td><td className="der">{rd(r.monto)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <div className="cuadre-resumen">
+          <div><span>Cobrado en efectivo</span><b>{rd(elegido.efectivo)}</b></div>
+          <div><span>Otras formas (no se entregan)</span><b>{rd(elegido.otros)}</b></div>
+          <div><span>Ya entregado</span><b>{rd(elegido.entregado)}</b></div>
+          <div><span>Debe entregar</span><b>{rd(elegido.pendiente)}</b></div>
+        </div>
+        <label className="campo"><span>Efectivo que entrega</span>
+          <input autoFocus className="entrada-media" inputMode="decimal" value={monto} onChange={(e) => setMonto(soloMonto(e.target.value))} /></label>
+        {diferencia !== 0 && (
+          <>
+            <p className={diferencia < 0 ? "error" : ""}>{diferencia < 0 ? `Faltan ${rd(-diferencia)}` : `Sobran ${rd(diferencia)}`} según sus recibos.</p>
+            <label className="campo"><span>Explicación (obligatoria si no cuadra)</span><input value={nota} maxLength={200} onChange={(e) => setNota(e.target.value)} placeholder="Ej. entrega el resto mañana" /></label>
+          </>
+        )}
+        {msg && <p className="error">{msg}</p>}
+        <div className="fila-acciones">
+          <button className="boton" onClick={() => setElegido(null)}>← Cobradores</button>
+          <span className="flex" />
+          <button className="boton primario" disabled={enviando || !(Number(monto) > 0) || (diferencia !== 0 && !nota.trim())} onClick={recibir}>{enviando ? "Recibiendo…" : `Recibir ${rd(Number(monto || 0))}`}</button>
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal titulo="Entrega de cobradores" onCerrar={onCerrar} ancho>
+      <p className="suave" style={{ marginTop: 0 }}>El dinero que traen los cobradores de calle. Entra a la gaveta y al cuadre de este turno.</p>
+      {msg && <p className="error">{msg}</p>}
+      {filas === null ? <p className="suave">Cargando…</p> : !filas.length ? <p className="suave">Ningún cobrador tiene cobros de hoy ni entregas pendientes.</p> : (
+        <div className="cb-lista">
+          {filas.map((f) => (
+            <button key={f.cobradorId + f.fecha} className="cb-fila" onClick={() => elegir(f)} disabled={Number(f.pendiente) <= 0}>
+              <span className="cb-fila-texto"><b>{f.cobrador}</b>
+                <small className="suave">{f.fecha === hoyCaja() ? "Hoy" : f.fecha.split("-").reverse().join("/")} · {f.recibos} recibos · efectivo {rd(f.efectivo)}{Number(f.entregado) > 0 ? ` · entregado ${rd(f.entregado)}` : ""}</small></span>
+              <span className="cb-fila-monto"><small className="suave">Debe entregar</small><b>{rd(f.pendiente)}</b></span>
+              <span className={"boton chico" + (Number(f.pendiente) > 0 ? " primario" : "")}>{Number(f.pendiente) > 0 ? "Recibir" : "Entregado"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="fila-acciones"><span className="flex" /><button className="boton" onClick={onCerrar}>Cerrar</button></div>
+    </Modal>
+  );
+}
+
+interface ReciboLista { id: string; recibo: string; tipo: string; cliente: string; monto: string; formaPago: string; fecha: string; usuario: string }
+/** Reimprimir cualquier recibo de pago de la sucursal: los de hoy, o buscar por cliente o número */
+export function RecibosCaja({ ajustes, config, onCerrar }: { ajustes: Ajustes; config: ConfigCaja; onCerrar: () => void }) {
+  const [q, setQ] = useState("");
+  const [lista, setLista] = useState<ReciboLista[] | null>(null);
+  const [ver, setVer] = useState<Recibo | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      api<ReciboLista[]>(ajustes.servidor, `/cajas/${ajustes.cajaId}/recibos${q.trim().length >= 2 ? `?q=${encodeURIComponent(q.trim())}` : ""}`)
+        .then((l) => { setLista(l); setMsg(""); }).catch((e) => setMsg((e as Error).message));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, ajustes]);
+  const abrir = async (id: string) => {
+    try { setVer(await api<Recibo>(ajustes.servidor, `/cajas/${ajustes.cajaId}/recibos/${id}`)); } catch (e) { setMsg((e as Error).message); }
+  };
+  if (ver) {
+    return (
+      <Modal titulo={`Recibo ${ver.recibo}`} onCerrar={() => setVer(null)}>
+        <ReciboImpreso r={ver} config={config} onCerrar={() => setVer(null)} />
+      </Modal>
+    );
+  }
+  return (
+    <Modal titulo="Recibos de pago" onCerrar={onCerrar} ancho>
+      <label className="campo"><span>Cliente, cédula o número de recibo (vacío: los de hoy)</span>
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej. Juan Pérez o REC-S01-000123" /></label>
+      {msg && <p className="error">{msg}</p>}
+      {lista && !lista.length && <p className="suave">{q.trim() ? "Ningún recibo coincide." : "Todavía no hay recibos hoy en esta sucursal."}</p>}
+      {lista && lista.length > 0 && (
+        <div className="tabla-contenedor" style={{ maxHeight: 380, overflowY: "auto" }}>
+          <table className="tabla">
+            <thead><tr><th>Recibo</th><th>Fecha</th><th>Cliente</th><th>Hizo</th><th className="der">Monto</th><th /></tr></thead>
+            <tbody>{lista.map((r) => (
+              <tr key={r.id}><td>{r.recibo}{r.tipo === "INICIAL" ? " · inicial" : ""}</td><td>{hora(r.fecha)}</td><td>{r.cliente}</td><td>{r.usuario}</td>
+                <td className="der">{rd(r.monto)}</td><td><button className="boton chico" onClick={() => abrir(r.id)}>Ver e imprimir</button></td></tr>
+            ))}</tbody>
+          </table>
         </div>
       )}
     </Modal>

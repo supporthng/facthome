@@ -27,7 +27,7 @@ interface Reporte {
   anuladas?: { numero: number; factura: number; monto: string; motivo: string | null; creadoEn: string; autorizadoPor: string | null }[];
   movimientos?: { tipo: string; monto: string; formaPago: string | null; concepto: string | null; creadoEn: string; autorizadoPor: string | null }[];
   efectivo: { fondo: string; ventas: string; entradas: string; salidas: string; esperado: string };
-  resumenMovimientos?: { retiros: string; gastos: string; sencillo: string; abonos: string };
+  resumenMovimientos?: { retiros: string; gastos: string; sencillo: string; abonos: string; cobradores?: string };
   esperado: Record<string, string>;
 }
 
@@ -78,7 +78,7 @@ function CuadreX({ ajustes, config }: { ajustes: Ajustes; config: ConfigCaja }) 
       <div className="totales compacto">
         {r.formasPago.map((f) => <div key={f.formaPago}><span>{PAGO[f.formaPago] ?? f.formaPago} ({f.operaciones})</span><span>{rd(f.monto)}</span></div>)}
         <div><span>Fondo inicial</span><span>{rd(r.efectivo.fondo)}</span></div>
-        {Number(r.efectivo.entradas) > 0 && <div><span>Entradas en efectivo (abonos y sencillo)</span><span>{rd(r.efectivo.entradas)}</span></div>}
+        {Number(r.efectivo.entradas) > 0 && <div><span>Entradas en efectivo (abonos, cobradores y sencillo)</span><span>{rd(r.efectivo.entradas)}</span></div>}
         {Number(r.resumenMovimientos?.retiros) > 0 && <div><span>Retiros</span><span>−{rd(r.resumenMovimientos!.retiros)}</span></div>}
         {Number(r.resumenMovimientos?.gastos) > 0 && <div><span>Gastos</span><span>−{rd(r.resumenMovimientos!.gastos)}</span></div>}
         <div className="gran-total"><span>Efectivo que debe haber</span><span>{rd(r.efectivo.esperado)}</span></div>
@@ -249,9 +249,9 @@ function ReporteImpreso({ r, config, titulo, onCerrar, textoCerrar, autoImprimir
           {r.turno.conteoApertura && Object.keys(r.turno.conteoApertura).length > 0 && Object.entries(r.turno.conteoApertura).sort((a, b) => Number(b[0]) - Number(a[0])).map(([d, n]) => (
             <div key={"ap" + d} className="t-fila suave"><span>&nbsp;&nbsp;{n} x {rd(d).replace(".00", "")}</span><span>{rd(Number(d) * n)}</span></div>
           ))}
-          {r.resumenMovimientos && (["abonos", "sencillo", "retiros", "gastos"] as const).filter((k) => Number(r.resumenMovimientos![k]) > 0).map((k) => (
-            <div key={k} className="t-fila"><span>{{ abonos: "Abonos de clientes", sencillo: "Entrada de sencillo", retiros: "Retiros", gastos: "Gastos" }[k]}</span>
-              <span>{k === "retiros" || k === "gastos" ? "−" : ""}{rd(r.resumenMovimientos![k])}</span></div>
+          {r.resumenMovimientos && (["abonos", "cobradores", "sencillo", "retiros", "gastos"] as const).filter((k) => Number(r.resumenMovimientos![k] ?? 0) > 0).map((k) => (
+            <div key={k} className="t-fila"><span>{{ abonos: "Abonos de clientes", cobradores: "Entregas de cobradores", sencillo: "Entrada de sencillo", retiros: "Retiros", gastos: "Gastos" }[k]}</span>
+              <span>{k === "retiros" || k === "gastos" ? "−" : ""}{rd(r.resumenMovimientos![k] ?? 0)}</span></div>
           ))}
           {(r.movimientos ?? []).some((m) => m.tipo !== "APERTURA_GAVETA") && (
             <>
@@ -259,7 +259,7 @@ function ReporteImpreso({ r, config, titulo, onCerrar, textoCerrar, autoImprimir
               <div className="t-fila t-cab"><span>Entradas y salidas de efectivo</span><span></span></div>
               {r.movimientos!.filter((m) => m.tipo !== "APERTURA_GAVETA").map((m, i) => {
                 const sale = m.tipo === "RETIRO" || m.tipo === "GASTO";
-                const nombre = ({ RETIRO: "Retiro", GASTO: "Gasto", DEPOSITO: "Entrada de sencillo", ABONO_CLIENTE: "Abono de cliente", APERTURA_GAVETA: "Apertura de gaveta" } as Record<string, string>)[m.tipo] ?? m.tipo;
+                const nombre = ({ RETIRO: "Retiro", GASTO: "Gasto", DEPOSITO: "Entrada de sencillo", ABONO_CLIENTE: "Abono de cliente", ENTREGA_COBRADOR: "Entrega de cobrador", APERTURA_GAVETA: "Apertura de gaveta" } as Record<string, string>)[m.tipo] ?? m.tipo;
                 return (
                   <div key={i}>
                     <div className="t-fila"><span>{hora(m.creadoEn).slice(-5)} {nombre}</span><span>{sale ? "−" : "+"}{rd(m.monto)}</span></div>

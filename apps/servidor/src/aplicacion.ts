@@ -62,6 +62,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { leerToken, permisoDeRuta, tienePermiso } from "./sesion.js";
 import { rutasCajaMovimientos } from "./rutas/caja-movimientos.js";
+import { rutasCajaCobros } from "./rutas/caja-cobros.js";
 import { rutasCentralCxc } from "./rutas/central-cxc.js";
 import { rutasCentralCxcSeguimiento } from "./rutas/central-cxc-seguimiento.js";
 import { rutasCentralCxcPlanes } from "./rutas/central-cxc-planes.js";
@@ -307,6 +308,7 @@ export async function crearApp() {
   await app.register(rutasSesionCaja);
   await app.register(rutasTurnos);
   await app.register(rutasCajaMovimientos);
+  await app.register(rutasCajaCobros);
   await app.register(rutasContingencia);
   await app.register(rutasProductos);
   await app.register(rutasCajaColecciones);

@@ -174,11 +174,13 @@ interface Cuenta {
   facturas: FacturaPendiente[];
 }
 interface FacturaPendiente { ventaId: string; factura: number; documento: string | null; sucursal: string; fecha: string; vence: string; cargo: string; pagado: string; pendiente: string }
-interface Recibo {
+export interface Recibo {
   recibo: string; cliente: { nombre: string; documento: string | null }; saldoAnterior: string; abono: string; saldoNuevo: string;
   formaPago: string; referencia: string | null; cambio: string; cajero: string; fecha: string;
   aplicaciones?: { ventaId: string | null; factura: number | null; documento: string | null; aplicado: string; pendiente: string | null }[];
   contrato?: string | null; mora?: string;
+  /** reimpresión */
+  copia?: boolean;
 }
 
 /** Pago a un contrato desde la caja de cobros: lo atrasado más la mora (que se carga en el mismo pago) o la próxima cuota */
@@ -310,7 +312,7 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, contrato,
   );
 }
 
-function ReciboImpreso({ r, config, onCerrar }: { r: Recibo; config?: ConfigCaja; onCerrar: () => void }) {
+export function ReciboImpreso({ r, config, onCerrar }: { r: Recibo; config?: ConfigCaja; onCerrar: () => void }) {
   useImprimirConEnter();
   const empresa = config?.empresa ?? "";
   return (
@@ -318,6 +320,7 @@ function ReciboImpreso({ r, config, onCerrar }: { r: Recibo; config?: ConfigCaja
       <HojaTicket config={config}>
         <div className="t-centro"><b className="t-grande">{empresa}</b></div>
         <div className="t-linea" />
+        {r.copia && <div className="t-centro t-copia">*** COPIA ***</div>}
         <div className="t-centro"><b>RECIBO DE PAGO</b><div>No. {r.recibo}</div></div>
         <div className="t-fila"><span>Fecha</span><span>{fechaHora(r.fecha)}</span></div>
         <div className="t-fila"><span>Cliente</span><span>{r.cliente.nombre}</span></div>

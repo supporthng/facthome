@@ -100,7 +100,7 @@ export async function reporteTurno(c: Q, turnoId: string) {
     movimientos: movs.rows,
     resumenMovimientos: {
       retiros: resumenMov("RETIRO"), gastos: resumenMov("GASTO"), sencillo: resumenMov("DEPOSITO"),
-      abonos: resumenMov("ABONO_CLIENTE"),
+      abonos: resumenMov("ABONO_CLIENTE"), cobradores: resumenMov("ENTREGA_COBRADOR"),
     },
     // Cerrado: lo que se guardó al cerrar; abierto: lo que se espera a esta hora
     esperado: t.estado === "CERRADO" ? t.esperado ?? esperado : esperado,
