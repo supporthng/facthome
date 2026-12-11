@@ -181,6 +181,7 @@ const SECCIONES = [
   { id: "ventas-vendedor", titulo: "Ventas por vendedor", grupo: "Reportes", C: VentasVendedor, i: "reportes", p: ["admin.reportes"] },
   { id: "reportes", titulo: "Reportes", grupo: "Reportes", C: Reportes, i: "reportes", p: ["admin.reportes"] },
   { id: "empresa", titulo: "Datos de la empresa", grupo: "Administración", C: DatosEmpresa, i: "ajustes", p: ["admin.config"] },
+  { id: "impuestos-config", titulo: "Impuestos (ITBIS y exento)", grupo: "Administración", C: Impuestos, i: "fiscal", p: ["admin.fiscal", "admin.config"] },
   { id: "sucursales", titulo: "Sucursales y terminales", grupo: "Administración", C: Sucursales, i: "sucursales", p: ["admin.config"] },
   { id: "usuarios", titulo: "Usuarios y permisos", grupo: "Administración", C: Usuarios, i: "usuarios", p: ["admin.usuarios"] },
   { id: "marca", titulo: "Apariencia", grupo: "Administración", C: Marca, i: "marca", p: ["admin.config"] },
@@ -238,6 +239,7 @@ type Item = { id: string; titulo: string; grupo: string; C: ComponentType | Lazy
 
 /** Qué hace cada opción (se ve en su recuadro). */
 const DESCRIPCION: Record<string, string> = {
+  "impuestos-config": "Configurar los impuestos: ITBIS 18 %, 16 %, exento (0 %), ISC y otros",
   "recordatorios-cuotas": "Avisar por WhatsApp o correo las cuotas por vencer y las atrasadas, cada cuota una vez; correo automático diario",
   "registro-contratos": "Ley 483 venta condicional: contratos por registrar en 30 días, juzgado u oficina de registro, número, libro y folio",
   vacaciones: "Días de vacaciones ganados, tomados y disponibles de cada empleado (art. 177: 14 días; 18 desde el quinto año)",

@@ -140,7 +140,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/(ventas|por-cobrar)(\/|$)/.test(ruta)) return "admin.vender"; // el vendedor: arma la venta y la envía a caja
   if (/^\/central\/mi-turno(\/|$)/.test(ruta)) return "venta.crear"; // modo «una sola persona»: abrir y cerrar su turno desde la administración
   if (/^\/central\/(facturas|series)(\/|$)/.test(ruta)) return "admin.facturas";
-  if (/^\/central\/impuestos(\/|$)/.test(ruta) && escribe) return "admin.fiscal"; // la planilla de impuestos se edita en Fiscal; leerla basta con sesión
+  if (/^\/central\/impuestos(\/|$)/.test(ruta) && escribe) return "admin.fiscal"; // los impuestos se editan con el permiso fiscal; leerlos basta con sesión
   if (/^\/central\/cierres(\/|$)/.test(ruta)) return "admin.cierres"; // también leer: muestra el cuadre de todos los cajeros
   if (/^\/central\/estadisticas(\/|$)/.test(ruta)) return "admin.reportes"; // las estadísticas muestran ventas y márgenes de todo el negocio
   if (/^\/central\/apartados(\/|$)/.test(ruta)) return "admin.apartados"; // también leer: muestra lo abonado por cada cliente
