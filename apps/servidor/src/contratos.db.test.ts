@@ -1159,7 +1159,7 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect((await fila(e.id)).saldo).toBe(quedan);
     expect((await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2027-07-01", hasta: "2027-08-31", dias: quedan + 1 })).estado).toBe(400);
     const det = ok(await pedir("GET", `/central/nomina/vacaciones/${e.id}`));
-    expect(det.registros[0]).toMatchObject({ dias: 12, nota: "Navidad", estado: "VIGENTE" });
+    expect(det.registros.find((r: { id: string }) => r.id === v.id)).toMatchObject({ dias: 12, nota: "Navidad", estado: "VIGENTE" });
     ok(await pedir("POST", `/central/nomina/vacaciones/${v.id}/anular`, { motivo: "Se pospusieron" }));
     expect((await fila(e.id)).saldo).toBe(antes.saldo - 60);
   });
