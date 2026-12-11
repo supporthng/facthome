@@ -749,6 +749,27 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
       <div className="entrar-casa-marca">
         <span className="entrar-casa-nombre">Fact<b>Home</b></span>
       </div>
+      {/* Lo que hay adentro, para que la entrada no quede vacía (se esconde en pantallas angostas) */}
+      <section className="entrar-casa-info" aria-label="Qué hay en FactHome">
+        <small>{enPortal ? "Portal del proveedor" : "Administración"}</small>
+        <h2>{enPortal ? "Cada tienda FactHome, en un solo lugar" : "Toda su tienda, en un solo lugar"}</h2>
+        <p>{enPortal ? "Clientes, licencias, versiones e instaladores de todas las tiendas, desde cualquier lugar." : "Desde la caja hasta la contabilidad: vea y maneje cada sucursal desde aquí."}</p>
+        <ul>
+          {(enPortal ? [
+            ["Clientes y licencias", "Active, renueve o traslade la licencia de cada tienda."],
+            ["Versiones", "Habilite cada actualización por empresa, cuando usted decida."],
+            ["Instaladores y apps", "Enlaces de descarga del servidor, la caja y las apps."],
+            ["Dirección fija", "Cada cliente entra por su propia dirección: empresa.facthome.app."],
+          ] : [
+            ["Ventas y crédito", "Contado, contratos de financiamiento y evaluación del cliente."],
+            ["Cobranza", "Rutas, app del cobrador, mora y a quién cobrar primero."],
+            ["Inventario y compras", "Existencias por sucursal, proveedores y cuentas por pagar."],
+            ["Contabilidad y nómina", "Asientos solos, estados financieros, 606, 607, 608 y nómina."],
+          ]).map(([t, d]) => (
+            <li key={t}><span className="entrar-casa-punto" aria-hidden="true" /><div><b>{t}</b><span>{d}</span></div></li>
+          ))}
+        </ul>
+      </section>
       <main className="entrar-casa-tarjeta">
         {recuperando ? <RecuperarClave servidor={servidor} usuarioInicial={usuario} onVolver={(m) => { setRecuperando(false); if (m) setMsg(m); }} /> : (
         <form className="tarjeta-entrar" onSubmit={entrar}>
