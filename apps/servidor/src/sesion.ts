@@ -103,6 +103,7 @@ export const PERMISOS: { id: string; grupo: "Caja" | "Administración"; nombre: 
   { id: "admin.cxp", grupo: "Administración", nombre: "Cuentas por pagar: lo que se debe a proveedores, pagos y anulaciones" },
   { id: "admin.bancos", grupo: "Administración", nombre: "Bancos: cuentas, saldos, depósitos, retiros y transferencias; crear y reponer la caja chica" },
   { id: "admin.cajachica", grupo: "Administración", nombre: "Caja chica: anotar gastos, arqueo y anular gastos sin reponer" },
+  { id: "admin.contabilidad", grupo: "Administración", nombre: "Contabilidad: catálogo de cuentas, asientos y estados financieros" },
   { id: "admin.cobros", grupo: "Administración", nombre: "Cobros y mora: ver las cuentas de los clientes, cobrar abonos y dar seguimiento (sin anular, ajustar, cambiar planes ni recuperar mercancía)" },
   { id: "admin.clientes", grupo: "Administración", nombre: "Clientes y su nivel de precio" },
   { id: "admin.cotizaciones", grupo: "Administración", nombre: "Cotizaciones: preparar y enviar por correo" },
@@ -142,6 +143,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/estadisticas(\/|$)/.test(ruta)) return "admin.reportes"; // las estadísticas muestran ventas y márgenes de todo el negocio
   if (/^\/central\/apartados(\/|$)/.test(ruta)) return "admin.apartados"; // también leer: muestra lo abonado por cada cliente
   if (/^\/central\/bancos(\/|$)/.test(ruta)) return "admin.bancos"; // saldos y movimientos de las cuentas de la empresa (también leer)
+  if (/^\/central\/contabilidad(\/|$)/.test(ruta)) return "admin.contabilidad"; // catálogo, asientos y estados (también leer)
   if (/^\/central\/caja-chica(\/|$)/.test(ruta)) return "admin.cajachica"; // el responsable de la caja chica (también leer)
   if (/^\/central\/cxp(\/|$)/.test(ruta)) return "admin.cxp"; // lo que se debe a proveedores y sus pagos (también leer)
   if (/^\/central\/cobrador(\/|$)/.test(ruta)) return "admin.cobranza"; // la app del cobrador: su ruta y sus cobros (también leer)
