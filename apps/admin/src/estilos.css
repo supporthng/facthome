@@ -2050,3 +2050,10 @@ section.pn-tarjeta { margin-bottom: 14px; }
 
 /* Lo que no sale al imprimir una lista (botones de acción de cada fila) */
 @media print { .no-imprimir { display: none !important; } }
+
+/* Formatos de impresión › vista previa en el papel (a escala, con sus márgenes) */
+.vp-docs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.vp-mesa { background: #e7ecf3; border-radius: 10px; padding: 14px 2px; display: flex; justify-content: center; overflow: hidden; }
+.vp-hoja { background: #fff; box-shadow: 0 2px 10px rgba(15,39,68,.18); box-sizing: border-box; color: #000; }
+.vp-hoja.es-rollo { box-shadow: 0 2px 8px rgba(15,39,68,.14); border-bottom: 2px dashed #9aa8b8; }
+.vp-hoja .vista-ticket { overflow-wrap: anywhere; }
