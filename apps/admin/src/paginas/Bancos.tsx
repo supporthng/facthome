@@ -11,13 +11,13 @@ interface Cuenta {
   id: string; banco: string; nombre: string; numero: string | null; tipo: "CORRIENTE" | "AHORROS" | "OTRA"; moneda: "DOP" | "USD" | "EUR";
   saldoInicial: string; fechaSaldoInicial: string; activa: boolean; saldo: string; movimientos: number; ultimoMovimiento: string | null;
 }
-type TipoMov = "DEPOSITO" | "RETIRO" | "TRANSFERENCIA" | "PAGO_PROVEEDOR" | "CARGO" | "INTERES" | "AJUSTE" | "CAJA_CHICA";
+type TipoMov = "DEPOSITO" | "RETIRO" | "TRANSFERENCIA" | "PAGO_PROVEEDOR" | "CARGO" | "INTERES" | "AJUSTE" | "CAJA_CHICA" | "NOMINA";
 interface Mov {
   id: string; fecha: string; tipo: TipoMov; monto: string; descripcion: string | null; referencia: string | null; anulado: boolean; motivoAnulacion: string | null;
   conciliado: boolean; transferenciaId: string | null; turnoId: string | null; cxpPagoId: string | null; cajaChicaMovId: string | null; usuario: string | null; contraparte: string | null; saldo: string | null;
 }
 interface Movimientos { cuenta: { id: string; nombre: string; moneda: string }; desde: string; hasta: string; saldoAntes: string; entradas: string; salidas: string; saldoDespues: string; movimientos: Mov[] }
-const TIPOS: Record<TipoMov, string> = { DEPOSITO: "Depósito", RETIRO: "Retiro", TRANSFERENCIA: "Transferencia", PAGO_PROVEEDOR: "Pago a proveedor", CARGO: "Cargo del banco", INTERES: "Interés", AJUSTE: "Ajuste", CAJA_CHICA: "Caja chica" };
+const TIPOS: Record<TipoMov, string> = { DEPOSITO: "Depósito", RETIRO: "Retiro", TRANSFERENCIA: "Transferencia", PAGO_PROVEEDOR: "Pago a proveedor", CARGO: "Cargo del banco", INTERES: "Interés", AJUSTE: "Ajuste", CAJA_CHICA: "Caja chica", NOMINA: "Nómina" };
 const TIPO_CUENTA = { CORRIENTE: "Corriente", AHORROS: "Ahorros", OTRA: "Otra" };
 const SIMBOLO: Record<string, string> = { DOP: "RD$", USD: "US$", EUR: "€" };
 const dinero = (v: string | number, moneda = "DOP") => (moneda === "DOP" ? rd(v) : `${SIMBOLO[moneda] ?? moneda} ${Number(v).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);

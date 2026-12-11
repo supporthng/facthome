@@ -18,6 +18,7 @@ const CajaChica = lazy(() => import("./paginas/CajaChica").then((m) => ({ defaul
 const Bancos = lazy(() => import("./paginas/Bancos").then((m) => ({ default: m.Bancos })));
 const LibroDiario = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroDiario })));
 const LibroMayor = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroMayor })));
+const Nomina = lazy(() => import("./paginas/Nomina").then((m) => ({ default: m.Nomina })));
 const Empleados = lazy(() => import("./paginas/Empleados").then((m) => ({ default: m.Empleados })));
 const FormatosDgii = lazy(() => import("./paginas/FormatosDgii").then((m) => ({ default: m.FormatosDgii })));
 const Balanza = lazy(() => import("./paginas/EstadosFinancieros").then((m) => ({ default: m.Balanza })));
@@ -156,6 +157,7 @@ const SECCIONES = [
   { id: "balance-general", titulo: "Balance general", grupo: "Contabilidad", C: BalanceGeneral, i: "reportes", p: ["admin.contabilidad"] },
   { id: "asientos-automaticos", titulo: "Asientos automáticos", grupo: "Contabilidad", C: AsientosAutomaticos, i: "ajustes", p: ["admin.contabilidad"] },
   { id: "empleados", titulo: "Empleados", grupo: "Recursos humanos", C: Empleados, i: "usuarios", p: ["admin.nomina"] },
+  { id: "nomina", titulo: "Nómina", grupo: "Recursos humanos", C: Nomina, i: "caja", p: ["admin.nomina"] },
   { id: "caja-chica", titulo: "Caja chica", grupo: "Finanzas", C: CajaChica, i: "caja", p: ["admin.cajachica"] },
   { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas", C: Cierres, i: "caja", p: ["admin.cierres"] },
   { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
@@ -286,6 +288,7 @@ const DESCRIPCION: Record<string, string> = {
   "catalogo-cuentas": "Las cuentas contables (activos, pasivos, capital, ingresos, costos y gastos) y las de los asientos automáticos",
   "libro-diario": "Asientos contables: nuevos, corregir y anular; el debe siempre igual al haber",
   "formatos-dgii": "Compras, ventas y comprobantes anulados del mes en el archivo TXT para la Oficina Virtual de la DGII",
+  nomina: "Quincenas y meses: descuentos de ley, aportes, volantes de pago, resumen TSS e IR-3 y su asiento",
   empleados: "Ficha de cada trabajador, salario, salida y los parámetros de la TSS y el ISR",
   balanza: "Saldo anterior, debe, haber y saldo final de cada cuenta en un período",
   "estado-resultados": "Ingresos, costos, gastos y la utilidad o pérdida del período",
