@@ -806,4 +806,25 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const raiz = bg.cuentas.find((c: { nivel: number; tipo: string }) => c.nivel === 1 && c.tipo === "ACTIVO");
     expect(raiz.saldo).toBe(bg.activos);
   });
+
+  it("formatos 606, 607 y 608: la compra con NCF va en el 606 con su línea; los archivos llevan su encabezado", async () => {
+    const pv = ok(await pedir("POST", "/central/proveedores", { nombre: "Proveedor 606", rnc: "101010101", telefono: null }));
+    ok(await pedir("POST", "/central/compras", { sucursalId: D.sucursal, proveedorId: pv.id, numeroFactura: "606-1", ncfProveedor: "B0100000606", fechaFactura: "2026-08-10",
+      condicion: "CONTADO", items: [{ presentacionId: sofa, cantidad: "1", costoUnitario: "1000.00" }] }));
+    const f6 = ok(await pedir("GET", "/central/dgii/606?periodo=202608"));
+    const fila = f6.filas.find((x: { ncf: string }) => x.ncf === "B0100000606");
+    expect(fila.incluida).toBe(true);
+    expect(fila.tipoBienes).toBe("09");
+    const lineas = f6.archivo.contenido.split("\r\n");
+    expect(lineas[0]).toMatch(/^606\|\d{9,11}\|202608\|\d+$/);
+    expect(lineas.find((l: string) => l.includes("B0100000606"))).toMatch(/^101010101\|1\|09\|B0100000606\|\|20260810\|20260810\|0\.00\|1000\.00\|1000\.00\|/);
+    expect(f6.archivo.nombre).toMatch(/^DGII_F_606_\d+_202608\.TXT$/);
+    expect((await pedir("GET", "/central/dgii/606?periodo=2026-08")).estado).toBe(400);
+    const mes = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 7).replace("-", "");
+    const f7 = ok(await pedir("GET", `/central/dgii/607?periodo=${mes}&ecf=1`));
+    expect(f7.archivo.contenido.split("\r\n")[0]).toBe(`607|${f7.rnc}|${mes}|${f7.totales.cantidad}`);
+    expect(f7.filas.length).toBeGreaterThan(0);
+    const f8 = ok(await pedir("GET", `/central/dgii/608?periodo=${mes}`));
+    expect(f8.archivo.contenido.startsWith(`608|${f8.rnc}|${mes}|`)).toBe(true);
+  });
 });

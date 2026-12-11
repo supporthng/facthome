@@ -18,6 +18,7 @@ const CajaChica = lazy(() => import("./paginas/CajaChica").then((m) => ({ defaul
 const Bancos = lazy(() => import("./paginas/Bancos").then((m) => ({ default: m.Bancos })));
 const LibroDiario = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroDiario })));
 const LibroMayor = lazy(() => import("./paginas/Asientos").then((m) => ({ default: m.LibroMayor })));
+const FormatosDgii = lazy(() => import("./paginas/FormatosDgii").then((m) => ({ default: m.FormatosDgii })));
 const Balanza = lazy(() => import("./paginas/EstadosFinancieros").then((m) => ({ default: m.Balanza })));
 const EstadoResultados = lazy(() => import("./paginas/EstadosFinancieros").then((m) => ({ default: m.EstadoResultados })));
 const BalanceGeneral = lazy(() => import("./paginas/EstadosFinancieros").then((m) => ({ default: m.BalanceGeneral })));
@@ -158,6 +159,7 @@ const SECCIONES = [
   { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
   { id: "fiscal", titulo: "Facturación electrónica (e-CF)", grupo: "Fiscal (DGII)", C: Fiscal, i: "fiscal", p: ["admin.fiscal"] },
   { id: "ncf", titulo: "NCF serie B y sin comprobante", grupo: "Fiscal (DGII)", C: ComprobantesNcf, i: "fiscal", p: ["admin.fiscal"] },
+  { id: "formatos-dgii", titulo: "Formatos 606, 607 y 608", grupo: "Fiscal (DGII)", C: FormatosDgii, i: "reportes", p: ["admin.fiscal"] },
   { id: "impuestos", titulo: "Planilla de impuestos", grupo: "Fiscal (DGII)", C: Impuestos, i: "fiscal", p: ["admin.fiscal"] },
   { id: "padron", titulo: "Padrón de RNC (DGII)", grupo: "Fiscal (DGII)", C: Padron, i: "padron", p: ["admin.fiscal"] },
   { id: "certificacion", titulo: "Certificación DGII (Excel de pruebas)", grupo: "Fiscal (DGII)", C: CertificacionEmpresa, i: "fiscal", p: ["admin.fiscal"] },
@@ -281,6 +283,7 @@ const DESCRIPCION: Record<string, string> = {
   bancos: "Cuentas bancarias, saldos, depósitos, retiros y transferencias",
   "catalogo-cuentas": "Las cuentas contables (activos, pasivos, capital, ingresos, costos y gastos) y las de los asientos automáticos",
   "libro-diario": "Asientos contables: nuevos, corregir y anular; el debe siempre igual al haber",
+  "formatos-dgii": "Compras, ventas y comprobantes anulados del mes en el archivo TXT para la Oficina Virtual de la DGII",
   balanza: "Saldo anterior, debe, haber y saldo final de cada cuenta en un período",
   "estado-resultados": "Ingresos, costos, gastos y la utilidad o pérdida del período",
   "balance-general": "Activos, pasivos y capital a una fecha, con el resultado del año",

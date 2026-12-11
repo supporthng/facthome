@@ -143,6 +143,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/estadisticas(\/|$)/.test(ruta)) return "admin.reportes"; // las estadísticas muestran ventas y márgenes de todo el negocio
   if (/^\/central\/apartados(\/|$)/.test(ruta)) return "admin.apartados"; // también leer: muestra lo abonado por cada cliente
   if (/^\/central\/bancos(\/|$)/.test(ruta)) return "admin.bancos"; // saldos y movimientos de las cuentas de la empresa (también leer)
+  if (/^\/central\/dgii(\/|$)/.test(ruta)) return "admin.fiscal"; // formatos 606, 607 y 608 (también leer)
   if (/^\/central\/contabilidad(\/|$)/.test(ruta)) return "admin.contabilidad"; // catálogo, asientos y estados (también leer)
   if (/^\/central\/caja-chica(\/|$)/.test(ruta)) return "admin.cajachica"; // el responsable de la caja chica (también leer)
   if (/^\/central\/cxp(\/|$)/.test(ruta)) return "admin.cxp"; // lo que se debe a proveedores y sus pagos (también leer)

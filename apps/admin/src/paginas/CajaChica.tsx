@@ -132,13 +132,13 @@ function DetalleCaja({ caja, categorias, bancos, onCambio, onError }: { caja: Ca
 }
 
 function FormGasto({ caja, categorias, onCerrar, onListo }: { caja: Caja; categorias: string[]; onCerrar: () => void; onListo: (t: string) => void }) {
-  const [g, setG] = useState({ monto: "", concepto: "", categoria: "Otros", beneficiario: "", ncf: "", itbis: "", fecha: hoy() });
+  const [g, setG] = useState({ monto: "", concepto: "", categoria: "Otros", beneficiario: "", ncf: "", rnc: "", itbis: "", fecha: hoy() });
   const [error, setError] = useState("");
   const guardar = async () => {
     setError("");
     try {
       await api(`/central/caja-chica/${caja.id}/gastos`, { cuerpo: { monto: Number(g.monto).toFixed(2), concepto: g.concepto.trim(), categoria: g.categoria, fecha: g.fecha,
-        ...(g.beneficiario.trim() ? { beneficiario: g.beneficiario.trim() } : {}), ...(g.ncf.trim() ? { ncf: g.ncf.trim().toUpperCase() } : {}), ...(Number(g.itbis) > 0 ? { itbis: Number(g.itbis).toFixed(2) } : {}) } });
+        ...(g.beneficiario.trim() ? { beneficiario: g.beneficiario.trim() } : {}), ...(g.ncf.trim() ? { ncf: g.ncf.trim().toUpperCase() } : {}), ...(g.ncf.trim() && g.rnc.trim() ? { rncSuplidor: g.rnc.trim() } : {}), ...(Number(g.itbis) > 0 ? { itbis: Number(g.itbis).toFixed(2) } : {}) } });
       onListo(`Gasto de ${rd(g.monto)} anotado.`);
     } catch (e) { setError((e as Error).message); }
   };
@@ -151,6 +151,7 @@ function FormGasto({ caja, categorias, onCerrar, onListo }: { caja: Caja; catego
         <label className="campo"><span>Categoría</span><select value={g.categoria} onChange={(e) => setG({ ...g, categoria: e.target.value })}>{categorias.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
         <label className="campo"><span>A quién se pagó (opcional)</span><input value={g.beneficiario} maxLength={120} onChange={(e) => setG({ ...g, beneficiario: e.target.value })} /></label>
         <label className="campo"><span>NCF (opcional)</span><input value={g.ncf} maxLength={13} placeholder="B0100000001" onChange={(e) => setG({ ...g, ncf: e.target.value })} style={{ width: 140 }} /></label>
+        {g.ncf.trim() && <label className="campo"><span>RNC o cédula de quien lo emitió (para el 606)</span><input value={g.rnc} maxLength={13} inputMode="numeric" onChange={(e) => setG({ ...g, rnc: e.target.value.replace(/[^\d-]/g, "") })} style={{ width: 160 }} /></label>}
         <label className="campo"><span>ITBIS (opcional)</span><input inputMode="decimal" value={g.itbis} onChange={(e) => setG({ ...g, itbis: limpia(e.target.value) })} style={{ width: 100 }} /></label>
         <label className="campo"><span>Fecha</span><input type="date" value={g.fecha} max={hoy()} onChange={(e) => setG({ ...g, fecha: e.target.value })} /></label>
       </div>
