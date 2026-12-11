@@ -30,11 +30,11 @@ import android.widget.Toast;
 
 /**
  * FactHome Admin: la administración de FactHome en una app, para usarla desde fuera de la oficina.
- * Abre https://facthome.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la
+ * Abre https://portal.facthome.app/<empresa>/ (el portal localiza el servidor de la empresa por su túnel) o la
  * dirección completa que se le indique. La sesión (usuario y clave) la guarda la propia web.
  */
 public class MainActivity extends Activity {
-    private static final String PORTAL = "https://facthome.app/";
+    private static final String PORTAL = "https://portal.facthome.app/";
     private WebView web;
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> selector;

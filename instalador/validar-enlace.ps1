@@ -7,7 +7,7 @@ param(
   [string]$Codigo = "",
   [string]$CentralUrl = "",
   [string]$Empresa = "",
-  [string]$Portal = "https://facthome.app"
+  [string]$Portal = "https://portal.facthome.app"
 )
 $ErrorActionPreference = "Stop"
 function Fallar($m) { Write-Output $m; exit 1 }

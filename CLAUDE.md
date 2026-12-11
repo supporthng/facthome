@@ -68,11 +68,11 @@ Departamentos lo enciende.
 
 ## Pendiente de decidir
 
-- **Portal de licencias y descargas:** dominio `facthome.app` confirmado (está en Cloudflare). El
-  código apunta a `facthome.app` y `<empresa>.facthome.app`. Falta: verificar la marca (ONAPI),
-  montar el portal y configurar en él `CLOUDFLARE_API_TOKEN` (Tunnel › Edit y DNS › Edit),
-  `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_ZONE_ID` de facthome.app (el dueño los pone; nunca en el repo).
-  No publicar instaladores ni apps hasta que el portal responda.
+- **Portal de licencias y descargas:** funciona en Vercel (proyecto `facthome`, equipo onetech) con las variables de
+  Cloudflare puestas. Direcciones: el portal en `portal.facthome.app` (la raíz lleva a `/entrar`); cada cliente en
+  `<empresa>.facthome.app` (túnel fijo de Cloudflare al activar la licencia); `facthome.app` y `www` llevan a la página
+  de Onetech y siguen sirviendo a las instalaciones de antes. Falta: verificar la marca (ONAPI) y poner los precios
+  de los planes.
 - **Llaves de licencias:** automáticas. El portal genera su par Ed25519 la primera vez que firma, guarda la
   privada cifrada en su base (`licencias_llave`, con `SESION_SECRETO` o `CLAVE_ACCESO` de las variables del servidor)
   y entrega la pública con cada licencia; cada instalación la fija al activar. `LICENCIAS_CLAVE_PRIVADA` y
@@ -95,7 +95,7 @@ Las pantallas (caja y administración) usan la paleta y la letra Plus Jakarta Sa
 - `supabase.yml` (migraciones a la base `facthome` de Supabase en cada cambio de `db/migrations` en `main`) y
   `padron-dgii.yml` (día 1 de cada mes) ya están activos con el secreto `SUPABASE_DB_URL`.
 - `vigilancia.yml` solo corre a mano hasta tener `CENTRAL_URL` y `CRON_SECRET`.
-- `paquete.yml` (instaladores) solo corre a mano hasta tener el portal propio funcionando.
+- `paquete.yml` (instaladores) se corre a mano cuando el dueño decide publicar.
 - Los de APK y apps de Windows (`*-android.yml`, `*-windows.yml`) ya no publican solos en cada push
   a `main`: en los PR solo compilan, y para publicar se corren a mano.
 - `ci.yml` sigue activo (no necesita secretos).

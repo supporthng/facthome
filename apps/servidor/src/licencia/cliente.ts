@@ -27,8 +27,8 @@ import { syncActiva } from "../sync/sucursal.js";
  * cuántas sucursales hay activas. Ningún dato del negocio.
  */
 /** Dirección pública para entrar a la administración web (la que se le da al cliente). */
-export const WEB_URL = () => (process.env.FACTHOME_WEB_URL || "https://facthome.app").replace(/\/+$/, "");
-export const PORTAL_URL = () => (process.env.FACTHOME_PORTAL_URL || "https://facthome.app").replace(/\/+$/, "");
+export const WEB_URL = () => (process.env.FACTHOME_WEB_URL || "https://portal.facthome.app").replace(/\/+$/, "");
+export const PORTAL_URL = () => (process.env.FACTHOME_PORTAL_URL || "https://portal.facthome.app").replace(/\/+$/, "");
 const PRUEBA_SUCURSALES = 2;
 const RENOVAR_CADA_MS = 12 * 3600_000;
 

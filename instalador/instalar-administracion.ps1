@@ -22,7 +22,7 @@ function Listo($t) { Write-Host "   $t" -ForegroundColor Green }
 
 # Portal de FactHome (lo deja el empaquetado: variable PORTAL_URL de GitHub)
 $portal = "__PORTAL_URL__"
-if ($portal -like "__*") { $portal = "https://facthome.app" }
+if ($portal -like "__*") { $portal = "https://portal.facthome.app" }
 
 Paso "Su empresa en FactHome"
 if (-not $Url) {
