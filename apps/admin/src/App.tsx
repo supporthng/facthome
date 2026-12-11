@@ -83,6 +83,7 @@ const Clientes = lazy(() => import("./paginas/Clientes").then((m) => ({ default:
 const Cierres = lazy(() => import("./paginas/Cierres").then((m) => ({ default: m.Cierres })));
 const Cotizaciones = lazy(() => import("./paginas/Cotizaciones").then((m) => ({ default: m.Cotizaciones })));
 const Interesados = lazy(() => import("./paginas/Interesados").then((m) => ({ default: m.Interesados })));
+const Campanas = lazy(() => import("./paginas/Campanas").then((m) => ({ default: m.Campanas })));
 const Traspasos = lazy(() => import("./paginas/Traspasos").then((m) => ({ default: m.Traspasos })));
 const Reportes = lazy(() => import("./paginas/Reportes").then((m) => ({ default: m.Reportes })));
 const Kardex = lazy(() => import("./paginas/Kardex").then((m) => ({ default: m.Kardex })));
@@ -119,6 +120,7 @@ const SECCIONES = [
   { id: "facturas", titulo: "Facturas", grupo: "Área comercial", C: Facturas, i: "venta", p: ["admin.facturas"] },
   { id: "series", titulo: "Series y garantías", grupo: "Servicio posventa", C: Series, i: "ticket", p: ["admin.facturas"] },
   { id: "interesados", titulo: "Interesados", grupo: "Área comercial", C: Interesados, i: "clientes", p: ["admin.crm"] },
+  { id: "campanas", titulo: "Campañas", grupo: "Área comercial", C: Campanas, i: "clientes", p: ["admin.crm"] },
   { id: "cotizaciones", titulo: "Cotizaciones", grupo: "Área comercial", C: Cotizaciones, i: "ticket", p: ["admin.cotizaciones"] },
   { id: "pedidos", titulo: "Pedidos de clientes", grupo: "Área comercial", C: Pedidos, i: "compras", p: ["admin.pedidos"] },
   { id: "clientela", titulo: "Clientes", grupo: "Área comercial", C: Clientes, i: "clientes", p: ["admin.clientes", "admin.cxc"] },
@@ -233,6 +235,7 @@ type Item = { id: string; titulo: string; grupo: string; C: ComponentType | Lazy
 /** Qué hace cada opción (se ve en su recuadro). */
 const DESCRIPCION: Record<string, string> = {
   vacaciones: "Días de vacaciones ganados, tomados y disponibles de cada empleado (art. 177: 14 días; 18 desde el quinto año)",
+  campanas: "CRM: mensajes por WhatsApp o correo a un grupo de clientes (al día, atrasados, por terminar, sin comprar) e interesados, y quién compró después",
   interesados: "CRM: quien pregunta y todavía no compra, su seguimiento por vendedor (llamadas, WhatsApp, visitas), etapas y conversión",
   ubicaciones: "Estantes, niveles y posiciones de cada almacén: dónde se guarda cada artículo al recibir la compra",
   puesta: "Lo que falta para empezar a vender: empresa, comprobantes, productos, cajas y usuarios",
