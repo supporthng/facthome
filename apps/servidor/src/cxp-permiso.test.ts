@@ -19,6 +19,7 @@ describe("cuentas por pagar", () => {
     expect(permisoDeRuta("GET", "/central/contabilidad/cuentas")).toBe("admin.contabilidad");
     expect(permisoDeRuta("GET", "/central/dgii/606")).toBe("admin.fiscal");
     expect(permisoDeRuta("GET", "/central/nomina/empleados")).toBe("admin.nomina");
+    expect(permisoDeRuta("POST", "/central/crm/interesados")).toBe("admin.crm");
     expect(permisoDeRuta("PUT", "/central/contabilidad/usos/CAJA")).toBe("admin.contabilidad");
     expect(permisoDeRuta("POST", "/central/caja-chica/0190/gastos")).toBe("admin.cajachica");
     expect(permisoDeRuta("POST", "/central/bancos/caja-chica")).toBe("admin.bancos");
