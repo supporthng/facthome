@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { uuidv7 } from "@facthome/compartido";
 import { pool, enTransaccion, ErrorNegocio } from "../db.js";
+import { contabilizar } from "../asientos-auto.js";
 import { registrarLote, revisarLoteEntrada } from "../lotes.js";
 
 /**
@@ -162,6 +163,7 @@ export async function rutasCentralCompras(app: FastifyInstance) {
         [id, b.sucursalId, suc.almacen, b.proveedorId, b.ncfProveedor, b.numeroFactura, b.fechaFactura, b.condicion,
          b.venceEn, subtotal.toFixed(2), itbis.toFixed(2), total.toFixed(2), usuarioId, b.notas],
       );
+      await contabilizar(c, empresaId, "COMPRA", id, usuarioId); // inventario + ITBIS contra proveedores o caja (si no se puede, queda pendiente)
       await c.query(
         `INSERT INTO compra_items (id, compra_id, linea, presentacion_id, cantidad, factor, costo_unitario, itbis, total, en_oferta, costo_regular,
                                    numero_lote, vence_en)

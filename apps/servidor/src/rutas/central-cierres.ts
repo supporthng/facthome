@@ -4,6 +4,7 @@ import { pool, ErrorNegocio } from "../db.js";
 import { sucursalesDe } from "../sesion.js";
 import { reporteTurno } from "./cierre.js";
 import { anularMovimientosDe, cuentaDe, registrarMovimiento } from "./central-bancos.js";
+import { contabilizar } from "../asientos-auto.js";
 
 /**
  * Cierres de caja (administración): todos los turnos con su cuadre, la revisión del supervisor
@@ -133,8 +134,9 @@ export async function rutasCentralCierres(app: FastifyInstance) {
       if (b.cuentaId && b.monto > 0) {
         if ((await cuentaDe(c, empresaId, b.cuentaId)).moneda !== "DOP") throw new ErrorNegocio("El efectivo de la caja se deposita en una cuenta en pesos");
         const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
-        await registrarMovimiento(c, { empresaId, cuentaId: b.cuentaId, fecha: b.fecha && b.fecha <= hoy ? b.fecha : hoy, tipo: "DEPOSITO", monto: b.monto.toFixed(2),
+        const mov = await registrarMovimiento(c, { empresaId, cuentaId: b.cuentaId, fecha: b.fecha && b.fecha <= hoy ? b.fecha : hoy, tipo: "DEPOSITO", monto: b.monto.toFixed(2),
           descripcion: "Depósito del cierre de caja", referencia: b.referencia || null, turnoId: id, usuarioId });
+        await contabilizar(c, empresaId, "BANCO", mov, usuarioId); // banco contra caja
       }
       await c.query("COMMIT");
     } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }

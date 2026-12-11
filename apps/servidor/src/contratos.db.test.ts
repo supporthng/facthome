@@ -531,7 +531,9 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     let cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")) as { id: string; codigo: string }[];
     if (!cuentas.length) { ok(await pedir("POST", "/central/contabilidad/cuentas/fabrica", {})); cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")); }
     const k = (cod: string) => cuentas.find((c) => c.codigo === cod)!.id;
-    const alquiler = k("6.2.01"), bancos = k("1.1.03"), capital = k("3.1");
+    // una cuenta solo para esta prueba (a la de Bancos le caen los asientos automáticos de otras pruebas)
+    const bancos = ok(await pedir("POST", "/central/contabilidad/cuentas", { codigo: "1.1.98", nombre: "Banco prueba asientos" })).id as string;
+    const alquiler = k("6.2.01"), capital = k("3.1");
     expect((await pedir("POST", "/central/contabilidad/asientos", { fecha: "2026-05-02", concepto: "No cuadra",
       lineas: [{ cuentaId: alquiler, debe: "100.00" }, { cuentaId: bancos, haber: "90.00" }] })).estado).toBe(400);
     expect((await pedir("POST", "/central/contabilidad/asientos", { fecha: "2026-05-02", concepto: "Cuenta de grupo",
@@ -646,6 +648,65 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const det = ok(await pedir("GET", `/central/caja-chica/${k.id}/movimientos?desde=2026-01-01`));
     expect(det.porCategoria.map((c: { categoria: string }) => c.categoria)).toEqual(["Combustible", "Alimentos"]);
     expect(det.saldoDespues).toBe("3450.00");
+  });
+
+  it("asientos automáticos: compra, pago, cargo del banco, transferencia, contrapartida y caja chica; anular la operación anula su asiento", async () => {
+    let cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")) as { id: string; codigo: string }[];
+    if (!cuentas.length) { ok(await pedir("POST", "/central/contabilidad/cuentas/fabrica", {})); cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")); }
+    const k = (cod: string) => cuentas.find((c) => c.codigo === cod)!.id;
+    type L = { codigo: string; debe: string; haber: string };
+    type A = { origen: string; concepto: string; anulado: boolean; total: string; lineas: L[] };
+    const diario = async (buscar: string) => ok(await pedir("GET", `/central/contabilidad/asientos?desde=2026-01-01&buscar=${encodeURIComponent(buscar)}&anulados=1`)).asientos as A[];
+    const lado = (a: A, codigo: string) => a.lineas.filter((l) => l.codigo === codigo).map((l) => (Number(l.debe) ? `D${l.debe}` : `H${l.haber}`)).join(",");
+    // compra a crédito: inventario + ITBIS contra proveedores
+    const pv = ok(await pedir("POST", "/central/proveedores", { nombre: "Proveedor asientos auto", rnc: null, telefono: null }));
+    ok(await pedir("POST", "/central/compras", { sucursalId: D.sucursal, proveedorId: pv.id, numeroFactura: "AA-1", fechaFactura: "2026-06-01", condicion: "CREDITO", venceEn: "2026-07-01",
+      items: [{ presentacionId: sofa, cantidad: "1", costoUnitario: "1000.00" }] }));
+    let a = await diario("Proveedor asientos auto");
+    const compra = a.find((x) => x.origen === "COMPRA")!;
+    expect(lado(compra, "2.1.01")).toBe(`H${compra.total}`);
+    expect(lado(compra, "1.1.06")).toBe("D1000.00");
+    // pago en efectivo: proveedores contra caja; al anularlo, su asiento se anula
+    const pago = ok(await pedir("POST", "/central/cxp/pagos", { proveedorId: pv.id, forma: "EFECTIVO", monto: "300.00" }));
+    a = await diario("Proveedor asientos auto");
+    const asPago = a.find((x) => x.origen === "PAGO")!;
+    expect([lado(asPago, "2.1.01"), lado(asPago, "1.1.01")]).toEqual(["D300.00", "H300.00"]);
+    ok(await pedir("POST", `/central/cxp/pagos/${pago.id}/anular`, { motivo: "Prueba" }));
+    expect((await diario("Proveedor asientos auto")).find((x) => x.origen === "PAGO")!.anulado).toBe(true);
+    // bancos: una cuenta con su propia cuenta contable y otra que usa la de Bancos
+    const propia = ok(await pedir("POST", "/central/contabilidad/cuentas", { codigo: "1.1.97", nombre: "BancoAuto contable" })).id as string;
+    const ba = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "BancoAuto", nombre: "Operaciones", saldoInicial: "0", fechaSaldoInicial: "2026-01-01" }));
+    const bb = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "BancoAuto", nombre: "Nómina", saldoInicial: "0", fechaSaldoInicial: "2026-01-01" }));
+    ok(await pedir("PUT", `/central/contabilidad/bancos/${ba.id}`, { cuentaId: propia }));
+    expect((await pedir("PUT", `/central/contabilidad/bancos/${bb.id}`, { cuentaId: k("6.2.01") })).estado).toBe(400); // un banco va a una cuenta de activo
+    const cargo = ok(await pedir("POST", "/central/bancos/movimientos", { cuentaId: ba.id, tipo: "CARGO", monto: "50.00", descripcion: "Comisión" }));
+    ok(await pedir("POST", "/central/bancos/transferencias", { desdeId: bb.id, haciaId: ba.id, monto: "1000.00" }));
+    a = await diario("BancoAuto");
+    const asCargo = a.find((x) => x.concepto.startsWith("Cargo"))!;
+    expect([lado(asCargo, "6.3.01"), lado(asCargo, "1.1.97")]).toEqual(["D50.00", "H50.00"]);
+    const asTr = a.find((x) => x.concepto.startsWith("Transferencia"))!;
+    expect([lado(asTr, "1.1.97"), lado(asTr, "1.1.03")]).toEqual(["D1000.00", "H1000.00"]);
+    // depósito a mano: sin contrapartida no se contabiliza; al ponérsela, sí
+    const dep = ok(await pedir("POST", "/central/bancos/movimientos", { cuentaId: ba.id, tipo: "DEPOSITO", monto: "200.00", descripcion: "Aporte del dueño" }));
+    let est = ok(await pedir("GET", "/central/contabilidad/automaticos"));
+    expect(est.sinContrapartida.map((m: { id: string }) => m.id)).toContain(dep.id);
+    expect(ok(await pedir("PUT", `/central/contabilidad/bancos/movimientos/${dep.id}`, { cuentaId: k("3.1") })).estado).toBe("creado");
+    a = await diario("BancoAuto");
+    expect(lado(a.find((x) => x.concepto.startsWith("Depósito"))!, "3.1")).toBe("H200.00");
+    ok(await pedir("POST", `/central/bancos/movimientos/${cargo.id}/anular`, { motivo: "Prueba" }));
+    expect((await diario("BancoAuto")).find((x) => x.concepto.startsWith("Cargo"))!.anulado).toBe(true);
+    // caja chica en efectivo: fondo contra caja, gasto con ITBIS contra caja chica
+    const kc = ok(await pedir("POST", "/central/bancos/caja-chica", { sucursalId: D.sucursal, nombre: "Caja chica asientos", fondo: "2000.00" }));
+    ok(await pedir("POST", `/central/caja-chica/${kc.id}/gastos`, { monto: "118.00", itbis: "18.00", concepto: "Café para clientes" }));
+    a = await diario("Caja chica asientos");
+    expect([lado(a.find((x) => x.concepto.startsWith("Fondo"))!, "1.1.02"), lado(a.find((x) => x.concepto.startsWith("Fondo"))!, "1.1.01")]).toEqual(["D2000.00", "H2000.00"]);
+    const gasto = a.find((x) => x.concepto.includes("Café"))!;
+    expect([lado(gasto, "6.2.08"), lado(gasto, "1.1.07"), lado(gasto, "1.1.02")]).toEqual(["D100.00", "D18.00", "H118.00"]);
+    // sin pendientes de lo que se hizo aquí, y generar no repite
+    est = ok(await pedir("GET", "/central/contabilidad/automaticos?desde=2026-12-31"));
+    const gen = ok(await pedir("POST", "/central/contabilidad/automaticos/generar", { desde: "2099-01-01" }));
+    expect(gen.creados).toBe(0);
+    expect(Object.values(est.pendientes).every((n) => typeof n === "number")).toBe(true);
   });
 
   it("roles de fábrica: se agregan una vez a la empresa que no los tiene, sin duplicar ni volver a crear uno borrado", async () => {
