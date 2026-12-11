@@ -72,7 +72,9 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [aPlazos, setAPlazos] = useState(false);
   /** Condición de la venta: contado, a crédito (cuenta por cobrar) o financiamiento (plan de cuotas con inicial) */
   const [condicion, setCondicion] = useState<"CONTADO" | "CREDITO" | "FINANCIAMIENTO">("CONTADO");
-  const [pestana, setPestana] = useState<"descuentos" | "financiamiento" | "notas">("descuentos");
+  const [pestana, setPestana] = useState<"descuentos" | "financiamiento" | "entrega" | "notas">("descuentos");
+  // Entrega a domicilio: al facturar queda programada en Entregas (el chofer se asigna allá)
+  const [entrega, setEntrega] = useState<EntregaF | null>(null);
   const [cobrando, setCobrando] = useState(false);
   const [abriendoTurno, setAbriendoTurno] = useState(false);
   const [inicial, setInicial] = useState("");
@@ -98,6 +100,11 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [modo, setModo] = useState<"cobrar" | "enviar">(soloEnviar ? "enviar" : "cobrar");
   const [enviada, setEnviada] = useState("");
   const [notas, setNotas] = useState(duplicarDe?.notas ?? "");
+  // Al elegir el cliente, la entrega toma su dirección y teléfono si todavía están en blanco
+  useEffect(() => {
+    if (!cliente) return;
+    setEntrega((e) => e && { ...e, direccion: e.direccion || cliente.direccion || "", telefono: e.telefono || cliente.telefono || "" });
+  }, [cliente?.id]);
   const [msg, setMsg] = useState("");
   const [guardando, setGuardando] = useState(false);
   const ventaId = useRef(crypto.randomUUID()); // si se reintenta por un corte de red, no se duplica la factura
@@ -295,6 +302,8 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     const sinSeries = validas.find((l) => l.usaSeries && seriesDe(l).length !== n(l.cantidad));
     if (sinSeries) return `${sinSeries.nombre}: escriba ${n(sinSeries.cantidad)} número(s) de serie (lleva ${seriesDe(sinSeries).length}).`;
     if (condicion === "CREDITO" && !cliente) return "La venta a crédito requiere un cliente.";
+    if (entrega && entrega.direccion.trim().length < 5) return "Escriba la dirección de entrega (pestaña Entrega).";
+    if (entrega && (!entrega.fecha || entrega.fecha < hoyLocal())) return "Elija la fecha de entrega: hoy o un día después (pestaña Entrega).";
     if (enviando && t.pideCliente && !cliente?.documento) return "Ese comprobante requiere un cliente con RNC o cédula: elija el cliente o use factura de consumo.";
     if ((enviando || plazosUnico) && aPlazos) {
       if (!cliente) return "La venta con financiamiento requiere un cliente.";
@@ -369,11 +378,12 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         cajaId, clienteId: cliente?.id, tipoDocumento: tipo, notas: notas.trim() || undefined, items: items(), ...general(),
         ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(aPlazos ? { financiamiento: financiamiento() } : {}),
+        ...(entrega ? { entrega: cuerpoEntrega(entrega) } : {}),
       } });
       void borrarBorrador();
-      setEnviada(`Venta #${r.numero} enviada a caja${cajaSel ? ` (${cajaSel.sucursal})` : ""}: la ven todas las cajas en «Por cobrar» y queda en la que la cobre${aPlazos ? `, que cobrará ${contado > 0 ? `${rd(pagaHoy)} (contado + inicial)` : `la inicial de ${rd(pagaHoy)}`}` : ""}.`);
+      setEnviada(`Venta #${r.numero} enviada a caja${cajaSel ? ` (${cajaSel.sucursal})` : ""}: la ven todas las cajas en «Por cobrar» y queda en la que la cobre${aPlazos ? `, que cobrará ${contado > 0 ? `${rd(pagaHoy)} (contado + inicial)` : `la inicial de ${rd(pagaHoy)}`}` : ""}.${entrega ? ` Al cobrarla, la entrega a domicilio queda programada para el ${fechaCorta(entrega.fecha)}.` : ""}`);
       setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
-      setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
+      setLineas([]); setCliente(null); setEntrega(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
       ventaId.current = crypto.randomUUID();
     } catch (e) {
       const m = (e as Error).message;
@@ -391,6 +401,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         cajaId: cajaCobro?.cajaId ?? cajaId, clienteId: cliente?.id, tipoDocumento: tipo, notas: notas.trim() || undefined, ventaId: ventaId.current,
         items: items(), ...general(), ...(hayDescuento ? { motivoDescuento: motivo.trim() } : {}), ...(hayPrecioLibre ? { motivoPrecio: motivoPrecio.trim() } : {}),
         ...(plazosUnico ? { financiamiento: financiamiento() } : {}),
+        ...(entrega ? { entrega: cuerpoEntrega(entrega) } : {}),
         pagos: pagos.map((p) => ({
           formaPago: p.forma, monto: montoDe(p).toFixed(2),
           ...(p.forma === "EFECTIVO" && n(p.recibido) >= montoDe(p) && p.recibido ? { recibido: n(p.recibido).toFixed(2) } : {}),
@@ -555,7 +566,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const cancelar = () => {
     if (lineas.length && !confirm("Se borrará la venta en curso. ¿Continuar?")) return;
     if (!soloEnviar) { onCerrar(); return; }
-    setLineas([]); setCliente(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
+    setLineas([]); setCliente(null); setEntrega(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
     setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setPrev(null);
   };
   const hayPlanes = (planesVenta.datos?.length ?? 0) > 0;
@@ -728,11 +739,13 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           <div className="nv-tabs" role="tablist">
             <button role="tab" aria-selected={pestana === "descuentos"} className={pestana === "descuentos" ? "on" : ""} onClick={() => setPestana("descuentos")}>Descuentos</button>
             {hayPlanes && <button role="tab" aria-selected={pestana === "financiamiento"} className={pestana === "financiamiento" ? "on" : ""} onClick={() => setPestana("financiamiento")}>Financiamiento</button>}
+            <button role="tab" aria-selected={pestana === "entrega"} className={pestana === "entrega" ? "on" : ""} onClick={() => setPestana("entrega")}>Entrega{entrega ? " ✓" : ""}</button>
             <button role="tab" aria-selected={pestana === "notas"} className={pestana === "notas" ? "on" : ""} onClick={() => setPestana("notas")}>Notas</button>
           </div>
           <div className="nv-tab">
             {pestana === "descuentos" && bloqueDescuentos}
             {pestana === "financiamiento" && (aPlazos ? bloquePlazos : <p className="suave">Elija «Financiamiento» en la condición de la venta para armar el plan de cuotas.</p>)}
+            {pestana === "entrega" && <BloqueEntrega e={entrega} cliente={cliente} onCambio={setEntrega} />}
             {pestana === "notas" && bloqueNotas}
           </div>
         </div>
@@ -974,6 +987,45 @@ function CreditoCliente({ c, lista }: { c: ClienteB; lista: { nombre: string; ni
       <div><span>Balance</span><b className={saldo > 0 ? "texto-alerta" : ""}>{rd(saldo)}</b></div>
       <div><span>Disponible</span><b className={limite > 0 && disp <= 0 ? "texto-alerta" : limite > 0 ? "texto-ok" : "suave"}>{limite > 0 ? rd(Math.max(0, disp)) : "—"}</b></div>
       {(c.diasCredito ?? 0) > 0 && <div><span>Plazo</span><b>{c.diasCredito} días</b></div>}
+    </div>
+  );
+}
+
+/** Entrega a domicilio pedida en la venta */
+interface EntregaF { fecha: string; franja: "MANANA" | "TARDE" | "DIA"; direccion: string; referencia: string; telefono: string; instrucciones: string }
+const hoyLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 10);
+const manana = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60e3 + 86400e3).toISOString().slice(0, 10);
+const fechaCorta = (f: string) => new Date(`${f}T12:00:00`).toLocaleDateString("es-DO", { weekday: "long", day: "numeric", month: "long" });
+const cuerpoEntrega = (e: EntregaF) => ({
+  fechaProgramada: e.fecha, franja: e.franja, direccion: e.direccion.trim(),
+  ...(e.referencia.trim() ? { referencia: e.referencia.trim() } : {}), ...(e.telefono.trim() ? { telefono: e.telefono.trim() } : {}),
+  ...(e.instrucciones.trim() ? { instrucciones: e.instrucciones.trim() } : {}),
+});
+
+function BloqueEntrega({ e, cliente, onCambio }: { e: EntregaF | null; cliente: ClienteB | null; onCambio: (e: EntregaF | null) => void }) {
+  const poner = (c: Partial<EntregaF>) => e && onCambio({ ...e, ...c });
+  return (
+    <div className="nv-entrega">
+      <label className="en-linea" style={{ gap: 8 }}>
+        <input type="checkbox" checked={!!e} onChange={(x) => onCambio(x.target.checked
+          ? { fecha: manana(), franja: "DIA", direccion: cliente?.direccion ?? "", referencia: "", telefono: cliente?.telefono ?? "", instrucciones: "" }
+          : null)} />
+        <b>Llevar a domicilio</b>
+        <span className="suave pequeno">Al facturar queda programada en Entregas, con los artículos de la factura. El chofer se asigna allá.</span>
+      </label>
+      {e && (
+        <div className="nv-entrega-campos">
+          <label className="campo"><span>Fecha</span><input type="date" min={hoyLocal()} value={e.fecha} onChange={(x) => poner({ fecha: x.target.value })} /></label>
+          <label className="campo"><span>Horario</span>
+            <select value={e.franja} onChange={(x) => poner({ franja: x.target.value as EntregaF["franja"] })}>
+              <option value="DIA">Todo el día</option><option value="MANANA">Mañana</option><option value="TARDE">Tarde</option>
+            </select></label>
+          <label className="campo"><span>Teléfono de contacto</span><input value={e.telefono} maxLength={30} inputMode="tel" onChange={(x) => poner({ telefono: x.target.value })} /></label>
+          <label className="campo ancho"><span>Dirección de entrega</span><input value={e.direccion} maxLength={300} placeholder="Calle, número, sector, ciudad" onChange={(x) => poner({ direccion: x.target.value })} /></label>
+          <label className="campo ancho"><span>Referencia</span><input value={e.referencia} maxLength={200} placeholder="Cerca de…, casa color…, apto…" onChange={(x) => poner({ referencia: x.target.value })} /></label>
+          <label className="campo ancho"><span>Instrucciones</span><input value={e.instrucciones} maxLength={500} placeholder="Escaleras, armado, retirar el mueble viejo, hora preferida…" onChange={(x) => poner({ instrucciones: x.target.value })} /></label>
+        </div>
+      )}
     </div>
   );
 }

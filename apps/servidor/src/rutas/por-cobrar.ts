@@ -8,6 +8,7 @@ import { Decimal } from "decimal.js";
 import { cotizar, resumen, registrarVenta, exigirSinComprobante } from "./ventas.js";
 import { crearPlanDeVenta, emitirRecibo, partirFinanciado, type LineaVenta, type ProductoFinanciado } from "./venta-plazos.js";
 import { devengarComision } from "./comision.js";
+import { programarEntregaDeVenta, type EntregaVenta } from "../entrega-venta.js";
 
 /**
  * Ventas por cobrar (lado de la caja): las que los vendedores enviaron a la sucursal. No se envían a una caja en particular:
@@ -26,14 +27,16 @@ interface Fila { id: string; numero: string; items: { presentacionId: string; ca
   /** Descuento de toda la factura (RD$), que se reparte entre las líneas */
   descuentoGeneral: string; financiarLineas: number[] | null; minimoAutorizadoPor: string | null;
   /** el comprobante que escogió quien armó la venta (NULL en las enviadas antes: lo escoge la caja) */
-  tipoDocumento: TipoDoc | null; }
+  tipoDocumento: TipoDoc | null;
+  /** entrega a domicilio pedida al armar la venta: se programa al cobrarla */
+  entrega: EntregaVenta | null; }
 type TipoDoc = "E32" | "E31" | "B01" | "B02" | "B14" | "B15" | "B16" | "SIN";
 const COLS = `id, numero::text, items, cliente_id AS "clienteId", notas, motivo_descuento AS "motivoDescuento", creada_por AS "creadaPor", total::text,
   plan_id AS "planId", inicial::text, to_char(primera_cuota,'YYYY-MM-DD') AS "primeraCuota",
   jsonb_build_object('nombre', garante_nombre, 'documento', garante_documento, 'telefono', garante_telefono) AS garante,
   excepciones, excepcion_motivo AS "excepcionMotivo", excepcion_por AS "excepcionPor",
   apartado_id AS "apartadoId", pago_previo::text AS "pagoPrevio", descuento_general::text AS "descuentoGeneral", financiar_lineas AS "financiarLineas", minimo_autorizado_por AS "minimoAutorizadoPor",
-  tipo_documento AS "tipoDocumento"`;
+  tipo_documento AS "tipoDocumento", entrega`;
 
 export async function rutasPorCobrar(app: FastifyInstance) {
   const usuarioDe = (req: unknown) => ((req as { sesionCaja?: { u?: string } }).sesionCaja?.u) ?? null;
@@ -150,6 +153,7 @@ export async function rutasPorCobrar(app: FastifyInstance) {
         ...(f.minimoAutorizadoPor ? { autorizacionMinimo: autorizacionDirecta(f.minimoAutorizadoPor, "Supervisor (al enviar la venta)", "venta.bajo_minimo", cajaId) } : {}), ...(hayDescuento ? { autorizacionDescuento: autorizacion, motivoDescuento: f.motivoDescuento ?? undefined } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!f.excepcionPor });
       const ventaId = (v as { id: string }).id;
+      if (f.entrega && !(v as { duplicada?: boolean }).duplicada) await programarEntregaDeVenta(c, ventaId, f.entrega, usuarioId);
       await c.query("UPDATE ventas_por_cobrar SET estado = 'COBRADA', cerrada_en = now(), cerrada_por = $2, venta_id = $3, caja_id = $4 WHERE id = $1", [id, usuarioId, ventaId, cajaId]);
       if (f.apartadoId) await c.query("UPDATE apartados SET estado = 'COMPLETADO', venta_id = $2, cerrado_en = now(), cerrado_por = $3, venta_por_cobrar_id = NULL WHERE id = $1 AND estado = 'ACTIVO'", [f.apartadoId, ventaId, usuarioId]);
       if (!f.planId) {

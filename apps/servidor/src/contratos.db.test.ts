@@ -344,7 +344,11 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     // (los sofás ya se vendieron en las pruebas anteriores: se usa la mesa de centro)
     const mesa = (await q<{ id: string }>("SELECT pr.id FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE p.empresa_id = $1 AND p.sku = 'SAL004'", [D.empresa]))[0]!.id;
     const items = [{ presentacionId: mesa, cantidad: "1" }];
-    const env = ok(await pedir("POST", "/central/por-cobrar", { cajaId: D.caja1, items }));
+    // con entrega a domicilio: se programa sola cuando la caja la cobra (la fecha no puede estar en el pasado)
+    const manana = new Date(Date.now() - 4 * 3600e3 + 86400e3).toISOString().slice(0, 10);
+    const entrega = { fechaProgramada: manana, franja: "TARDE", direccion: "Calle Inventada 12, Sector Prueba", instrucciones: "Segundo piso" };
+    expect((await pedir("POST", "/central/por-cobrar", { cajaId: D.caja1, items, entrega: { ...entrega, fechaProgramada: "2020-01-01" } })).estado).toBeGreaterThanOrEqual(400);
+    const env = ok(await pedir("POST", "/central/por-cobrar", { cajaId: D.caja1, items, entrega }));
     const ve = async (caja: string) => (ok(await pedir("GET", `/cajas/${caja}/por-cobrar`)) as { id: string }[]).some((x) => x.id === env.id);
     expect(await ve(D.caja1)).toBe(true);
     expect(await ve(D.caja2)).toBe(true);
@@ -356,6 +360,11 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(r.statusCode, r.body).toBeLessThan(300);
     const f = (await q<{ caja: string; venta: string }>("SELECT caja_id::text AS caja, venta_id::text AS venta FROM ventas_por_cobrar WHERE id = $1", [env.id]))[0]!;
     expect(f.caja).toBe(D.caja2);
+    const ent = (await q<{ franja: string; direccion: string; fecha: string; n: string }>(
+      `SELECT e.franja, e.direccion, to_char(e.fecha_programada,'YYYY-MM-DD') AS fecha, (SELECT COUNT(*)::text FROM entrega_items i WHERE i.entrega_id = e.id) AS n
+         FROM entregas e WHERE e.venta_id = $1`, [f.venta]));
+    expect(ent).toHaveLength(1);
+    expect(ent[0]).toMatchObject({ franja: "TARDE", direccion: entrega.direccion, fecha: manana, n: "1" });
     expect((await q<{ c: string }>("SELECT caja_id::text AS c FROM ventas WHERE id = $1", [f.venta]))[0]!.c).toBe(D.caja2);
     // ya cobrada, la otra caja no la ve ni la puede cobrar
     expect(await ve(D.caja1)).toBe(false);
