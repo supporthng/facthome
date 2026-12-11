@@ -654,7 +654,8 @@ async function midoTicket(wc) {
 }
 let anchoTicketMm = 0;
 let papelTicket = '';
-const HOJAS = { carta: [215900, 279400], mediacarta: [139700, 215900], mediacartah: [215900, 139700], matricial: [241300, 279400], matricialmedia: [241300, 139700] };
+// La media carta acostada se imprime en la mitad de arriba de una hoja carta vertical (una página más ancha que alta sale girada)
+const HOJAS = { carta: [215900, 279400], mediacarta: [139700, 215900], mediacartah: [215900, 279400], matricial: [241300, 279400], matricialmedia: [241300, 139700] };
 function opcionesImp(mm, impresora) {
   const o = { silent: true, printBackground: false, margins: { marginType: 'none' } };
   const destino = impresora === undefined ? impCfg.impresora : impresora;

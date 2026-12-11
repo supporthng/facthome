@@ -4,7 +4,7 @@
  */
 export interface FormatoTicket {
   /**
-   * 58 y 80 = rollo térmico (mm); mediacarta = 5½ × 8½ in (vertical); mediacartah = 8½ × 5½ in (acostada); carta = 8½ × 11 in (impresora de hojas, por el driver de Windows);
+   * 58 y 80 = rollo térmico (mm); mediacarta = 5½ × 8½ in (vertical); mediacartah = 8½ × 5½ in acostada, en la mitad de arriba de una hoja carta (así sale derecha en cualquier impresora); carta = 8½ × 11 in (impresora de hojas, por el driver de Windows);
    * matricial = papel continuo de 9½ × 11 in y matricialmedia = continuo de 9½ × 5½ in (impresora de matriz de puntos, p. ej. Epson LX-350).
    */
   papel: "58" | "80" | "mediacarta" | "mediacartah" | "carta" | "matricial" | "matricialmedia";
@@ -38,7 +38,7 @@ export const PAPELES_TICKET: { id: FormatoTicket["papel"]; nombre: string; hoja:
   { id: "80", nombre: "Rollo de 80 mm (el más común)", hoja: false },
   { id: "58", nombre: "Rollo de 58 mm", hoja: false },
   { id: "mediacarta", nombre: "Media carta vertical (5½ × 8½ pulg.)", hoja: true },
-  { id: "mediacartah", nombre: "Media carta acostada (8½ × 5½ pulg.)", hoja: true },
+  { id: "mediacartah", nombre: "Media carta acostada (8½ × 5½ pulg., mitad de una hoja carta)", hoja: true },
   { id: "carta", nombre: "Carta (8½ × 11 pulg.)", hoja: true },
   { id: "matricial", nombre: "Matricial: papel continuo 9½ × 11 pulg. (Epson LX)", hoja: true },
   { id: "matricialmedia", nombre: "Matricial: media página continua 9½ × 5½ pulg. (Epson LX)", hoja: true },
@@ -50,10 +50,12 @@ export const esHoja = (f: Pick<FormatoTicket, "papel">) => f.papel === "carta" |
 export const esMatricial = (f: Pick<FormatoTicket, "papel">) => f.papel === "matricial" || f.papel === "matricialmedia";
 
 /** Tamaño de página para CSS @page y su margen: el rollo no tiene largo fijo; las hojas son de tamaño exacto. */
-export function paginaTicket(f: Pick<FormatoTicket, "papel">) {
+export function paginaTicket(f: Pick<FormatoTicket, "papel">): { size: string; margen: string; corteMm?: number } {
   if (f.papel === "carta") return { size: "215.9mm 279.4mm", margen: "10mm" };
   if (f.papel === "mediacarta") return { size: "139.7mm 215.9mm", margen: "8mm" };
-  if (f.papel === "mediacartah") return { size: "215.9mm 139.7mm", margen: "8mm" };
+  // Media carta acostada: la hoja que entra a la impresora es carta (vertical) y el documento ocupa la mitad de arriba (se corta).
+  // Si se pidiera una página de 8½ × 5½ (más ancha que alta), el navegador y el controlador la giran y sale de lado.
+  if (f.papel === "mediacartah") return { size: "215.9mm 279.4mm", margen: "8mm", corteMm: 139.7 };
   // Continuo de 9½ pulg.: las franjas del tractor (½ pulg. por lado) no se imprimen; quedan unas 8 pulg. (80 columnas) al centro
   if (f.papel === "matricial") return { size: "241.3mm 279.4mm", margen: "6mm 19mm" };
   if (f.papel === "matricialmedia") return { size: "241.3mm 139.7mm", margen: "5mm 19mm" };
