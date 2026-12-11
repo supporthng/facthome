@@ -16,6 +16,7 @@ import { devengarComision } from "./comision.js";
 import { enviarCorreo, correoListo } from "../correo/transporte.js";
 import { marcaDe } from "../correo/envios.js";
 import { correoFactura } from "../correo/plantillas.js";
+import { EntregaVentaSchema, validarEntregaVenta, programarEntregaDeVenta } from "../entrega-venta.js";
 
 /**
  * Facturas (administración): buscar cualquier factura, reimprimirla, modificarla o anularla.
@@ -391,9 +392,12 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       financiamiento: FinanciamientoSchema.optional(),
       /** El comprobante lo escoge quien arma la venta; la caja solo cobra */
       tipoDocumento: z.enum(["E32", "E31", "B01", "B02", "B14", "B15", "B16", "SIN"]).default("E32"),
+      /** Entrega a domicilio: queda programada cuando la caja cobre la venta */
+      entrega: EntregaVentaSchema.optional(),
     }).parse(req.body);
     const ctx = await cajaPermitida(req, b.cajaId);
     await exigirLicenciaParaVender();
+    validarEntregaVenta(b.entrega);
     if (b.tipoDocumento === "SIN") await exigirSinComprobante(b.cajaId);
     // Apartado: el cliente y los productos son los del apartado (las series sí se anotan ahora)
     let pagoPrevio = "0";
@@ -445,10 +449,10 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       const r = await c.query<{ numero: string }>(
         `INSERT INTO ventas_por_cobrar (id, sucursal_id, numero, caja_id, cliente_id, items, total, notas, motivo_descuento, motivo_precio, creada_por,
                                         plan_id, inicial, primera_cuota, garante_nombre, garante_documento, garante_telefono, excepciones, excepcion_motivo, excepcion_por, apartado_id, pago_previo,
-                                        descuento_general, financiar_lineas, minimo_autorizado_por, tipo_documento)
-         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) RETURNING numero::text`,
+                                        descuento_general, financiar_lineas, minimo_autorizado_por, tipo_documento, entrega)
+         VALUES ($1,$2,(SELECT COALESCE(MAX(numero),0)+1 FROM ventas_por_cobrar WHERE sucursal_id = $2),$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26::jsonb) RETURNING numero::text`,
         [id, ctx.sucursalId, b.cajaId, b.clienteId ?? null, JSON.stringify(b.items), (q as { total: string }).total, b.notas ?? null, b.motivoDescuento ?? null, b.motivoPrecio ?? null, usuarioDe(req),
-         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0", fin?.lineas ?? null, minimo.por, b.tipoDocumento]);
+         fin?.planId ?? null, fin?.inicial ?? "0", fin?.primera ?? null, fin?.garante?.nombre ?? null, fin?.garante?.documento ?? null, fin?.garante?.telefono ?? null, fin?.excepciones ?? [], fin?.motivo ?? null, fin?.por ?? null, b.apartadoId ?? null, pagoPrevio, b.descuentoGeneral ?? "0", fin?.lineas ?? null, minimo.por, b.tipoDocumento, b.entrega ? JSON.stringify(b.entrega) : null]);
       if (b.apartadoId) await c.query("UPDATE apartados SET venta_por_cobrar_id = $2 WHERE id = $1 AND venta_por_cobrar_id IS NULL", [b.apartadoId, id]);
       return r.rows[0].numero;
     });
@@ -635,6 +639,8 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
       autorizacionMinimo: z.string().max(2000).optional(),
       /** Venta a plazos en una sola operación (modo «una sola persona»): `pagos` es solo la inicial; el resto queda a crédito con su plan de cuotas */
       financiamiento: FinanciamientoSchema.optional(),
+      /** Entrega a domicilio: al facturar queda programada en Entregas con los artículos de la factura */
+      entrega: EntregaVentaSchema.optional(),
       pagos: z.array(z.object({
         formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA", "CREDITO", "OTRO"]),
         monto: z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido"), recibido: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(), referencia: z.string().max(60).optional(),
@@ -642,6 +648,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
     }).parse(req.body);
     const ctxCaja = await cajaPermitida(req, b.cajaId);
     await exigirLicenciaParaVender();
+    validarEntregaVenta(b.entrega);
     const usuarioId = usuarioDe(req);
     const cz = await aplicarCotizacion(empresaDe(req), b.cotizacionId, b.items);
     b.items = cz.items;
@@ -694,6 +701,7 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
         ? { autorizacionMinimo: autorizacionDirecta(usuarioId, "Administración", "venta.bajo_minimo", b.cajaId) }
         : b.autorizacionMinimo ? { autorizacionMinimo: b.autorizacionMinimo } : {}),
       }, { exigirSeries: true, omitirLimiteCredito: !!plazos?.por });
+      if (b.entrega && !(venta as { duplicada?: boolean }).duplicada) await programarEntregaDeVenta(c, (venta as { id: string }).id, b.entrega, usuarioId);
       if (!plazos) {
         // Comisión de los vendedores de las líneas sobre lo que entró (lo que queda a crédito se comisiona al cobrarlo)
         if (!(venta as { duplicada?: boolean }).duplicada) {
