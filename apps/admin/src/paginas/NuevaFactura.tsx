@@ -554,7 +554,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
                   <label className="campo"><span>Plan</span>
                     <select value={planVenta} onChange={(e) => { setPlanVenta(e.target.value); const p = planesVenta.datos?.find((x) => x.id === e.target.value); if (p && cot && !n(inicial)) setInicial((minimaDe(p, baseFin) || "").toString()); }}>
                       <option value="">Elija el plan…</option>
-                      {(planesVenta.datos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre} · {n(p.interesPct) > 0 ? `${n(p.interesPct)} % de interés` : "sin interés"}</option>)}
+                      {(planesVenta.datos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select></label>
                   {lineas.length > 1 && (
                     <div className="campo"><span>Productos a financiar</span>
