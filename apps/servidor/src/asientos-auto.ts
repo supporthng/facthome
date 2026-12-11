@@ -60,9 +60,9 @@ async function interesDelPago(c: Db, planId: string | null, ventaId: string | nu
 export async function armar(c: Db, empresaId: string, origen: Origen, id: string): Promise<Borrador | null> {
   if (origen === "VENTA" || origen === "CXC" || origen === "CAJA" || origen === "CIERRE") return armarSucursal(c, empresaId, origen, id);
   if (origen === "NOMINA") {
-    const n = (await c.query<{ numero: number; fecha: string; desde: string; hasta: string; cuenta_id: string | null; sucursal_id: string | null; sueldos: string; comisiones: string;
+    const n = (await c.query<{ numero: number; tipo: string; anio: string; fecha: string; desde: string; hasta: string; cuenta_id: string | null; sucursal_id: string | null; sueldos: string; comisiones: string;
       cargas: string; tss: string; isr: string; prestamos: string; otros: string; neto: string }>(
-      `SELECT n.numero, to_char(n.fecha_pago,'YYYY-MM-DD') AS fecha, to_char(n.desde,'DD/MM/YYYY') AS desde, to_char(n.hasta,'DD/MM/YYYY') AS hasta, n.cuenta_id, n.sucursal_id,
+      `SELECT n.numero, n.tipo, to_char(n.hasta,'YYYY') AS anio, to_char(n.fecha_pago,'YYYY-MM-DD') AS fecha, to_char(n.desde,'DD/MM/YYYY') AS desde, to_char(n.hasta,'DD/MM/YYYY') AS hasta, n.cuenta_id, n.sucursal_id,
               SUM(l.salario + l.horas_extra + l.bonos + l.otros_ingresos)::text AS sueldos, SUM(l.comisiones)::text AS comisiones,
               SUM(l.sfs_empleador + l.afp_empleador + l.srl + l.infotep)::text AS cargas,
               SUM(l.sfs + l.afp + l.sfs_empleador + l.afp_empleador + l.srl + l.infotep)::text AS tss, SUM(l.isr)::text AS isr,
@@ -81,7 +81,8 @@ export async function armar(c: Db, empresaId: string, origen: Origen, id: string
       ...(D(n.otros).gt(0) ? [{ uso: "TSS_POR_PAGAR", haber: n.otros, descripcion: "Otros descuentos por entregar" }] : []),
       ...(D(n.neto).gt(0) ? [{ ...de, haber: n.neto, descripcion: "Neto pagado a los empleados" }] : []),
     ];
-    return { fecha: n.fecha, sucursalId: n.sucursal_id, concepto: `Nómina N-${String(n.numero).padStart(4, "0")} del ${n.desde} al ${n.hasta}`, partes };
+    return { fecha: n.fecha, sucursalId: n.sucursal_id, concepto: n.tipo === "REGALIA"
+      ? `Regalía pascual ${n.anio} (N-${String(n.numero).padStart(4, "0")})` : `Nómina N-${String(n.numero).padStart(4, "0")} del ${n.desde} al ${n.hasta}`, partes };
   }
   if (origen === "COMPRA") {
     const k = (await c.query<{ fecha: string; condicion: string; total: string; itbis: string; sucursal_id: string; proveedor: string; numero_factura: string | null; ncf: string | null }>(

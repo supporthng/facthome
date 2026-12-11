@@ -906,4 +906,35 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const n2 = ok(await pedir("POST", "/central/nomina/nominas", { frecuencia: "QUINCENAL", desde: "2026-11-01", hasta: "2026-11-15", fechaPago: "2026-11-15" }));
     ok(await pedir("DELETE", `/central/nomina/nominas/${n2.id}`));
   });
+
+  it("regalía pascual: la doceava parte del año, sin TSS ni ISR, una por año, con tope si se pide, y se paga con su asiento", async () => {
+    const r = ok(await pedir("POST", "/central/nomina/regalia", { anio: 2026, fechaPago: "2026-12-15" }));
+    expect(r.empleados).toBeGreaterThanOrEqual(2);
+    expect((await pedir("POST", "/central/nomina/regalia", { anio: 2026, fechaPago: "2026-12-15" })).estado).toBe(400);
+    let d = ok(await pedir("GET", `/central/nomina/nominas/${r.id}`));
+    expect(d.tipo).toBe("REGALIA");
+    // Luis entró el 10 de noviembre y no tiene nóminas pagadas: 52 días con su salario de 40,000 → 68,383.56 del año → 5,698.63
+    const l = d.lineas.find((x: { empleado: string }) => x.empleado === "Luis Prueba Quincena");
+    expect([l.baseRegalia, l.salario, l.sfs, l.afp, l.isr, l.neto]).toEqual(["68383.56", "5698.63", "0.00", "0.00", "0.00", "5698.63"]);
+    // la empresa puede pagar más
+    ok(await pedir("PUT", `/central/nomina/nominas/${r.id}/lineas/${l.id}`, { monto: "6000" }));
+    d = ok(await pedir("GET", `/central/nomina/nominas/${r.id}`));
+    expect(d.lineas.find((x: { id: string }) => x.id === l.id).neto).toBe("6000.00");
+    // las quincenas de diciembre no chocan con la regalía
+    const qd = ok(await pedir("POST", "/central/nomina/nominas", { frecuencia: "QUINCENAL", desde: "2026-12-01", hasta: "2026-12-15", fechaPago: "2026-12-15" }));
+    ok(await pedir("DELETE", `/central/nomina/nominas/${qd.id}`));
+    ok(await pedir("POST", `/central/nomina/nominas/${r.id}/aprobar`, {}));
+    const pago = ok(await pedir("POST", `/central/nomina/nominas/${r.id}/pagar`, { cuentaId: null }));
+    expect(pago.asiento).toBeGreaterThan(0);
+    const as = (await q<{ id: string }>("SELECT id FROM cont_asientos WHERE origen = 'NOMINA' AND origen_id = $1 AND NOT anulado", [r.id]))[0]!;
+    const a = ok(await pedir("GET", `/central/contabilidad/asientos/${as.id}`));
+    expect(a.concepto).toMatch(/^Regalía pascual 2026/);
+    expect(a.lineas.map((x: { codigo: string }) => x.codigo).sort()).toEqual(["1.1.01", "6.1.01"]);
+    // con tope: cinco salarios mínimos
+    ok(await pedir("POST", `/central/nomina/nominas/${r.id}/anular`, { motivo: "Prueba del tope" }));
+    const t = ok(await pedir("POST", "/central/nomina/regalia", { anio: 2026, fechaPago: "2026-12-15", tope: { salarioMinimo: 1000 } }));
+    const dt = ok(await pedir("GET", `/central/nomina/nominas/${t.id}`));
+    expect(dt.lineas.every((x: { salario: string }) => Number(x.salario) <= 5000)).toBe(true);
+    ok(await pedir("DELETE", `/central/nomina/nominas/${t.id}`));
+  });
 });
