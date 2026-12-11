@@ -412,3 +412,110 @@ export function RecibosCaja({ ajustes, config, onCerrar }: { ajustes: Ajustes; c
     </Modal>
   );
 }
+
+interface ApartadoCaja { id: string; codigo: string; cliente: string; documento: string | null; telefono: string | null; total: string; pagado: string; saldo: string; vence: string; vencido: boolean; enCaja: boolean; conSeries: boolean; productos: string[] }
+
+/** Apartados de la sucursal: recibir abonos y, cuando el cliente se lo lleva, pasarlo a «Por cobrar» para facturarlo */
+export function ApartadosCaja({ ajustes, config, usuarioId, onFacturar, onCerrar }: {
+  ajustes: Ajustes; config: ConfigCaja; usuarioId: string; onFacturar: (porCobrarId: string) => void; onCerrar: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [lista, setLista] = useState<ApartadoCaja[] | null>(null);
+  const [abono, setAbono] = useState<ApartadoCaja | null>(null);
+  const [monto, setMonto] = useState("");
+  const [forma, setForma] = useState<"EFECTIVO" | "TARJETA" | "TRANSFERENCIA">("EFECTIVO");
+  const [recibido, setRecibido] = useState("");
+  const [referencia, setReferencia] = useState("");
+  const [recibo, setRecibo] = useState<(Recibo & { completo?: boolean }) | null>(null);
+  const [msg, setMsg] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const cargar = () => api<ApartadoCaja[]>(ajustes.servidor, `/cajas/${ajustes.cajaId}/apartados${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`)
+    .then((l) => { setLista(l); setMsg(""); }).catch((e) => setMsg((e as Error).message));
+  useEffect(() => { const t = setTimeout(cargar, 250); return () => clearTimeout(t); }, [q, ajustes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const facturar = async (a: ApartadoCaja) => {
+    if (!confirm(`¿${a.cliente} se lleva lo apartado (${a.codigo})? Pasa a «Por cobrar» de contado${Number(a.saldo) > 0 ? ` y se cobran los ${rd(a.saldo)} que faltan` : ""}.`)) return;
+    try {
+      const r = await api<{ id: string }>(ajustes.servidor, `/cajas/${ajustes.cajaId}/apartados/${a.id}/facturar`, { cuerpo: { usuarioId } });
+      onFacturar(r.id);
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  const valor = Number(monto) || 0;
+  const cambio = forma === "EFECTIVO" && Number(recibido) > valor ? Number(recibido) - valor : 0;
+  const abonar = async () => {
+    if (!abono) return;
+    setEnviando(true); setMsg("");
+    try {
+      setRecibo(await api(ajustes.servidor, `/cajas/${ajustes.cajaId}/apartados/${abono.id}/abonos`, {
+        cuerpo: { usuarioId, monto: valor.toFixed(2), formaPago: forma, ...(referencia.trim() ? { referencia: referencia.trim() } : {}),
+          ...(forma === "EFECTIVO" && recibido ? { recibido: Number(recibido).toFixed(2) } : {}) } }));
+    } catch (e) { setMsg((e as Error).message); } finally { setEnviando(false); }
+  };
+
+  if (recibo && abono) {
+    return (
+      <Modal titulo="Recibo del apartado" onCerrar={onCerrar}>
+        {Number(recibo.cambio) > 0 && <div className="resultado-cierre cuadrado">Cambio: {rd(recibo.cambio)}</div>}
+        {recibo.completo && !abono.conSeries && (
+          <div className="nota" style={{ marginBottom: 8 }}>El apartado quedó pagado. Si el cliente se lo lleva ahora:
+            <button className="boton primario chico" style={{ marginLeft: 8 }} onClick={() => facturar({ ...abono, saldo: "0" })}>Pasar a facturar</button></div>
+        )}
+        <ReciboImpreso r={recibo} config={config} onCerrar={onCerrar} />
+      </Modal>
+    );
+  }
+  if (abono) {
+    return (
+      <Modal titulo={`Abono · ${abono.codigo} · ${abono.cliente}`} onCerrar={() => setAbono(null)}>
+        <div className="cuadre-resumen">
+          <div><span>Total</span><b>{rd(abono.total)}</b></div>
+          <div><span>Abonado</span><b>{rd(abono.pagado)}</b></div>
+          <div><span>Falta</span><b>{rd(abono.saldo)}</b></div>
+          <div><span>Vence</span><b className={abono.vencido ? "negativo" : ""}>{abono.vence.split("-").reverse().join("/")}</b></div>
+        </div>
+        <div className="dos-columnas">
+          <label className="campo"><span>Monto del abono</span><input autoFocus className="entrada-media" inputMode="decimal" value={monto} onChange={(e) => setMonto(soloMonto(e.target.value))} placeholder="0.00" /></label>
+          <div className="campo"><span>&nbsp;</span><button className="boton" onClick={() => setMonto(Number(abono.saldo).toFixed(2))}>Lo que falta ({rd(abono.saldo)})</button></div>
+        </div>
+        <div className="chips-categoria">
+          {(["EFECTIVO", "TARJETA", "TRANSFERENCIA"] as const).map((f) => <button key={f} className={"chip" + (forma === f ? " activo" : "")} onClick={() => setForma(f)}>{f[0] + f.slice(1).toLowerCase()}</button>)}
+        </div>
+        {forma === "EFECTIVO" && <label className="campo"><span>Recibido (para el cambio)</span><input className="entrada-media" inputMode="decimal" value={recibido} onChange={(e) => setRecibido(soloMonto(e.target.value))} placeholder={monto || "0.00"} /></label>}
+        {forma !== "EFECTIVO" && <label className="campo"><span>{forma === "TARJETA" ? "Número de aprobación" : "Referencia de la transferencia"}</span><input value={referencia} onChange={(e) => setReferencia(e.target.value)} /></label>}
+        {cambio > 0 && <p>Cambio: <b>{rd(cambio)}</b></p>}
+        {valor > Number(abono.saldo) && <p className="error">El abono no puede pasar de lo que falta.</p>}
+        {msg && <p className="error">{msg}</p>}
+        <button className="boton cobrar" disabled={enviando || valor <= 0 || valor > Number(abono.saldo) || (forma === "EFECTIVO" && !!recibido && Number(recibido) < valor)} onClick={abonar}>
+          {enviando ? "Cobrando…" : `Cobrar ${rd(valor)}`}</button>
+        <button className="enlace" onClick={() => setAbono(null)}>← Apartados</button>
+      </Modal>
+    );
+  }
+  return (
+    <Modal titulo="Apartados" onCerrar={onCerrar} ancho>
+      <label className="campo"><span>Cliente, cédula, teléfono o número de apartado (vacío: todos los activos)</span>
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej. Ana Rodríguez o APA-0012" /></label>
+      {msg && <p className="error">{msg}</p>}
+      {lista && !lista.length && <p className="suave">No hay apartados activos{q.trim() ? " que coincidan" : " en esta sucursal"}.</p>}
+      <div className="cb-lista" style={{ maxHeight: 440 }}>
+        {lista?.map((a) => (
+          <div key={a.id} className="cb-cliente">
+            <div className="cb-cliente-cab">
+              <span><b>{a.cliente}</b><small className="suave"> · {a.codigo}</small><br />
+                <small className="suave">{a.productos.join(", ")}</small></span>
+              <span className="cb-fila-monto"><small className="suave">Falta</small><b>{rd(a.saldo)}</b></span>
+              <span className="fila-acciones" style={{ margin: 0 }}>
+                {a.enCaja ? <small className="suave">Ya está en «Por cobrar»</small> : <>
+                  {Number(a.saldo) > 0 && <button className="boton primario chico" onClick={() => { setAbono(a); setMonto(""); setRecibido(""); setReferencia(""); setForma("EFECTIVO"); setMsg(""); }}>Abonar</button>}
+                  {a.conSeries
+                    ? <small className="suave" title="Tiene productos con número de serie">Lo factura el vendedor</small>
+                    : <button className="boton chico" onClick={() => facturar(a)}>Se lo lleva</button>}
+                </>}
+              </span>
+            </div>
+            <small className={a.vencido ? "texto-alerta" : "suave"}>Total {rd(a.total)} · abonado {rd(a.pagado)} · {a.vencido ? "venció" : "vence"} el {a.vence.split("-").reverse().join("/")}</small>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}

@@ -1035,6 +1035,36 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(uno).toMatchObject({ recibo: recibos[0]!.recibo, copia: true });
   });
 
+  it("caja de cobros: abona a un apartado, lo pasa a «Por cobrar» y se factura sin cobrar otra vez lo abonado", async () => {
+    const silla = (await q<{ id: string }>("SELECT pr.id FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE p.empresa_id = $1 AND p.sku = 'COM002'", [D.empresa]))[0]!.id;
+    const ap = ok(await pedir("POST", "/central/apartados", { sucursalId: D.sucursal, clienteId: cliente(), items: [{ presentacionId: silla, cantidad: "2" }],
+      abono: { monto: "1000.00", formaPago: "EFECTIVO" } }));
+    type Ap = { id: string; codigo: string; saldo: string; productos: string[]; conSeries: boolean };
+    const lista = ok(await pedir("GET", `/cajas/${D.caja1}/apartados?q=${ap.codigo}`)) as Ap[];
+    const a = lista.find((x) => x.id === ap.id)!;
+    expect(a.conSeries).toBe(false);
+    expect(a.productos[0]).toMatch(/^2 × Silla/);
+    const { crearToken } = await import("./sesion.js");
+    const sesion = crearToken({ t: "caja", u: D.admin, e: D.empresa, c: D.caja1, n: "Administrador", p: ["*"] }, 1);
+    const post = (url: string, payload: object) => app.inject({ method: "POST", url, headers: { "x-sesion-caja": sesion }, payload: { usuarioId: D.admin, ...payload } });
+    expect((await post(`/cajas/${D.caja1}/apartados/${ap.id}/abonos`, { monto: "999999.00", formaPago: "EFECTIVO" })).statusCode).toBe(400);
+    const resto = a.saldo;
+    const r = await post(`/cajas/${D.caja1}/apartados/${ap.id}/abonos`, { monto: resto, formaPago: "EFECTIVO", recibido: "20000.00" });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ saldoNuevo: "0.00", completo: true, concepto: `Abono al apartado ${ap.codigo}` });
+    const rec = ok(await pedir("GET", `/cajas/${D.caja1}/recibos/${r.json().reciboId}`));
+    expect(rec).toMatchObject({ tipo: "APARTADO", concepto: `Abono al apartado ${ap.codigo}` });
+    const f = await post(`/cajas/${D.caja1}/apartados/${ap.id}/facturar`, {});
+    expect(f.statusCode).toBe(201);
+    expect((await post(`/cajas/${D.caja1}/apartados/${ap.id}/facturar`, {})).statusCode).toBe(409);
+    const det = ok(await pedir("GET", `/cajas/${D.caja1}/por-cobrar/${f.json().id}`));
+    expect(det.apartado.codigo).toBe(ap.codigo);
+    expect(Number(det.apartado.pagado)).toBe(Number(det.total));
+    const v = await app.inject({ method: "POST", url: `/cajas/${D.caja1}/por-cobrar/${f.json().id}/cobrar`, headers: { "x-sesion-caja": sesion }, payload: { pagos: [] } });
+    expect(v.statusCode, v.body).toBeLessThan(300);
+    expect((await q<{ estado: string }>("SELECT estado FROM apartados WHERE id = $1", [ap.id]))[0]!.estado).toBe("COMPLETADO");
+  });
+
   it("CRM: interesado con su seguimiento, etapas, «para hoy», enlace con el cliente y el embudo", async () => {
     const i = ok(await pedir("POST", "/central/crm/interesados", { nombre: "Rosa Prueba CRM", telefono: "809-555-0101", interes: "Juego de comedor de 6 sillas",
       montoEstimado: "45000", formaPago: "CREDITO", origen: "WHATSAPP", proximoContacto: new Date(Date.now() - 3600e3).toISOString() }));
