@@ -10,7 +10,7 @@ import { correoEstadoContrato } from "../correo/plantillas.js";
 import { armarCuotas, rebajarCuotas, type Frecuencia } from "./credito-plan.js";
 import { aplicarAbono } from "./cxc-aplicar.js";
 import { emitirRecibo } from "./venta-plazos.js";
-import { codigoContrato, estadoContrato, facturasContrato, ligarFacturas, pagadoContrato, siguienteNumeroContrato, type ContratoBase } from "./contrato.js";
+import { cargarMoraContrato, codigoContrato, estadoContrato, facturasContrato, ligarFacturas, pagadoContrato, siguienteNumeroContrato, type ContratoBase } from "./contrato.js";
 
 /**
  * Crédito a plazos: planes predefinidos, plan de cuotas de un cliente (de una factura o de su deuda actual), interés fijo y mora.
@@ -403,17 +403,8 @@ export async function rutasCentralCxcPlanes(app: FastifyInstance) {
     return p;
   };
   /** Carga la mora acumulada del contrato a su factura (queda registrada por cuota para no cobrarla dos veces). Devuelve lo cargado. */
-  const cargarMora = async (c: Tx, p: ContratoBase & { numero: number }, empresaId: string, usuarioId: string) => {
-    const e = (await estadoContrato(c, p, hoyRD())).calendario.filter((y) => new Decimal(y.moraPorCobrar).gt(0));
-    const total = e.reduce((a, x) => a.plus(x.moraPorCobrar), new Decimal(0));
-    if (total.lte(0)) return total;
-    for (const x of e) await c.query("UPDATE cxc_cuotas SET mora_cobrada = mora_cobrada + $3 WHERE plan_id = $1 AND numero = $2", [p.id, x.numero, x.moraPorCobrar]);
-    await c.query(
-      `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por, venta_id, plan_id)
-       VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5,$7,$8)`,
-      [uuidv7(), await sucursalDe(c, empresaId), p.cliente_id, total.toFixed(2), usuarioId, `Mora del contrato ${codigoContrato(p.numero)} (${e.map((y) => `cuota ${y.numero}`).join(", ")})`, p.venta_id, p.id]);
-    return total;
-  };
+  const cargarMora = async (c: Tx, p: ContratoBase & { numero: number }, empresaId: string, usuarioId: string) =>
+    cargarMoraContrato(c, p, await sucursalDe(c, empresaId), usuarioId);
 
   app.post("/central/cxc/:clienteId/planes/:id/mora", async (req, rep) => {
     const { clienteId, id } = z.object({ clienteId: uuid, id: uuid }).parse(req.params);

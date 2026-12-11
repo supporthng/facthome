@@ -44,8 +44,8 @@ export function TamanoPantalla() {
 }
 import { ClientesCaja } from "./Clientes";
 import { TurnoCaja } from "./Turno";
-import { AbonoCliente, MovimientosCaja, PagoFactura } from "./Caja";
-import { CobrosCaja } from "./Cobros";
+import { AbonoCliente, MovimientosCaja, PagoFactura, type PagoContrato } from "./Caja";
+import { CobrosCaja, EstadoCuenta } from "./Cobros";
 import { Facturas, Pausadas, PinSupervisor, PrecioVariable, type Aprobacion, type VentaPausada } from "./Operaciones";
 import { AbrirGaveta, AjustesTerminal, CambiarPrecio, ConfirmarCancelar, Cotizacion as CotizacionImpresa, DescuentoVenta, Existencias, NotaVenta, repartir } from "./Herramientas";
 import type { MetodoPago } from "./Cobro";
@@ -66,7 +66,7 @@ interface Linea {
 }
 
 type Modal = null | "precio" | "buscar" | "cliente" | "cobro" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
-  | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura" | "abono";
+  | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura" | "abono" | "estadoCuenta";
 
 /**
  * Pantalla de venta. Todo lo que pasa mientras se escanea ocurre en memoria:
@@ -80,7 +80,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   /** Mueblería: la caja no vende productos; solo cobra lo que envían los vendedores y recibe cuotas y abonos */
   const soloCobros = config.tipoNegocio === "MUEBLERIA";
   const [porCobrarId, setPorCobrarId] = useState<string | null>(null);
-  const [abono, setAbono] = useState<{ cliente: { id: string; nombre: string }; ventaId: string | null } | null>(null);
+  const [abono, setAbono] = useState<{ cliente: { id: string; nombre: string }; ventaId: string | null; contrato?: PagoContrato } | null>(null);
+  const [clienteCuenta, setClienteCuenta] = useState<{ id: string; nombre: string } | null>(null);
   // Mueblería: colecciones de cada producto, para buscarlas en la caja (solo ese tipo de negocio las pide)
   const [colecciones, setColecciones] = useState<Record<string, string>>({});
   const cargarColecciones = useCallback(() => {
@@ -629,7 +630,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         <>
           <CobrosCaja ajustes={ajustes} activo={!modal}
             onCobrarVenta={(id) => { setPorCobrarId(id); setModal("porCobrar"); }}
-            onAbono={(cliente, ventaId) => { setAbono({ cliente, ventaId }); setModal("abono"); }} />
+            onAbono={(cliente, ventaId, contrato) => { setAbono({ cliente, ventaId, contrato }); setModal("abono"); }}
+            onEstadoCuenta={(c) => { setClienteCuenta(c); setModal("estadoCuenta"); }} />
           <footer className="pv-funciones" aria-label="Funciones">
             <BotonFuncion tono="azul" icono="salidaEfectivo" texto="Salida de efectivo" tecla="Alt+S" onClick={() => setModal("salida")} />
             <BotonFuncion tono="azul" icono="devolucion" texto="Facturas y devolución" tecla="F9" onClick={() => setModal("facturasPin")} />
@@ -866,8 +868,9 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         </Modal>
       )}
       {modal === "pagoFactura" && <PagoFactura ajustes={ajustes} config={config} onCerrar={() => setModal(null)} />}
+      {modal === "estadoCuenta" && clienteCuenta && <EstadoCuenta ajustes={ajustes} config={config} cliente={clienteCuenta} onCerrar={() => { setClienteCuenta(null); setModal(null); }} />}
       {modal === "abono" && abono && (
-        <AbonoCliente ajustes={ajustes} config={config} cliente={abono.cliente} ventaInicial={abono.ventaId}
+        <AbonoCliente ajustes={ajustes} config={config} cliente={abono.cliente} ventaInicial={abono.ventaId} contrato={abono.contrato}
           onVolver={() => { setAbono(null); setModal(null); }} onCerrar={() => { setAbono(null); setModal(null); }} />
       )}
       {modal === "consulta" && catalogo && (

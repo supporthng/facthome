@@ -178,15 +178,19 @@ interface Recibo {
   recibo: string; cliente: { nombre: string; documento: string | null }; saldoAnterior: string; abono: string; saldoNuevo: string;
   formaPago: string; referencia: string | null; cambio: string; cajero: string; fecha: string;
   aplicaciones?: { ventaId: string | null; factura: number | null; documento: string | null; aplicado: string; pendiente: string | null }[];
+  contrato?: string | null; mora?: string;
 }
 
-export function AbonoCliente({ ajustes, config, cliente, ventaInicial, onVolver, onCerrar }: {
-  ajustes: Ajustes; config?: ConfigCaja; cliente: { id: string; nombre: string }; ventaInicial?: string | null; onVolver: () => void; onCerrar: () => void;
+/** Pago a un contrato desde la caja de cobros: lo atrasado más la mora (que se carga en el mismo pago) o la próxima cuota */
+export interface PagoContrato { planId: string; codigo: string; monto: string; mora: string; detalle: string }
+
+export function AbonoCliente({ ajustes, config, cliente, ventaInicial, contrato, onVolver, onCerrar }: {
+  ajustes: Ajustes; config?: ConfigCaja; cliente: { id: string; nombre: string }; ventaInicial?: string | null; contrato?: PagoContrato | null; onVolver: () => void; onCerrar: () => void;
 }) {
   const [aplicar, setAplicar] = useState<"CUENTA" | "FACTURA">(ventaInicial ? "FACTURA" : "CUENTA");
   const [ventaId, setVentaId] = useState(ventaInicial ?? "");
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
-  const [monto, setMonto] = useState("");
+  const [monto, setMonto] = useState(contrato ? Number(contrato.monto).toFixed(2) : "");
   const [forma, setForma] = useState<"EFECTIVO" | "TARJETA" | "TRANSFERENCIA">("EFECTIVO");
   const [recibido, setRecibido] = useState("");
   const [referencia, setReferencia] = useState("");
@@ -202,11 +206,12 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, onVolver,
   }, [cliente.id]);
   const facturas = cuenta?.facturas ?? [];
   const elegida = facturas.find((f) => f.ventaId === ventaId);
-  const tope = aplicar === "FACTURA" ? Number(elegida?.pendiente ?? 0) : Number(cuenta?.saldo ?? 0);
+  // Al contrato: la mora aún no está en el saldo (se carga al cobrar), así que el tope la incluye
+  const tope = contrato ? Number(cuenta?.saldo ?? 0) + Number(contrato.mora) : aplicar === "FACTURA" ? Number(elegida?.pendiente ?? 0) : Number(cuenta?.saldo ?? 0);
 
   const valor = Number(monto) || 0;
   const cambio = forma === "EFECTIVO" && Number(recibido) > valor ? Number(recibido) - valor : 0;
-  const valido = valor > 0 && valor <= tope && (aplicar === "CUENTA" || !!elegida) && (forma !== "TARJETA" || /^[A-Za-z0-9-]{4,}$/.test(referencia))
+  const valido = valor > 0 && valor <= tope + 0.001 && (!!contrato || aplicar === "CUENTA" || !!elegida) && (forma !== "TARJETA" || /^[A-Za-z0-9-]{4,}$/.test(referencia))
     && (forma !== "EFECTIVO" || !recibido || Number(recibido) >= valor);
 
   const cobrar = async () => {
@@ -214,7 +219,7 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, onVolver,
     try {
       setRecibo(await api<Recibo>(ajustes.servidor, `/cajas/${ajustes.cajaId}/clientes/${cliente.id}/abonos`, {
         cuerpo: { monto: valor.toFixed(2), formaPago: forma, referencia: referencia || undefined, recibido: forma === "EFECTIVO" && recibido ? Number(recibido).toFixed(2) : undefined,
-          modo: aplicar, ...(aplicar === "FACTURA" ? { ventaId } : {}) },
+          ...(contrato ? { modo: "CONTRATO", planId: contrato.planId, cargarMora: Number(contrato.mora) > 0 } : { modo: aplicar, ...(aplicar === "FACTURA" ? { ventaId } : {}) }) },
       }));
     } catch (e) { setMsg((e as Error).message); } finally { setEnviando(false); }
   };
@@ -250,7 +255,13 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, onVolver,
           )}
           {Number(cuenta.saldo) <= 0 ? <p className="suave">Este cliente no debe nada.</p> : (
             <>
-              {facturas.length > 0 && (
+              {contrato && (
+                <div className="nota" style={{ margin: "8px 0" }}>
+                  <b>Contrato {contrato.codigo}</b> · {contrato.detalle}
+                  {Number(contrato.mora) > 0 && <div>Incluye mora de {rd(contrato.mora)}: se carga a la cuenta en este mismo pago.</div>}
+                </div>
+              )}
+              {!contrato && facturas.length > 0 && (
                 <>
                   <div className="chips-categoria">
                     <button className={"chip" + (aplicar === "CUENTA" ? " activo" : "")} onClick={() => setAplicar("CUENTA")}>A la cuenta (más antigua primero)</button>
@@ -277,7 +288,7 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, onVolver,
                 <label className="campo"><span>Monto del pago</span>
                   <input autoFocus className="entrada-media" inputMode="decimal" value={monto} onChange={(e) => setMonto(soloMonto(e.target.value))} placeholder="0.00" aria-label="Monto del abono" />
                 </label>
-                <div className="campo"><span>&nbsp;</span><button className="boton" onClick={() => setMonto(tope.toFixed(2))}>{aplicar === "FACTURA" ? `Paga la factura (${rd(tope)})` : `Paga todo (${rd(cuenta.saldo)})`}</button></div>
+                <div className="campo"><span>&nbsp;</span><button className="boton" onClick={() => setMonto(contrato ? Number(contrato.monto).toFixed(2) : tope.toFixed(2))}>{contrato ? `Lo indicado (${rd(contrato.monto)})` : aplicar === "FACTURA" ? `Paga la factura (${rd(tope)})` : `Paga todo (${rd(cuenta.saldo)})`}</button></div>
               </div>
               <div className="chips-categoria">
                 {(["EFECTIVO", "TARJETA", "TRANSFERENCIA"] as const).map((f) => (
@@ -311,6 +322,8 @@ function ReciboImpreso({ r, config, onCerrar }: { r: Recibo; config?: ConfigCaja
         <div className="t-fila"><span>Fecha</span><span>{fechaHora(r.fecha)}</span></div>
         <div className="t-fila"><span>Cliente</span><span>{r.cliente.nombre}</span></div>
         {r.cliente.documento && <div className="t-fila"><span>Documento</span><span>{r.cliente.documento}</span></div>}
+        {r.contrato && <div className="t-fila"><span>Contrato</span><span>{r.contrato}</span></div>}
+        {Number(r.mora ?? 0) > 0 && <div className="t-fila"><span>Incluye mora</span><span>{rd(r.mora!)}</span></div>}
         <div className="t-linea" />
         {r.aplicaciones && r.aplicaciones.length > 0 && (
           <>

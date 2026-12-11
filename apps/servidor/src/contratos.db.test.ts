@@ -966,4 +966,35 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(a.concepto).toMatch(/^Liquidación de Marta/);
     expect(a.lineas.find((x: { codigo: string }) => x.codigo === "6.1.05").debe).toBe("190935.80");
   });
+
+  it("caja de cobros: busca por contrato o teléfono, cobra lo atrasado con su mora y da el estado de cuenta", async () => {
+    const mesa = (await q<{ id: string }>("SELECT pr.id FROM presentaciones pr JOIN productos p ON p.id = pr.producto_id WHERE p.empresa_id = $1 AND p.sku = 'SAL004'", [D.empresa]))[0]!.id;
+    const v = await venderAPlazos(plan3, "2000.00", "1", mesa);
+    const plan = (await q<{ id: string; numero: number }>("SELECT id, numero FROM cxc_planes WHERE venta_id = $1", [v.ventaId]))[0]!;
+    const codigo = `CON-${String(plan.numero).padStart(4, "0")}`;
+    // la primera cuota venció hace 20 días (5 de gracia): ya lleva mora
+    await q("UPDATE cxc_cuotas SET vence = (now() AT TIME ZONE 'America/Santo_Domingo')::date - 20 WHERE plan_id = $1 AND numero = 1", [plan.id]);
+    type K = { id: string; contrato: string; vencidas: number; vencido: string; mora: string; proxima: { numero: number } | null };
+    const buscar = async (texto: string) => ok(await pedir("GET", `/cajas/${D.caja1}/cxc/buscar?q=${encodeURIComponent(texto)}`)) as { clienteId: string; contratos: K[] }[];
+    const k = (await buscar(codigo)).find((c) => c.clienteId === cliente())!.contratos.find((c) => c.id === plan.id)!;
+    expect(k.contrato).toBe(codigo);
+    expect(k.vencidas).toBe(1);
+    expect(Number(k.mora)).toBeGreaterThan(0);
+    expect((await buscar("809-555-0101")).some((c) => c.clienteId === cliente())).toBe(true);
+    const { crearToken } = await import("./sesion.js");
+    const sesion = crearToken({ t: "caja", u: D.admin, e: D.empresa, c: D.caja1, n: "Administrador", p: ["*"] }, 1);
+    const monto = (Number(k.vencido) + Number(k.mora)).toFixed(2);
+    const r = await app.inject({ method: "POST", url: `/cajas/${D.caja1}/clientes/${cliente()}/abonos`, headers: { "x-sesion-caja": sesion },
+      payload: { usuarioId: D.admin, monto, formaPago: "EFECTIVO", modo: "CONTRATO", planId: plan.id, cargarMora: true } });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ contrato: codigo, mora: k.mora, abono: monto });
+    const despues = (await buscar(codigo)).find((c) => c.clienteId === cliente())!.contratos.find((c) => c.id === plan.id)!;
+    expect(despues.vencidas).toBe(0);
+    expect(despues.mora).toBe("0.00");
+    expect(despues.proxima?.numero).toBe(2);
+    const ec = ok(await pedir("GET", `/cajas/${D.caja1}/clientes/${cliente()}/estado-cuenta`));
+    const enEstado = ec.contratos.find((c: { id: string }) => c.id === plan.id);
+    expect(enEstado.calendario[0].estado).toBe("PAGADA");
+    expect(ec.pagos.length).toBeGreaterThan(0);
+  });
 });
