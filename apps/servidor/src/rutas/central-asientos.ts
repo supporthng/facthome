@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Decimal } from "decimal.js";
 import { pool, ErrorNegocio } from "../db.js";
 import { crearAsiento, reemplazarAsiento, saldoSegun } from "../asientos.js";
+import { contabilizarEmpresa } from "../asientos-auto.js";
 
 /**
  * Contabilidad › Libro diario y libro mayor (permiso «admin.contabilidad»).
@@ -49,6 +50,7 @@ export async function rutasCentralAsientos(app: FastifyInstance) {
     const q = z.object({ desde: fechaZ.optional(), hasta: fechaZ.optional(), buscar: z.string().max(100).optional(), anulados: z.enum(["1"]).optional() }).parse(req.query);
     const hasta = q.hasta ?? hoyRD();
     const desde = q.desde ?? hasta.slice(0, 8) + "01";
+    await contabilizarEmpresa(empresaDe(req), 100); // lo que haya llegado de las sucursales
     const lista = await asientos(empresaDe(req), { desde, hasta, buscar: q.buscar, anulados: !!q.anulados });
     const vivos = lista.filter((a) => !a.anulado);
     return { desde, hasta, asientos: lista, total: vivos.reduce((s, a) => s.plus(a.total), new Decimal(0)).toFixed(2), cantidad: vivos.length };
@@ -110,6 +112,7 @@ export async function rutasCentralAsientos(app: FastifyInstance) {
   app.get("/central/contabilidad/mayor", async (req) => {
     const q = z.object({ cuentaId: uuid, desde: fechaZ.optional(), hasta: fechaZ.optional() }).parse(req.query);
     const empresaId = empresaDe(req);
+    await contabilizarEmpresa(empresaId, 100);
     const hasta = q.hasta ?? hoyRD();
     const desde = q.desde ?? hasta.slice(0, 5) + "01-01";
     const k = (await pool.query<{ id: string; codigo: string; nombre: string; tipo: string; naturaleza: string; detalle: boolean }>(

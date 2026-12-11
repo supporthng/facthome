@@ -8,9 +8,9 @@ export type Naturaleza = "DEUDORA" | "ACREEDORA";
 
 /** Las claves que usan los asientos automáticos para encontrar su cuenta */
 export const USOS: { uso: string; nombre: string; tipo: TipoCuenta }[] = [
-  { uso: "CAJA", nombre: "Efectivo de las cajas (ventas y cobros al contado)", tipo: "ACTIVO" },
+  { uso: "CAJA", nombre: "Efectivo de las cajas (ventas y cobros en efectivo)", tipo: "ACTIVO" },
   { uso: "CAJA_CHICA", nombre: "Caja chica", tipo: "ACTIVO" },
-  { uso: "BANCOS", nombre: "Bancos (si la cuenta bancaria no tiene una propia)", tipo: "ACTIVO" },
+  { uso: "BANCOS", nombre: "Bancos (cobros con tarjeta o transferencia, y las cuentas bancarias sin cuenta propia)", tipo: "ACTIVO" },
   { uso: "CXC", nombre: "Cuentas por cobrar a clientes (ventas a crédito)", tipo: "ACTIVO" },
   { uso: "INVENTARIO", nombre: "Inventario de mercancía", tipo: "ACTIVO" },
   { uso: "ITBIS_ADELANTADO", nombre: "ITBIS pagado en compras", tipo: "ACTIVO" },
@@ -28,6 +28,7 @@ export const USOS: { uso: string; nombre: string; tipo: TipoCuenta }[] = [
   { uso: "GASTOS_CAJA_CHICA", nombre: "Gastos pagados con caja chica o en la caja", tipo: "GASTO" },
   { uso: "COMISIONES_BANCARIAS", nombre: "Comisiones y cargos del banco", tipo: "GASTO" },
   { uso: "DIFERENCIA_CAJA", nombre: "Faltantes y sobrantes de caja", tipo: "GASTO" },
+  { uso: "INCOBRABLES", nombre: "Rebajas a clientes y cuentas incobrables (ajustes que bajan la deuda)", tipo: "GASTO" },
 ];
 
 /** [código, nombre, uso?, naturaleza si va al revés de su tipo?] */
@@ -98,7 +99,7 @@ const FILAS: Fila[] = [
   ["6.3.02", "Intereses pagados"],
   ["6.4", "Otros gastos"],
   ["6.4.01", "Faltantes y sobrantes de caja", "DIFERENCIA_CAJA"],
-  ["6.4.02", "Cuentas incobrables"],
+  ["6.4.02", "Cuentas incobrables", "INCOBRABLES"],
 ];
 
 const TIPO_RAIZ: Record<string, TipoCuenta> = { "1": "ACTIVO", "2": "PASIVO", "3": "CAPITAL", "4": "INGRESO", "5": "COSTO", "6": "GASTO" };

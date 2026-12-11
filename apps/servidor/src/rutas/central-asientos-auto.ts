@@ -2,10 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { pool, ErrorNegocio } from "../db.js";
 import { USOS } from "../catalogo-fabrica.js";
-import { ORIGENES, contabilizar, contabilizarAparte, sinAsiento, type Origen } from "../asientos-auto.js";
+import { ORIGENES, ORIGENES_SUCURSAL, contabilizar, contabilizarAparte, contabilizarEmpresa, sinAsiento, type Origen } from "../asientos-auto.js";
 
 /**
- * Contabilidad › Asientos automáticos (permiso «admin.contabilidad»): qué falta para que salgan solos, cuántas operaciones
+ * Contabilidad › Asientos automáticos (permiso «admin.contabilidad»): la fecha de inicio, qué falta para que salgan solos, cuántas operaciones
  * no tienen asiento todavía (y generarlos), la cuenta contable de cada cuenta bancaria y la contrapartida de los
  * depósitos, retiros y ajustes de banco anotados a mano.
  */
@@ -26,8 +26,10 @@ export async function rutasCentralAsientosAuto(app: FastifyInstance) {
   };
 
   app.get("/central/contabilidad/automaticos", async (req) => {
-    const { desde } = z.object({ desde: fechaZ.default("2000-01-01") }).parse(req.query);
     const empresaId = empresaDe(req);
+    await contabilizarEmpresa(empresaId, 200); // lo que haya llegado de las sucursales (en Vercel no hay tarea de fondo)
+    const inicio = (await pool.query<{ desde: string | null }>("SELECT to_char(contabilidad_desde,'YYYY-MM-DD') AS desde FROM empresas WHERE id = $1", [empresaId])).rows[0]?.desde ?? null;
+    const { desde } = z.object({ desde: fechaZ.default(inicio ?? "2000-01-01") }).parse(req.query);
     const asignados = new Set((await pool.query<{ uso: string }>("SELECT uso FROM cont_cuentas WHERE empresa_id = $1 AND uso IS NOT NULL", [empresaId])).rows.map((r) => r.uso));
     const hayCatalogo = !!(await pool.query("SELECT 1 FROM cont_cuentas WHERE empresa_id = $1 LIMIT 1", [empresaId])).rowCount;
     const pendientes: Record<string, number> = {};
@@ -41,13 +43,26 @@ export async function rutasCentralAsientosAuto(app: FastifyInstance) {
         WHERE m.empresa_id = $1 AND m.fecha >= $2 AND NOT m.anulado AND m.tipo IN ('DEPOSITO','RETIRO','AJUSTE')
           AND m.turno_id IS NULL AND m.cxp_pago_id IS NULL AND m.caja_chica_mov_id IS NULL AND m.contrapartida_id IS NULL
         ORDER BY m.fecha DESC, m.creado_en DESC LIMIT 200`, [empresaId, desde])).rows;
-    return { hayCatalogo, usosFaltantes: USOS.filter((u) => !asignados.has(u.uso)).map((u) => u.nombre), pendientes, bancos, sinContrapartida };
+    return { hayCatalogo, inicio, origenesSucursal: ORIGENES_SUCURSAL, usosFaltantes: USOS.filter((u) => !asignados.has(u.uso)).map((u) => u.nombre), pendientes, bancos, sinContrapartida };
+  });
+
+  /**
+   * Fecha de inicio de la contabilidad: desde ella se contabilizan solas las ventas, cobros, gastos de caja y cierres que llegan de las
+   * sucursales (null: no se contabilizan). Lo de antes se registra con el asiento de apertura.
+   */
+  app.put("/central/contabilidad/inicio", async (req) => {
+    const { desde } = z.object({ desde: fechaZ.nullable() }).parse(req.body);
+    const empresaId = empresaDe(req);
+    if (desde && !(await pool.query("SELECT 1 FROM cont_cuentas WHERE empresa_id = $1 LIMIT 1", [empresaId])).rowCount) throw new ErrorNegocio("Primero cargue el catálogo de cuentas");
+    await pool.query("UPDATE empresas SET contabilidad_desde = $2 WHERE id = $1", [empresaId, desde]);
+    return { ok: true, asientos: desde ? await contabilizarEmpresa(empresaId, 300) : 0 };
   });
 
   /** Genera los asientos que faltan (desde una fecha), cada operación en su propia transacción */
   app.post("/central/contabilidad/automaticos/generar", async (req) => {
-    const { desde } = z.object({ desde: fechaZ.default("2000-01-01") }).parse(req.body ?? {});
     const empresaId = empresaDe(req), usuarioId = usuarioDe(req);
+    const inicio = (await pool.query<{ desde: string | null }>("SELECT to_char(contabilidad_desde,'YYYY-MM-DD') AS desde FROM empresas WHERE id = $1", [empresaId])).rows[0]?.desde ?? null;
+    const { desde } = z.object({ desde: fechaZ.default(inicio ?? "2000-01-01") }).parse(req.body ?? {});
     let creados = 0;
     const fallidos: { origen: Origen; id: string; fecha: string; motivo: string }[] = [];
     for (const o of ORIGENES) {
