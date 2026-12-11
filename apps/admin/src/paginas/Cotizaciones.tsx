@@ -29,7 +29,8 @@ const codigo = (n: number) => `COT-${String(n).padStart(4, "0")}`;
 const sumarDias = (iso: string, d: number) => { const f = new Date(iso + "T12:00:00"); f.setDate(f.getDate() + d); return f.toISOString().slice(0, 10); };
 const fechaCorta = (f: string) => new Date(f + "T12:00:00").toLocaleDateString("es-DO");
 
-export function Cotizaciones() {
+/** `soloEnviar`: abierta desde Vender (vendedor): la cotización aceptada se envía a caja en vez de cobrarse aquí */
+export function Cotizaciones({ soloEnviar = false }: { soloEnviar?: boolean } = {}) {
   const [estado, setEstado] = useState("");
   const [q, setQ] = useState("");
   const [recarga, setRecarga] = useState(0);
@@ -38,7 +39,7 @@ export function Cotizaciones() {
   const lista = useDatos<Fila[]>(`/central/cotizaciones?${new URLSearchParams({ ...(estado ? { estado } : {}), ...(q.trim() ? { q: q.trim() } : {}) })}`, [recarga]);
   const edita = puede("admin.cotizaciones");
 
-  if (abierta) return <Editor key={abierta + (copia ? "-copia" : "")} id={abierta === "nueva" ? null : abierta} copia={abierta === "nueva" ? copia ?? undefined : undefined}
+  if (abierta) return <Editor soloEnviar={soloEnviar} key={abierta + (copia ? "-copia" : "")} id={abierta === "nueva" ? null : abierta} copia={abierta === "nueva" ? copia ?? undefined : undefined}
     onCerrar={() => { setAbierta(null); setCopia(null); setRecarga((x) => x + 1); }}
     onDuplicar={(c) => { setCopia(c); setAbierta("nueva"); }} />;
   return (
@@ -77,7 +78,7 @@ export function Cotizaciones() {
 /** Datos con los que nace una cotización duplicada (los precios se vuelven a leer: valen los de hoy) */
 interface Copia { cab: { clienteId: string | null; clienteNombre: string; clienteDocumento: string; clienteCorreo: string; clienteTelefono: string; notas: string; condiciones: string }; lineas: LineaC[]; dias: number; de: string }
 
-function Editor({ id, onCerrar, copia, onDuplicar }: { id: string | null; onCerrar: () => void; copia?: Copia; onDuplicar: (c: Copia) => void }) {
+function Editor({ id, onCerrar, copia, onDuplicar, soloEnviar = false }: { id: string | null; onCerrar: () => void; copia?: Copia; onDuplicar: (c: Copia) => void; soloEnviar?: boolean }) {
   const { productos } = useCatalogo();
   const edita = puede("admin.cotizaciones");
   const det = useDatos<Detalle>(id ? `/central/cotizaciones/${id}` : null);
@@ -250,7 +251,7 @@ function Editor({ id, onCerrar, copia, onDuplicar }: { id: string | null; onCerr
   };
 
   if (facturando) return (
-    <NuevaFactura duplicarDe={facturando} onCerrar={() => setFacturando(null)}
+    <NuevaFactura duplicarDe={facturando} soloEnviar={soloEnviar} onCerrar={() => setFacturando(null)}
       onCreada={() => {
         const cotizada = !!facturando.cotizacionId;
         setFacturando(null);

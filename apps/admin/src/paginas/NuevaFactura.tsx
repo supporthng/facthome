@@ -54,10 +54,55 @@ export interface BaseDuplicada {
   descuentoGeneral?: { valor: string; pct: boolean }; vendedorId?: string;
   /** Viene de una cotización: mientras esté vigente, sus productos se cobran al precio cotizado */
   cotizacionId?: string;
+  /** Entrega a domicilio que se había pedido (borrador o venta recuperada) */
+  entrega?: EntregaF;
 }
 
 /** `borradorId`: la venta se abrió desde un borrador; al facturarla o enviarla a caja, el borrador se borra. */
-export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarDe, borradorId }: { onCerrar: () => void; onCreada: (id: string) => void; soloEnviar?: boolean; duplicarDe?: BaseDuplicada; borradorId?: string }) {
+type PropsVenta = { onCerrar: () => void; onCreada: (id: string) => void; soloEnviar?: boolean; duplicarDe?: BaseDuplicada; borradorId?: string };
+
+/**
+ * Venta recuperada: la venta en curso se guarda sola en esta computadora mientras se arma (por usuario). Si la pantalla se cierra
+ * o se va la luz sin terminarla, al volver a abrir la venta se ofrece recuperarla. Se olvida al facturarla, enviarla o cancelarla.
+ */
+const claveRecuperar = (soloEnviar: boolean) => { try { return `facthome.venta.${sesionActual().usuarioId}.${soloEnviar ? "vender" : "facturar"}`; } catch { return null; } };
+const leerRecuperable = (soloEnviar: boolean): { en: number; datos: BaseDuplicada } | null => {
+  const k = claveRecuperar(soloEnviar);
+  if (!k) return null;
+  try {
+    const v = JSON.parse(localStorage.getItem(k) ?? "null") as { en: number; datos: BaseDuplicada } | null;
+    if (!v?.datos?.lineas?.length || Date.now() - v.en > 3 * 86400e3) return null; // más de 3 días: ya no se ofrece
+    return v;
+  } catch { return null; }
+};
+const guardarRecuperable = (soloEnviar: boolean, datos: BaseDuplicada) => {
+  const k = claveRecuperar(soloEnviar);
+  try { if (k) localStorage.setItem(k, JSON.stringify({ en: Date.now(), datos })); } catch { /* sin almacenamiento: no se ofrece recuperar */ }
+};
+const olvidarRecuperable = (soloEnviar: boolean) => { const k = claveRecuperar(soloEnviar); try { if (k) localStorage.removeItem(k); } catch { /* nada */ } };
+
+export function NuevaFactura(props: PropsVenta) {
+  const nueva = !props.duplicarDe && !props.borradorId;
+  const [pendiente, setPendiente] = useState(() => (nueva ? leerRecuperable(!!props.soloEnviar) : null));
+  const [recuperada, setRecuperada] = useState<BaseDuplicada | null>(null);
+  return (
+    <>
+      {pendiente && (
+        <div className="aviso-linea info nv-recuperar">
+          <span><b>Hay una venta sin terminar</b> de {new Date(pendiente.en).toLocaleString("es-DO", { weekday: "short", hour: "numeric", minute: "2-digit" })}:
+            {" "}{pendiente.datos.cliente?.nombre ?? "sin cliente"} · {pendiente.datos.lineas.length} {pendiente.datos.lineas.length === 1 ? "producto" : "productos"}.</span>
+          <span className="fila-acciones" style={{ margin: 0 }}>
+            <button className="boton primario chico" onClick={() => { setRecuperada(pendiente.datos); setPendiente(null); }}>Recuperarla</button>
+            <button className="boton chico" onClick={() => { olvidarRecuperable(!!props.soloEnviar); setPendiente(null); }}>Descartar</button>
+          </span>
+        </div>
+      )}
+      <PantallaVenta key={recuperada ? "recuperada" : "nueva"} {...props} duplicarDe={recuperada ?? props.duplicarDe} recuperada={!!recuperada} />
+    </>
+  );
+}
+
+function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, borradorId, recuperada = false }: PropsVenta & { recuperada?: boolean }) {
   const base = soloEnviar ? "/central/ventas" : "/central/facturas";
   // «Sin comprobante» solo si un administrador lo activó en Sistema › Seguridad
   const { habilitada: sinComprobante } = useFuncionSeguridad("venta_sin_comprobante");
@@ -74,7 +119,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [condicion, setCondicion] = useState<"CONTADO" | "CREDITO" | "FINANCIAMIENTO">("CONTADO");
   const [pestana, setPestana] = useState<"descuentos" | "financiamiento" | "entrega" | "notas">("descuentos");
   // Entrega a domicilio: al facturar queda programada en Entregas (el chofer se asigna allá)
-  const [entrega, setEntrega] = useState<EntregaF | null>(null);
+  const [entrega, setEntrega] = useState<EntregaF | null>(duplicarDe?.entrega ?? null);
   const [cobrando, setCobrando] = useState(false);
   const [abriendoTurno, setAbriendoTurno] = useState(false);
   const [inicial, setInicial] = useState("");
@@ -109,6 +154,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [guardando, setGuardando] = useState(false);
   const ventaId = useRef(crypto.randomUUID()); // si se reintenta por un corte de red, no se duplica la factura
   const buscarRef = useRef<HTMLInputElement>(null);
+  const clienteRef = useRef<HTMLInputElement>(null);
   const cantRefs = useRef(new Map<string, HTMLInputElement>());
   const [foco, setFoco] = useState<string | null>(null);
   // Vendedor: el de la factura se pone en cada línea nueva; una línea puede llevar otro (dos vendedores en la misma venta)
@@ -335,7 +381,14 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
     tipo, notas: notas.trim() || null, cliente, vendedorId: vendedor || undefined, ...deCotizacion(),
     ...(n(descGen) > 0 ? { descuentoGeneral: { valor: descGen, pct: descGenPct } } : {}),
     lineas: lineas.map((l) => ({ presentacionId: l.presentacionId, nombre: l.nombre, cantidad: l.cantidad, descuento: l.descuento, ...(l.precio ? { precio: l.precio } : {}), ...(l.vendedorId ? { vendedorId: l.vendedorId } : {}), ...(l.cargo ? { cargo: l.cargo } : {}) })),
+    ...(entrega ? { entrega } : {}),
   });
+  // Se guarda sola en esta computadora mientras se arma (para recuperarla si se cierra la pantalla)
+  useEffect(() => {
+    if (!lineas.length) return;
+    const t = setTimeout(() => guardarRecuperable(soloEnviar, foto()), 600);
+    return () => clearTimeout(t);
+  }, [lineas, cliente, notas, tipo, descGen, descGenPct, vendedor, entrega]); // eslint-disable-line react-hooks/exhaustive-deps
   const guardarBorrador = async () => {
     if (!lineas.length) return;
     setMsg(""); setEnviada("");
@@ -381,6 +434,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         ...(entrega ? { entrega: cuerpoEntrega(entrega) } : {}),
       } });
       void borrarBorrador();
+      olvidarRecuperable(soloEnviar);
       setEnviada(`Venta #${r.numero} enviada a caja${cajaSel ? ` (${cajaSel.sucursal})` : ""}: la ven todas las cajas en «Por cobrar» y queda en la que la cobre${aPlazos ? `, que cobrará ${contado > 0 ? `${rd(pagaHoy)} (contado + inicial)` : `la inicial de ${rd(pagaHoy)}`}` : ""}.${entrega ? ` Al cobrarla, la entrega a domicilio queda programada para el ${fechaCorta(entrega.fecha)}.` : ""}`);
       setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
       setLineas([]); setCliente(null); setEntrega(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
@@ -410,9 +464,10 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       } });
       if (planId && cliente && montoCredito > 0) {
         try { await api(`/central/cxc/${cliente.id}/planes`, { cuerpo: { planId, ventaId: r.id, capital: montoCredito.toFixed(2) } }); }
-        catch (e) { void borrarBorrador(); setSinPlan({ id: r.id, error: (e as Error).message }); setGuardando(false); return; } // la factura ya está hecha: se avisa y se deja ir a verla
+        catch (e) { void borrarBorrador(); olvidarRecuperable(soloEnviar); setSinPlan({ id: r.id, error: (e as Error).message }); setGuardando(false); return; } // la factura ya está hecha: se avisa y se deja ir a verla
       }
       await borrarBorrador();
+      olvidarRecuperable(soloEnviar);
       onCreada(r.id);
     } catch (e) {
       const m = (e as Error).message;
@@ -442,7 +497,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
             </>
           ) : (
             <div className="selector-producto">
-              <input value={busca} placeholder="Buscar cliente por nombre, RNC, cédula o teléfono…" onChange={(e) => setBusca(e.target.value)} />
+              <input ref={clienteRef} value={busca} placeholder="Buscar cliente por nombre, RNC, cédula o teléfono… (F3)" onChange={(e) => setBusca(e.target.value)} />
               {busca.trim().length >= 2 && (
                 <div className="desplegable">
                   {encontrados.map((c) => (
@@ -545,9 +600,18 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
             </div>
           );
 
-  // F12 = Cobrar aquí (solo si esta PC tiene su turno de caja abierto)
+  // Atajos: F2 producto · F3 cliente · F4 vitrina · F8 borrador · F9 enviar a caja · F12 cobrar aquí (si esta PC tiene su turno abierto)
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === "F12" && puedeCobrarAqui && validas.length && !cobrando) { e.preventDefault(); abrirCobro(); } };
+    const f = (e: KeyboardEvent) => {
+      if (cobrando || !/^F(2|3|4|8|9|12)$/.test(e.key)) return;
+      e.preventDefault();
+      if (e.key === "F2") buscarRef.current?.focus();
+      else if (e.key === "F3") { if (!cliente) clienteRef.current?.focus(); }
+      else if (e.key === "F4") { if (cajaId) setVitrina(true); }
+      else if (e.key === "F8") { if (lineas.length && !guardando) void guardarBorrador(); }
+      else if (e.key === "F9") { if ((puedeEnviar || soloEnviar) && puedeEnviar && !problemaEnviar && !guardando) void enviar(); }
+      else if (e.key === "F12") { if (!soloEnviar && puedeCobrarAqui && validas.length && !problemaVenta && !guardando) abrirCobro(); }
+    };
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -565,6 +629,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   };
   const cancelar = () => {
     if (lineas.length && !confirm("Se borrará la venta en curso. ¿Continuar?")) return;
+    olvidarRecuperable(soloEnviar);
     if (!soloEnviar) { onCerrar(); return; }
     setLineas([]); setCliente(null); setEntrega(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
     setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setPrev(null);
@@ -725,14 +790,16 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
         )}
         {(puedeEnviar || soloEnviar) && (
           <button className="boton nv-enviar" disabled={!puedeEnviar || !!problemaEnviar || guardando} title={problemaEnviar || undefined} onClick={enviar}>
-            {guardando ? "Enviando…" : aPlazos && n(inicial) > 0 ? `Enviar a caja · ${contado > 0 ? "hoy" : "inicial"} ${rd(pagaHoy)}` : "Enviar a caja"}
+            {guardando ? "Enviando…" : aPlazos && n(inicial) > 0 ? `Enviar a caja · ${contado > 0 ? "hoy" : "inicial"} ${rd(pagaHoy)}` : "Enviar a caja"} <kbd>F9</kbd>
           </button>
         )}
-        <button className="boton" disabled={!lineas.length || guardando} onClick={() => void guardarBorrador()} title="Guarda la venta para terminarla después">Guardar borrador</button>
+        <button className="boton" disabled={!lineas.length || guardando} onClick={() => void guardarBorrador()} title="Guarda la venta para terminarla después">Guardar borrador <kbd>F8</kbd></button>
         {puedeCotizar && <button className="boton" disabled={!cot || !lineas.length || guardando} onClick={() => void guardarCotizacion()} title="La guarda en Cotizaciones para enviarla al cliente">Guardar como cotización</button>}
         <button className="boton nv-cancelar" onClick={cancelar}>Cancelar</button>
         {problemaVenta && lineas.length > 0 && <span className="suave pequeno">{problemaVenta}</span>}
       </div>
+      <p className="suave pequeno nv-atajos">Atajos: <kbd>F2</kbd> producto · <kbd>F3</kbd> cliente · <kbd>F4</kbd> vitrina · <kbd>F8</kbd> borrador{(puedeEnviar || soloEnviar) ? <> · <kbd>F9</kbd> enviar a caja</> : null}{!soloEnviar ? <> · <kbd>F12</kbd> cobrar aquí</> : null}
+        {recuperada ? " · Venta recuperada: revise las series y el cobro antes de terminar." : ""}</p>
 
       <section className="nv-pie" aria-label="Descuentos, financiamiento, notas y totales">
         <div className="nv-pestanas">
