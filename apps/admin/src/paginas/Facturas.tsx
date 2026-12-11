@@ -47,6 +47,7 @@ function htmlCartaFactura(d: Detalle) {
     total: ["Total", rd(d.total)],
     notas: d.notas,
     pie: [(d.pagos ?? []).length ? `Forma de pago: ${(d.pagos ?? []).map((p) => `${p.formaPago} ${rd(p.monto)}`).join(" · ")}` : "", d.fiscal ? "" : "Documento sin comprobante fiscal."],
+    conPolitica: !["E34", "ANU"].includes(d.tipoDocumento),
     fiscal: d.fiscal ? { encf: d.fiscal.encf, codigoSeguridad: d.fiscal.codigoSeguridad, fechaFirma: d.fiscal.fechaFirma, venceSecuencia: d.fiscal.venceSecuencia, urlQr: d.fiscal.urlQr } : null,
     anulada: d.anulada,
   }, d.sucursalId);

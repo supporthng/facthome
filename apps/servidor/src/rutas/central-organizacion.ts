@@ -257,6 +257,7 @@ export async function rutasCentralOrganizacion(app: FastifyInstance) {
       mostrarRnc: z.boolean(), mostrarSucursal: z.boolean(), mostrarDireccion: z.boolean(), mostrarTelefono: z.boolean(),
       encabezadoExtra: z.string().max(240), mostrarCajero: z.boolean(), mostrarCliente: z.boolean(), mostrarAhorro: z.boolean(), mostrarQr: z.boolean(),
       pie: z.string().max(120), pieExtra: z.string().max(400),
+      mostrarPolitica: z.boolean().default(false), politica: z.string().max(1500).default(""),
     }).parse(req.body);
     await pool.query(
       `INSERT INTO configuracion_marca (empresa_id, formato_ticket) VALUES ($1, $2::jsonb)

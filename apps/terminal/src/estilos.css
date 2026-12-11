@@ -1432,3 +1432,6 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .cb-resumen { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 8px 14px; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(15,39,68,.08); font-variant-numeric: tabular-nums; }
 .cb-cuerpo { grid-template-rows: auto minmax(0, 1fr); }
 .cb-fila:disabled { cursor: default; opacity: .7; }
+
+/* Política de cambios y devoluciones al final de la factura */
+.t-politica { white-space: pre-line; font-size: .85em; line-height: 1.3; text-align: left; }

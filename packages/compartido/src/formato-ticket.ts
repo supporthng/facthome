@@ -21,15 +21,28 @@ export interface FormatoTicket {
   mostrarAhorro: boolean;
   mostrarQr: boolean;
   pie: string;
-  /** Texto adicional al final (política de devoluciones, garantía…) */
+  /** Texto adicional al final (garantía, horario…) */
   pieExtra: string;
+  /** Política de cambios y devoluciones: sale al final de las facturas si está encendida */
+  mostrarPolitica: boolean;
+  politica: string;
 }
+
+/** Política de cambios y devoluciones de fábrica (mueblería). Cada tienda la ajusta a la suya y la revisa con su abogado. */
+export const POLITICA_DEVOLUCIONES_BASE = `POLÍTICA DE CAMBIOS Y DEVOLUCIONES
+1. Revise su mercancía al recibirla. Daños de transporte o piezas faltantes se reportan dentro de las 48 horas de la entrega.
+2. Cambios dentro de los 7 días de la compra, con esta factura, la mercancía sin uso, en su empaque y con todas sus piezas.
+3. No se aceptan cambios ni devoluciones de colchones usados, piezas hechas o modificadas a pedido, ni artículos de exhibición o liquidación.
+4. Los electrodomésticos tienen la garantía indicada en esta factura; no cubre mal uso, golpes, variaciones de voltaje ni reparaciones de terceros.
+5. Las devoluciones aprobadas se reembolsan por la misma vía de pago o con nota de crédito. El flete y el armado no se reembolsan.
+6. En las ventas a plazos, la mercancía es de la tienda hasta el pago total (venta condicional, Ley 483).`;
 
 export const FORMATO_TICKET_BASE: FormatoTicket = {
   papel: "80", letra: "normal", logoTamano: "mediano",
   mostrarRnc: true, mostrarSucursal: true, mostrarDireccion: true, mostrarTelefono: true, encabezadoExtra: "",
   mostrarCajero: true, mostrarCliente: true, mostrarAhorro: true, mostrarQr: true,
   pie: "¡Gracias por su compra!", pieExtra: "",
+  mostrarPolitica: false, politica: POLITICA_DEVOLUCIONES_BASE,
 };
 
 export const formatoTicket = (guardado?: Partial<FormatoTicket> | null): FormatoTicket => ({ ...FORMATO_TICKET_BASE, ...(guardado ?? {}) });

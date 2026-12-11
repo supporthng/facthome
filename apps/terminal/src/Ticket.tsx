@@ -181,6 +181,12 @@ export function Ticket({ venta, copia = false, auto = false, config, usuario, on
             {venta.tipoDocumento !== "E34" && venta.tipoDocumento !== "ANU" && fmt.pie && <div className="t-pie">{fmt.pie}</div>}
             {fmt.pieExtra && <div className="t-pie t-nota">{fmt.pieExtra}</div>}
           </div>
+          {fmt.mostrarPolitica && fmt.politica.trim() && venta.tipoDocumento !== "E34" && venta.tipoDocumento !== "ANU" && (
+            <>
+              <div className="t-linea" />
+              <div className="t-politica">{fmt.politica.trim()}</div>
+            </>
+          )}
         </HojaTicket>
         <div className="acciones-ticket">
           <button className="boton fantasma" onClick={onCerrar}>Nueva venta (Esc)</button>

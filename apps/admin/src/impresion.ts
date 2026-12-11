@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { formatoTicket, type FormatoTicket } from "@facthome/compartido";
 import { api, rd } from "./api";
 
 /**
@@ -23,6 +24,8 @@ export interface DocumentoCarta {
   notas?: string | null;
   /** Párrafos al pie (condiciones, forma de pago) */
   pie?: string[];
+  /** Factura: agrega la política de cambios y devoluciones del formato de impresión (si está encendida) */
+  conPolitica?: boolean;
   /** Representación impresa de un e-CF */
   fiscal?: { encf: string; codigoSeguridad?: string | null; fechaFirma?: string | null; venceSecuencia?: string | null; urlQr?: string | null } | null;
   anulada?: boolean;
@@ -64,6 +67,12 @@ export async function imprimirCarta(doc: DocumentoCarta, sucursalId?: string | n
 /** El documento en CARTA como HTML completo (para imprimirlo o mostrarlo en una vista previa). */
 export async function htmlCarta(doc: DocumentoCarta, sucursalId?: string | null): Promise<string> {
   const emp = await empresaParaImprimir(sucursalId);
+  if (doc.conPolitica) {
+    try {
+      const fmt = formatoTicket((await api<{ formato: Partial<FormatoTicket> }>("/central/marca")).formato);
+      if (fmt.mostrarPolitica && fmt.politica.trim()) doc = { ...doc, pie: [...(doc.pie ?? []), fmt.politica.trim()] };
+    } catch { /* sin la política */ }
+  }
   let qr = "";
   if (doc.fiscal?.urlQr) { try { qr = await QRCode.toDataURL(doc.fiscal.urlQr, { margin: 0, width: 220 }); } catch { /* sin QR */ } }
   const color = getComputedStyle(document.documentElement).getPropertyValue("--primario").trim() || "#2563eb";
