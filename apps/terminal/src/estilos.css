@@ -1427,3 +1427,5 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .cb-factura { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 4px 0 0; border-top: 1px dashed #e4eaf2; font-size: .95em; }
 .cb-factura.coincide { color: #1e7a3c; }
 @media (max-width: 900px) { .cb-cuerpo { grid-template-columns: 1fr; overflow-y: auto; } }
+.cb-contrato { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; background: #F3F6FA; }
+.cb-contrato.atrasado { background: #fdf1e2; }

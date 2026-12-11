@@ -10,6 +10,30 @@ import { tienePermiso, type SesionCaja } from "../sesion.js";
 import { reporteTurno } from "./cierre.js";
 import { aplicarAbono } from "./cxc-aplicar.js";
 import { emitirRecibo } from "./venta-plazos.js";
+import { cargarMoraContrato, codigoContrato, estadoContrato, facturasContrato, hoyRD, type ContratoBase } from "./contrato.js";
+import { repartirACuenta } from "./cxc-reparto.js";
+
+/** Contratos activos de un cliente con lo que tiene atrasado, la mora y la próxima cuota (lo que la caja ofrece cobrar) */
+async function contratosCliente(c: Pick<typeof pool, "query">, clienteId: string) {
+  const ps = (await c.query<ContratoBase & { numero: number; nombre: string; frecuencia: string }>(
+    `SELECT id, numero, nombre, frecuencia, cliente_id, venta_id, creado_en, mora_pct::text, dias_gracia, estado, total::text
+       FROM cxc_planes WHERE cliente_id = $1 AND estado = 'ACTIVO' ORDER BY numero`, [clienteId])).rows;
+  const hoy = hoyRD();
+  const out = [];
+  for (const p of ps) {
+    const e = await estadoContrato(c, p, hoy);
+    if (e.pagadoCompleto) continue;
+    const proxima = e.calendario.find((x) => new Decimal(x.pendiente).gt(0) && x.estado !== "VENCIDA") ?? null;
+    out.push({
+      id: p.id, contrato: codigoContrato(p.numero), nombre: p.nombre, frecuencia: p.frecuencia,
+      vencidas: e.vencidas, vencido: e.vencido, mora: e.moraPorCobrar, pendiente: e.pendiente,
+      diasAtraso: Math.max(0, ...e.calendario.filter((x) => x.estado === "VENCIDA").map((x) => x.diasAtraso)),
+      proxima: proxima ? { numero: proxima.numero, vence: proxima.vence, monto: proxima.pendiente } : null,
+      calendario: e.calendario,
+    });
+  }
+  return out;
+}
 
 /**
  * Entradas y salidas de dinero en la caja, fuera de las ventas:
@@ -165,11 +189,37 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
         WHERE cl.empresa_id = $1
           AND (cl.nombre ILIKE '%' || $2 || '%' OR cl.documento LIKE $2 || '%'
                OR (regexp_replace($2, '\\D', '', 'g') <> '' AND regexp_replace(cl.documento, '\\D', '', 'g') LIKE regexp_replace($2, '\\D', '', 'g') || '%')
+               -- teléfono (desde 7 dígitos, con o sin guiones)
+               OR (length(regexp_replace($2, '\\D', '', 'g')) >= 7 AND regexp_replace(COALESCE(cl.telefono, ''), '\\D', '', 'g') LIKE '%' || regexp_replace($2, '\\D', '', 'g') || '%')
+               -- número de contrato: CON-0012, con-12 o 12
+               OR ($2 ~* '^(con-?)?[0-9]{1,6}$' AND cl.id IN (SELECT cliente_id FROM cxc_planes WHERE empresa_id = $1 AND numero = regexp_replace($2, '\\D', '', 'g')::int))
                OR v.numero_interno::text = $2 OR COALESCE(d.encf, v.numero_documento, '') ILIKE '%' || $2)
         GROUP BY cl.id ORDER BY cl.nombre LIMIT 15`,
       [ctx.empresaId, q],
     );
-    return r.rows;
+    const out = [];
+    for (const x of r.rows) out.push({ ...x, contratos: (await contratosCliente(pool, x.clienteId)).map(({ calendario: _c, ...resto }) => resto) });
+    return out;
+  });
+
+  /** Estado de cuenta para imprimirle al cliente: contratos con su tabla de cuotas, facturas pendientes y los últimos pagos */
+  app.get("/cajas/:cajaId/clientes/:clienteId/estado-cuenta", async (req) => {
+    const { cajaId, clienteId } = z.object({ cajaId: uuid, clienteId: uuid }).parse(req.params);
+    const ctx = await contextoCaja(cajaId);
+    const cl = (await pool.query(
+      `SELECT c.id, c.nombre, c.documento, c.telefono, c.direccion,
+              COALESCE((SELECT SUM(m.monto) FROM cxc_movimientos m WHERE m.cliente_id = c.id), 0)::text AS saldo
+         FROM clientes c WHERE c.id = $1 AND c.empresa_id = $2`, [clienteId, ctx.empresaId])).rows[0];
+    if (!cl) throw new ErrorNegocio("Cliente no encontrado", 404);
+    const facturas = (await pool.query(
+      `SELECT v.numero_interno AS factura, COALESCE(d.encf, v.numero_documento) AS documento, to_char(f.creado_en AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS fecha,
+              f.cargo::text, (f.cargo - f.pendiente)::text AS pagado, f.pendiente::text
+         FROM rpt_cxc_facturas f JOIN ventas v ON v.id = f.venta_id LEFT JOIN ecf_documentos d ON d.venta_id = f.venta_id
+        WHERE f.cliente_id = $1 AND f.pendiente > 0 ORDER BY f.creado_en`, [clienteId])).rows;
+    const pagos = (await pool.query(
+      `SELECT to_char(m.creado_en AT TIME ZONE 'America/Santo_Domingo', 'YYYY-MM-DD') AS fecha, (-m.monto)::text AS monto, m.forma_pago AS "formaPago", v.numero_interno AS factura
+         FROM cxc_movimientos m LEFT JOIN ventas v ON v.id = m.venta_id WHERE m.cliente_id = $1 AND m.tipo = 'ABONO' ORDER BY m.creado_en DESC LIMIT 12`, [clienteId])).rows;
+    return { cliente: cl, contratos: await contratosCliente(pool, clienteId), facturas, pagos, fecha: new Date().toISOString() };
   });
 
   /** Abono de un cliente a crédito. Entra al cuadre del turno según cómo pagó. */
@@ -181,8 +231,11 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
       formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA"]),
       referencia: z.string().trim().max(40).optional(),
       recibido: monto.optional(),
-      modo: z.enum(["CUENTA", "FACTURA"]).default("CUENTA"), ventaId: uuid.optional(),
+      modo: z.enum(["CUENTA", "FACTURA", "CONTRATO"]).default("CUENTA"), ventaId: uuid.optional(),
+      /** Pago a un contrato: se reparte entre sus facturas; con `cargarMora` primero se carga la mora acumulada (se cobra en el mismo pago) */
+      planId: uuid.optional(), cargarMora: z.boolean().optional(),
     }).parse(req.body);
+    if (b.modo === "CONTRATO" && !b.planId) throw new ErrorNegocio("Elija el contrato");
     const s = sesionCaja(req);
     if (!tienePermiso(s.p, "cxc.abono")) throw new ErrorNegocio("Su usuario no puede cobrar abonos", 403);
     if (b.formaPago === "TARJETA" && !/^[A-Za-z0-9-]{4,}$/.test(b.referencia ?? "")) throw new ErrorNegocio("Escriba el número de aprobación de la tarjeta");
@@ -200,13 +253,43 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
         [clienteId, ctx.empresaId],
       );
       if (!cl.rowCount) throw new ErrorNegocio("Cliente no encontrado", 404);
-      const saldo = new Decimal(cl.rows[0].saldo);
+      let saldoActual = new Decimal(cl.rows[0].saldo);
+      let contrato: (ContratoBase & { numero: number }) | null = null;
+      let mora = new Decimal(0);
+      if (b.modo === "CONTRATO") {
+        contrato = (await c.query<ContratoBase & { numero: number }>(
+          `SELECT id, numero, cliente_id, venta_id, creado_en, mora_pct::text, dias_gracia, estado, total::text FROM cxc_planes
+            WHERE id = $1 AND cliente_id = $2 AND estado = 'ACTIVO' FOR UPDATE`, [b.planId, clienteId])).rows[0] ?? null;
+        if (!contrato) throw new ErrorNegocio("Ese contrato no existe o ya no está activo", 404);
+        if (b.cargarMora) {
+          mora = await cargarMoraContrato(c, contrato, ctx.sucursalId, b.usuarioId);
+          saldoActual = saldoActual.plus(mora);
+        }
+      }
+      const saldo = saldoActual;
       if (saldo.lte(0)) throw new ErrorNegocio(`${cl.rows[0].nombre} no tiene deuda`);
       if (valor.gt(saldo)) throw new ErrorNegocio(`El cliente debe ${saldo.toFixed(2)}: el abono no puede ser mayor`);
-      const partes = await aplicarAbono(c, {
-        clienteId, sucursalId: ctx.sucursalId, usuarioId: b.usuarioId, turnoId, monto: valor, formaPago: b.formaPago, referencia: b.referencia ?? null,
-        modo: b.modo, ventaId: b.ventaId ?? null,
-      });
+      let partes;
+      if (contrato) {
+        // A las facturas del contrato (la más vieja primero); lo que no quepa queda a la cuenta del cliente
+        const fs = await facturasContrato(c, contrato);
+        const reparto = repartirACuenta(fs.map((f) => ({ ventaId: f.ventaId, pendiente: f.pendiente })), valor);
+        partes = [];
+        for (const parte of reparto) {
+          const id = uuidv7();
+          await c.query(
+            `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, venta_id, turno_id, usuario_id, forma_pago, referencia, notas)
+             VALUES ($1,$2,$3,'ABONO',$4,$5,$6,$7,$8,$9,$10)`,
+            [id, ctx.sucursalId, clienteId, parte.monto.neg().toFixed(2), parte.ventaId, turnoId, b.usuarioId, b.formaPago, b.referencia ?? null,
+              `Pago al contrato ${codigoContrato(contrato.numero)}${mora.gt(0) ? ` (incluye mora ${mora.toFixed(2)})` : ""}`]);
+          partes.push({ id, ventaId: parte.ventaId, monto: parte.monto.toFixed(2) });
+        }
+      } else {
+        partes = await aplicarAbono(c, {
+          clienteId, sucursalId: ctx.sucursalId, usuarioId: b.usuarioId, turnoId, monto: valor, formaPago: b.formaPago, referencia: b.referencia ?? null,
+          modo: b.modo === "FACTURA" ? "FACTURA" : "CUENTA", ventaId: b.ventaId ?? null,
+        });
+      }
       const ids = partes.filter((x) => x.ventaId).map((x) => x.ventaId);
       const det = ids.length ? (await c.query<{ id: string; factura: number; documento: string | null; pendiente: string }>(
         `SELECT v.id, v.numero_interno AS factura, COALESCE(d.encf, v.numero_documento) AS documento, COALESCE(f.pendiente, 0) AS pendiente
@@ -239,6 +322,8 @@ export async function rutasCajaMovimientos(app: FastifyInstance) {
         cambio: b.formaPago === "EFECTIVO" && b.recibido ? new Decimal(b.recibido).minus(valor).toFixed(2) : "0.00",
         cajero: s.n,
         fecha: new Date().toISOString(),
+        contrato: contrato ? codigoContrato(contrato.numero) : null,
+        mora: mora.toFixed(2),
       };
     });
     rep.code(201);

@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+import { uuidv7 } from "@facthome/compartido";
 import { estadoCuotas, rebajarDesdeElFinal, type CuotaEstado } from "./credito-plan.js";
 
 /**
@@ -59,6 +60,25 @@ export async function estadoContrato(c: Db, p: ContratoBase, hoy: string, conMor
     calendario: cal, pagado: pagado.toFixed(2), pendiente: sum(cal, "pendiente"), moraPorCobrar: sum(cal, "moraPorCobrar"),
     vencidas: vencidas.length, vencido: sum(vencidas, "pendiente"), pagadoCompleto: cal.every((x) => x.estado === "PAGADA"),
   };
+}
+
+/** Fecha de hoy en República Dominicana (AAAA-MM-DD) */
+export const hoyRD = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+
+/**
+ * Carga a la deuda la mora acumulada del contrato (queda anotada por cuota para no cobrarla dos veces), marcada con el contrato.
+ * Llamar dentro de la transacción. Devuelve lo cargado.
+ */
+export async function cargarMoraContrato(c: Db, p: ContratoBase & { numero: number }, sucursalId: string, usuarioId: string): Promise<Decimal> {
+  const e = (await estadoContrato(c, p, hoyRD())).calendario.filter((y) => new Decimal(y.moraPorCobrar).gt(0));
+  const total = e.reduce((a, x) => a.plus(x.moraPorCobrar), new Decimal(0));
+  if (total.lte(0)) return total;
+  for (const x of e) await c.query("UPDATE cxc_cuotas SET mora_cobrada = mora_cobrada + $3 WHERE plan_id = $1 AND numero = $2", [p.id, x.numero, x.moraPorCobrar]);
+  await c.query(
+    `INSERT INTO cxc_movimientos (id, sucursal_id, cliente_id, tipo, monto, usuario_id, notas, autorizado_por, venta_id, plan_id)
+     VALUES ($1,$2,$3,'AJUSTE',$4,$5,$6,$5,$7,$8)`,
+    [uuidv7(), sucursalId, p.cliente_id, total.toFixed(2), usuarioId, `Mora del contrato ${codigoContrato(p.numero)} (${e.map((y) => `cuota ${y.numero}`).join(", ")})`, p.venta_id, p.id]);
+  return total;
 }
 
 /** Contrato activo que cubre una factura (o null) */
