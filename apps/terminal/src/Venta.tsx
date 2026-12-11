@@ -44,7 +44,8 @@ export function TamanoPantalla() {
 }
 import { ClientesCaja } from "./Clientes";
 import { TurnoCaja } from "./Turno";
-import { MovimientosCaja, PagoFactura } from "./Caja";
+import { AbonoCliente, MovimientosCaja, PagoFactura } from "./Caja";
+import { CobrosCaja } from "./Cobros";
 import { Facturas, Pausadas, PinSupervisor, PrecioVariable, type Aprobacion, type VentaPausada } from "./Operaciones";
 import { AbrirGaveta, AjustesTerminal, CambiarPrecio, ConfirmarCancelar, Cotizacion as CotizacionImpresa, DescuentoVenta, Existencias, NotaVenta, repartir } from "./Herramientas";
 import type { MetodoPago } from "./Cobro";
@@ -65,7 +66,7 @@ interface Linea {
 }
 
 type Modal = null | "precio" | "buscar" | "cliente" | "cobro" | "turno" | "ticket" | "descuento" | "facturas" | "facturasPin" | "pausadas"
-  | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura";
+  | "pedidos" | "porCobrar" | "cambiarPrecio" | "nota" | "cotizacion" | "existencias" | "gaveta" | "cancelar" | "ajustes" | "consulta" | "salida" | "pagoFactura" | "abono";
 
 /**
  * Pantalla de venta. Todo lo que pasa mientras se escanea ocurre en memoria:
@@ -76,6 +77,10 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   ajustes: Ajustes; config: ConfigCaja; usuario: Usuario; turno: Turno; onSalir: () => void;
 }) {
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
+  /** Mueblería: la caja no vende productos; solo cobra lo que envían los vendedores y recibe cuotas y abonos */
+  const soloCobros = config.tipoNegocio === "MUEBLERIA";
+  const [porCobrarId, setPorCobrarId] = useState<string | null>(null);
+  const [abono, setAbono] = useState<{ cliente: { id: string; nombre: string }; ventaId: string | null } | null>(null);
   // Mueblería: colecciones de cada producto, para buscarlas en la caja (solo ese tipo de negocio las pide)
   const [colecciones, setColecciones] = useState<Record<string, string>>({});
   const cargarColecciones = useCallback(() => {
@@ -481,6 +486,14 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         if (e.key === "Escape") setModal(null);
         return;
       }
+      if (soloCobros) {
+        // Caja de cobros: sin atajos de productos (F2 y F12 los maneja la pantalla de cobros)
+        const cobros: Record<string, () => void> = { F9: () => setModal("facturasPin"), F10: () => setModal("turno") };
+        const cobrosAlt: Record<string, () => void> = { g: () => setModal("gaveta"), s: () => setModal("salida"), f: () => setModal("pagoFactura") };
+        const f = e.altKey ? cobrosAlt[e.key.toLowerCase()] : cobros[e.key];
+        if (f) { e.preventDefault(); f(); }
+        return;
+      }
       const conAlt: Record<string, () => void> = {
         p: () => hayLinea && setModal("cambiarPrecio"),
         n: () => setModal("nota"),
@@ -541,7 +554,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
 
   // Respaldo del lector: si el foco quedó en el fondo, el primer carácter lo devuelve a la barra de código
   useEffect(() => {
-    if (modal) return;
+    if (modal || soloCobros) return;
     const h = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
       const a = document.activeElement as HTMLElement | null;
@@ -573,7 +586,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
   );
 
   return (
-    <div className={"pos pos-hibrido" + (verCatalogo ? " con-catalogo" : "")}>
+    <div className={"pos pos-hibrido" + (soloCobros ? " pos-cobros" : verCatalogo ? " con-catalogo" : "")}>
       <AvisoConexion />
       <header className="pv-barra">
         <div className="pv-marca">
@@ -588,7 +601,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
           <div className="pv-fecha"><dt>{reloj.fecha}</dt><dd>{reloj.hora}</dd></div>
           <div className="pv-turno-estado"><dt>Turno</dt><dd><i />Caja abierta</dd></div>
           {versionApp && <div className="pv-version"><dt>Versión</dt><dd>v{versionApp}</dd></div>}
-          {catalogoHora && (
+          {catalogoHora && !soloCobros && (
             <div className="pv-version" title="Hora de la última actualización de precios y productos. Toque para actualizar ahora.">
               <dt>Precios</dt>
               <dd>
@@ -602,16 +615,30 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         </dl>
         <EstadoServidor />
         <nav className="pv-barra-acciones" aria-label="Opciones de la caja">
-          <button className={"pv-icono" + (verCatalogo ? " activo" : "")} aria-pressed={verCatalogo} onClick={() => setModo(verCatalogo ? "escaner" : "catalogo")} title="Cambiar entre Caja clásica y Caja táctil (F1)">
+          {!soloCobros && <button className={"pv-icono" + (verCatalogo ? " activo" : "")} aria-pressed={verCatalogo} onClick={() => setModo(verCatalogo ? "escaner" : "catalogo")} title="Cambiar entre Caja clásica y Caja táctil (F1)">
             <Icono n="catalogo" /><span>{verCatalogo ? "Caja táctil" : "Caja clásica"}</span><kbd>F1</kbd>
-          </button>
+          </button>}
           <button className="pv-icono" onClick={() => setModal("ajustes")} title="Tamaño de letra, colores y atajos"><Icono n="ajustes" /><span>Ajustes</span></button>
           <button className="pv-icono" onClick={bloquear} title="La venta queda en pausa y se pide el PIN"><Icono n="candado" /><span>Bloquear</span></button>
-          {verCatalogo && <button className="pv-icono pv-icono-turno" onClick={() => setModal("turno")} title="Cerrar turno (F10)"><Icono n="cierre" /><span>Cerrar turno</span></button>}
+          {(verCatalogo || soloCobros) && <button className="pv-icono pv-icono-turno" onClick={() => setModal("turno")} title="Cerrar turno (F10)"><Icono n="cierre" /><span>Cerrar turno</span></button>}
           <button className="pv-icono" onClick={salirDelSistema}><Icono n="salir" /><span>Salir</span></button>
         </nav>
       </header>
 
+      {soloCobros ? (
+        <>
+          <CobrosCaja ajustes={ajustes} activo={!modal}
+            onCobrarVenta={(id) => { setPorCobrarId(id); setModal("porCobrar"); }}
+            onAbono={(cliente, ventaId) => { setAbono({ cliente, ventaId }); setModal("abono"); }} />
+          <footer className="pv-funciones" aria-label="Funciones">
+            <BotonFuncion tono="azul" icono="salidaEfectivo" texto="Salida de efectivo" tecla="Alt+S" onClick={() => setModal("salida")} />
+            <BotonFuncion tono="azul" icono="devolucion" texto="Facturas y devolución" tecla="F9" onClick={() => setModal("facturasPin")} />
+            <BotonFuncion tono="gris" icono="impresora" texto="Reimprimir última" tecla="" disabled={!ultima} onClick={reimprimirUltima} />
+            <BotonFuncion tono="verde" icono="gaveta" texto="Abrir gaveta" tecla="Alt+G" onClick={() => setModal("gaveta")} />
+            <BotonFuncion tono="gris" icono="cierre" texto="Cerrar turno" tecla="F10" onClick={() => setModal("turno")} />
+          </footer>
+        </>
+      ) : <>
       {!verCatalogo && <div className="pv-entrada">
         <div className="pv-escaner">
           <Icono n="codigo" />
@@ -814,6 +841,7 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         <BotonFuncion tono="gris" icono="impresora" texto="Reimprimir última" tecla="" disabled={!ultima} onClick={reimprimirUltima} />
         <BotonFuncion tono="verde" icono="gaveta" texto="Abrir gaveta" tecla="Alt+G" onClick={() => setModal("gaveta")} />
       </footer>
+      </>}
 
       {aviso && <div className={"aviso " + aviso.tipo}>{aviso.texto}</div>}
       {confirmacion && (
@@ -838,6 +866,10 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         </Modal>
       )}
       {modal === "pagoFactura" && <PagoFactura ajustes={ajustes} config={config} onCerrar={() => setModal(null)} />}
+      {modal === "abono" && abono && (
+        <AbonoCliente ajustes={ajustes} config={config} cliente={abono.cliente} ventaInicial={abono.ventaId}
+          onVolver={() => { setAbono(null); setModal(null); }} onCerrar={() => { setAbono(null); setModal(null); }} />
+      )}
       {modal === "consulta" && catalogo && (
         <Buscar catalogo={catalogo} inicial="" nivel={nivelPrecio} consulta onElegir={() => {}} onCerrar={() => setModal(null)} />
       )}
@@ -889,8 +921,8 @@ export function Venta({ ajustes, config, usuario, turno, onSalir }: {
         />
       )}
       {modal === "porCobrar" && (
-        <PanelPorCobrar ajustes={ajustes} permitirSin={!!config.funciones?.sinComprobante} onCerrar={() => setModal(null)}
-          onCobrada={(r) => { setUltima(r); setTicketAuto(r); setModal(null); setConfirmacion({ titulo: "Venta registrada", cambio: r.pagos.some((x) => x.formaPago === "EFECTIVO") ? rd(r.cambio) : null, nota: null }); existenciasRef.current().catch(() => {}); }} />
+        <PanelPorCobrar ajustes={ajustes} inicial={porCobrarId} permitirSin={!!config.funciones?.sinComprobante} onCerrar={() => { setPorCobrarId(null); setModal(null); }}
+          onCobrada={(r) => { setUltima(r); setTicketAuto(r); setPorCobrarId(null); setModal(null); setConfirmacion({ titulo: "Venta registrada", cambio: r.pagos.some((x) => x.formaPago === "EFECTIVO") ? rd(r.cambio) : null, nota: null }); existenciasRef.current().catch(() => {}); }} />
       )}
       {modal === "pedidos" && <PanelPedidos ajustes={ajustes} onFacturar={facturarPedido} onCerrar={() => setModal(null)} />}
       {ticketAuto && <Ticket venta={ticketAuto} auto config={config} usuario={usuario} onCerrar={() => setTicketAuto(null)} />}
