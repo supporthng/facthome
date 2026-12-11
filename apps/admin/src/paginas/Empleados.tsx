@@ -81,7 +81,7 @@ export function Empleados() {
                       <td className="pequeno">{e.frecuenciaPago === "QUINCENAL" ? "Quincenal" : "Mensual"} · {e.formaPago.toLowerCase()}</td>
                       <td className="der"><div className="fila-acciones" style={{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
                         <button className="boton chico" onClick={() => setForm(e)}>Ver ficha</button>
-                        {e.fechaSalida ? <button className="boton chico" onClick={() => reactivar(e)}>Reactivar</button>
+                        {e.fechaSalida ? <><button className="boton chico" onClick={() => setSalida(e)}>Liquidación</button><button className="boton chico" onClick={() => reactivar(e)}>Reactivar</button></>
                           : <button className="boton chico peligro" onClick={() => setSalida(e)}>Registrar salida</button>}
                       </div></td>
                     </tr>
@@ -183,27 +183,91 @@ function FormEmpleado({ empleado, onCerrar, onListo }: { empleado: Empleado | nu
   );
 }
 
+interface Liquidacion {
+  empleado: string; fecha: string; motivo: string; salidaRegistrada: boolean; salarioPromedio: string; salarioDiario: string; regaliaPagada: boolean; salarioAnio: string; total: string;
+  antiguedad: { anios: number; meses: number; dias: number };
+  dias: { preaviso: number; cesantia: number; vacaciones: number; salarioPendiente: number; descuentoPreaviso: number };
+  montos: { salarioPendiente: string; preaviso: string; cesantia: string; vacaciones: string; regalia: string; descuentoPreaviso: string };
+}
+
+/** Salida del empleado y, si se quiere, su liquidación (preaviso, cesantía, vacaciones y regalía según el motivo) */
 function FormSalida({ e, onCerrar, onListo }: { e: Empleado; onCerrar: () => void; onListo: (t: string) => void }) {
-  const [f, setF] = useState(hoy());
-  const [motivo, setMotivo] = useState("RENUNCIA");
+  const ya = !!e.fechaSalida;
+  const [f, setF] = useState(e.fechaSalida ?? hoy());
+  const [motivo, setMotivo] = useState(e.motivoSalida ?? "RENUNCIA");
   const [nota, setNota] = useState("");
+  const [preavisoDado, setPreavisoDado] = useState(false);
+  const [descontar, setDescontar] = useState(false);
+  const [vac, setVac] = useState("");
+  const [pendiente, setPendiente] = useState("");
+  const [promedio, setPromedio] = useState("");
+  const [pago, setPago] = useState(hoy());
+  const [calc, setCalc] = useState<Liquidacion | null>(null);
   const [error, setError] = useState("");
-  const guardar = async () => {
+  const cuerpo = () => ({ empleadoId: e.id, fecha: f, motivo, preavisoDado, descontarPreaviso: motivo === "RENUNCIA" && descontar,
+    ...(vac !== "" ? { diasVacaciones: Number(vac) } : {}), diasSalarioPendiente: Number(pendiente) || 0, ...(Number(promedio) > 0 ? { salarioPromedio: Number(promedio).toFixed(2) } : {}) });
+  useEffect(() => {
+    if (!f) return;
+    const t = setTimeout(() => api<Liquidacion>("/central/nomina/liquidaciones/calcular", { cuerpo: cuerpo() }).then((r) => { setCalc(r); setError(""); }).catch((x) => setError((x as Error).message)), 300);
+    return () => clearTimeout(t);
+  }, [f, motivo, preavisoDado, descontar, vac, pendiente, promedio]); // eslint-disable-line react-hooks/exhaustive-deps
+  const soloSalida = async () => {
     try { await api(`/central/nomina/empleados/${e.id}/salida`, { cuerpo: { fecha: f, motivo, ...(nota.trim() ? { nota: nota.trim() } : {}) } }); onListo(`Salida de ${e.nombres} registrada.`); }
     catch (x) { setError((x as Error).message); }
   };
+  const liquidar = async () => {
+    try {
+      const r = await api<{ numero: number; total: string }>("/central/nomina/liquidaciones", { cuerpo: { ...cuerpo(), fechaPago: pago, ...(nota.trim() ? { nota: nota.trim() } : {}) } });
+      onListo(`Liquidación N-${String(r.numero).padStart(4, "0")} de ${e.nombres} por ${rd(r.total)} creada en Nómina (en borrador).`);
+    } catch (x) { setError((x as Error).message); }
+  };
+  const linea = (t: string, d: number | null, v: string, neg = false) => (Number(v) ? <tr><td>{t}{d ? <span className="suave"> · {d} días</span> : null}</td><td className="der">{neg ? `− ${rd(v)}` : rd(v)}</td></tr> : null);
   return (
     <div className="fondo-modal" onMouseDown={onCerrar}>
-      <div className="modal" onMouseDown={(x) => x.stopPropagation()}>
-        <h3 style={{ marginTop: 0 }}>Salida de {e.nombres} {e.apellidos}</h3>
-        <p className="suave pequeno">Antigüedad: {antiguedad(e.fechaIngreso, f)}. Deja de entrar en la nómina desde esa fecha; su ficha se conserva.</p>
+      <div className="modal" style={{ maxWidth: 720, width: "95vw" }} onMouseDown={(x) => x.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>{ya ? "Liquidación" : "Salida"} de {e.nombres} {e.apellidos}</h3>
         <div className="fila-acciones" style={{ flexWrap: "wrap" }}>
-          <label className="campo"><span>Fecha de salida</span><input type="date" value={f} min={e.fechaIngreso} onChange={(x) => setF(x.target.value)} /></label>
-          <label className="campo"><span>Motivo</span><select value={motivo} onChange={(x) => setMotivo(x.target.value)}>{Object.entries(MOTIVOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className="campo"><span>Fecha de salida</span><input type="date" value={f} min={e.fechaIngreso} disabled={ya} onChange={(x) => setF(x.target.value)} /></label>
+          <label className="campo"><span>Motivo</span><select value={motivo} disabled={ya} onChange={(x) => setMotivo(x.target.value)}>{Object.entries(MOTIVOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          {!ya && <label className="campo" style={{ flex: "1 1 200px" }}><span>Nota</span><input value={nota} maxLength={300} onChange={(x) => setNota(x.target.value)} /></label>}
         </div>
-        <label className="campo"><span>Nota</span><input value={nota} maxLength={300} onChange={(x) => setNota(x.target.value)} /></label>
+        <p className="suave pequeno">{motivo === "DESAHUCIO" ? "Desahucio: preaviso (si no se dio), cesantía, vacaciones y regalía."
+          : motivo === "DIMISION" ? "Dimisión justificada: como el desahucio. Si la dimisión es injustificada, cambie el motivo a «Renuncia»."
+          : motivo === "DESPIDO" ? "Despido justificado: solo vacaciones y regalía. Si un tribunal lo declara injustificado, corresponden además preaviso, cesantía y hasta seis meses de salario (art. 95)."
+          : "Solo los derechos adquiridos: vacaciones y regalía."}</p>
+        <div className="fila-acciones" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
+          {(motivo === "DESAHUCIO" || motivo === "DIMISION" || motivo === "RENUNCIA") &&
+            <label className="interruptor"><input type="checkbox" checked={preavisoDado} onChange={(x) => setPreavisoDado(x.target.checked)} /><span>{motivo === "RENUNCIA" ? "El empleado avisó con tiempo" : "Se dio el preaviso (trabajó esos días)"}</span></label>}
+          {motivo === "RENUNCIA" && !preavisoDado && <label className="interruptor"><input type="checkbox" checked={descontar} onChange={(x) => setDescontar(x.target.checked)} /><span>Descontar el preaviso que no dio</span></label>}
+        </div>
+        <div className="fila-acciones" style={{ flexWrap: "wrap" }}>
+          <label className="campo"><span>Salario promedio del último año</span><input inputMode="decimal" value={promedio} placeholder={calc?.salarioPromedio ?? ""} onChange={(x) => setPromedio(x.target.value.replace(/[^\d.]/g, ""))} style={{ width: 130 }} /></label>
+          <label className="campo"><span>Días de vacaciones por pagar</span><input inputMode="decimal" value={vac} placeholder={calc ? String(calc.dias.vacaciones) : ""} onChange={(x) => setVac(x.target.value.replace(/[^\d.]/g, ""))} style={{ width: 90 }} /></label>
+          <label className="campo"><span>Días trabajados sin pagar</span><input inputMode="decimal" value={pendiente} placeholder="0" onChange={(x) => setPendiente(x.target.value.replace(/[^\d.]/g, ""))} style={{ width: 90 }} /></label>
+        </div>
+        {calc && (
+          <div className="panel">
+            <p className="pequeno" style={{ marginTop: 0 }}>Antigüedad: {calc.antiguedad.anios} año(s), {calc.antiguedad.meses} mes(es) y {calc.antiguedad.dias} día(s) · salario diario {rd(calc.salarioDiario)} (promedio ÷ 23.83)
+              {calc.regaliaPagada ? " · la regalía del año ya se pagó" : ""}</p>
+            <table className="tabla"><tbody>
+              {linea("Salario pendiente", calc.dias.salarioPendiente, calc.montos.salarioPendiente)}
+              {linea("Preaviso", calc.dias.preaviso, calc.montos.preaviso)}
+              {linea("Cesantía", calc.dias.cesantia, calc.montos.cesantia)}
+              {linea("Vacaciones", calc.dias.vacaciones, calc.montos.vacaciones)}
+              {linea(`Regalía proporcional (salario del año ${rd(calc.salarioAnio)} ÷ 12)`, null, calc.montos.regalia)}
+              {linea("Preaviso no dado (descuento)", calc.dias.descuentoPreaviso, calc.montos.descuentoPreaviso, true)}
+              <tr><td><b>Total a pagar</b></td><td className="der"><b>{rd(calc.total)}</b></td></tr>
+            </tbody></table>
+            <p className="suave pequeno" style={{ marginBottom: 0 }}>Cálculo según el Código de Trabajo (arts. 76, 80, 177, 180 y 219). El preaviso, la cesantía y la regalía no pagan ISR (Ley 30-26). Revíselo con su asesor antes de pagar.</p>
+          </div>
+        )}
+        <label className="campo"><span>Fecha de pago de la liquidación</span><input type="date" value={pago} onChange={(x) => setPago(x.target.value)} style={{ width: 160 }} /></label>
         <Aviso texto={error} />
-        <div className="fila-acciones"><button className="boton peligro" disabled={!f} onClick={guardar}>Registrar salida</button><button className="boton" onClick={onCerrar}>Cancelar</button></div>
+        <div className="fila-acciones">
+          <button className="boton primario" disabled={!f || !calc} onClick={liquidar}>{ya ? "Crear la liquidación" : "Registrar salida y crear la liquidación"}</button>
+          {!ya && <button className="boton" disabled={!f} onClick={soloSalida}>Solo registrar la salida</button>}
+          <button className="boton" onClick={onCerrar}>Cancelar</button>
+        </div>
       </div>
     </div>
   );

@@ -937,4 +937,33 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(dt.lineas.every((x: { salario: string }) => Number(x.salario) <= 5000)).toBe(true);
     ok(await pedir("DELETE", `/central/nomina/nominas/${t.id}`));
   });
+
+  it("liquidación: desahucio con 3 años registra la salida, calcula preaviso y cesantía, se paga y su asiento lleva las prestaciones", async () => {
+    const usos = ok(await pedir("GET", "/central/contabilidad/usos")) as { uso: string; cuenta: unknown }[];
+    if (!usos.find((u) => u.uso === "PRESTACIONES")?.cuenta) {
+      const c = ok(await pedir("POST", "/central/contabilidad/cuentas", { codigo: "6.1.05", nombre: "Prestaciones laborales" }));
+      ok(await pedir("PUT", "/central/contabilidad/usos/PRESTACIONES", { cuentaId: c.id }));
+    }
+    const e = ok(await pedir("POST", "/central/nomina/empleados", { nombres: "Marta", apellidos: "Prueba Liquidación", cedula: "00300000033", cargo: "Cajera",
+      fechaIngreso: "2023-12-15", salario: "50000", frecuenciaPago: "MENSUAL" }));
+    const datos = { empleadoId: e.id, fecha: "2026-12-15", motivo: "DESAHUCIO", diasVacaciones: 0 };
+    const c = ok(await pedir("POST", "/central/nomina/liquidaciones/calcular", datos));
+    expect([c.salarioDiario, c.dias.preaviso, c.dias.cesantia, c.montos.preaviso, c.montos.cesantia]).toEqual(["2098.20", 28, 63, "58749.48", "132186.32"]);
+    expect(Number(c.montos.regalia)).toBeGreaterThan(0);
+    const l = ok(await pedir("POST", "/central/nomina/liquidaciones", { ...datos, fechaPago: "2026-12-20", nota: "Cierre del puesto" }));
+    expect(l.total).toBe(c.total);
+    const f = ok(await pedir("GET", `/central/nomina/empleados/${e.id}`));
+    expect([f.fechaSalida, f.motivoSalida]).toEqual(["2026-12-15", "DESAHUCIO"]);
+    expect((await pedir("POST", "/central/nomina/liquidaciones", { ...datos, fechaPago: "2026-12-20" })).estado).toBe(400);
+    const d = ok(await pedir("GET", `/central/nomina/nominas/${l.id}`));
+    expect(d.tipo).toBe("LIQUIDACION");
+    expect((await pedir("PUT", `/central/nomina/nominas/${l.id}/lineas/${d.lineas[0].id}`, { monto: "1" })).estado).toBe(400);
+    ok(await pedir("POST", `/central/nomina/nominas/${l.id}/aprobar`, {}));
+    const pago = ok(await pedir("POST", `/central/nomina/nominas/${l.id}/pagar`, { cuentaId: null }));
+    expect(pago.asiento).toBeGreaterThan(0);
+    const as = (await q<{ id: string }>("SELECT id FROM cont_asientos WHERE origen = 'NOMINA' AND origen_id = $1 AND NOT anulado", [l.id]))[0]!;
+    const a = ok(await pedir("GET", `/central/contabilidad/asientos/${as.id}`));
+    expect(a.concepto).toMatch(/^Liquidación de Marta/);
+    expect(a.lineas.find((x: { codigo: string }) => x.codigo === "6.1.05").debe).toBe("190935.80");
+  });
 });

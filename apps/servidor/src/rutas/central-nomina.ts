@@ -8,6 +8,7 @@ import { calcularPeriodo, type Parametros } from "../nomina-calculo.js";
 import { parametrosDe } from "./central-empleados.js";
 import { cuentaDe, registrarMovimiento } from "./central-bancos.js";
 import { anularAsientosDe, contabilizar } from "../asientos-auto.js";
+import { calcularLiquidacion, type Motivo } from "../prestaciones.js";
 
 /**
  * Recursos humanos › Nómina (permiso «admin.nomina»).
@@ -19,6 +20,8 @@ import { anularAsientosDe, contabilizar } from "../asientos-auto.js";
  *  · La REGALÍA pascual (art. 219 del Código de Trabajo) es una nómina aparte, una por año: la doceava parte del salario ordinario del año
  *    (salario y comisiones de las nóminas pagadas, más lo estimado con el salario de la ficha para los días que no cubre ninguna nómina),
  *    con el tope de cinco salarios mínimos si se pide. No paga TSS ni ISR (art. 222) ni lleva descuentos; se puede pagar más.
+ *  · La LIQUIDACIÓN es una nómina de un solo empleado que sale: salario pendiente, preaviso, cesantía, vacaciones y regalía proporcional
+ *    según el motivo (prestaciones.ts). Registra la salida si no estaba, y se aprueba, se paga y hace su asiento como las demás.
  */
 const uuid = z.string().uuid();
 const fechaZ = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida");
@@ -96,7 +99,7 @@ export async function rutasCentralNomina(app: FastifyInstance) {
               e.afp AS "afpNombre", e.ars AS "arsNombre", l.salario_mensual::text AS "salarioMensual", l.dias::text, l.dias_periodo::text AS "diasPeriodo", l.salario::text,
               l.horas_extra::text AS "horasExtra", l.comisiones::text, l.bonos::text, l.otros_ingresos::text AS "otrosIngresos", l.prestamos::text, l.otros_descuentos::text AS "otrosDescuentos",
               l.bruto::text, l.sfs::text, l.afp::text, l.isr::text, l.neto::text, l.sfs_empleador::text AS "sfsEmpleador", l.afp_empleador::text AS "afpEmpleador", l.srl::text,
-              l.infotep::text, l.notas, l.base_regalia::text AS "baseRegalia"
+              l.infotep::text, l.notas, l.base_regalia::text AS "baseRegalia", l.detalle
          FROM nomina_lineas l JOIN empleados e ON e.id = l.empleado_id WHERE l.nomina_id = $1 ORDER BY e.apellidos, e.nombres`, [id])).rows;
     const campos = ["salario", "horasExtra", "comisiones", "bonos", "otrosIngresos", "bruto", "sfs", "afp", "isr", "prestamos", "otrosDescuentos", "neto", "sfsEmpleador", "afpEmpleador", "srl", "infotep"] as const;
     const totales = Object.fromEntries(campos.map((k) => [k, lineas.reduce((s, l) => s.plus(l[k]), new Decimal(0)).toFixed(2)]));
@@ -151,6 +154,7 @@ export async function rutasCentralNomina(app: FastifyInstance) {
     const { id, lineaId } = z.object({ id: uuid, lineaId: uuid }).parse(req.params);
     const empresaId0 = empresaDe(req);
     const tipo = (await pool.query<{ tipo: string }>("SELECT tipo FROM nominas WHERE id = $1 AND empresa_id = $2", [id, empresaId0])).rows[0]?.tipo;
+    if (tipo === "LIQUIDACION") throw new ErrorNegocio("La liquidación no se ajusta línea por línea: bórrela y hágala otra vez con los datos correctos");
     if (tipo === "REGALIA") {
       // en la regalía solo se cambia el monto (la empresa puede pagar más; no lleva descuentos)
       const { monto, notas } = z.object({ monto: montoZ, notas: z.string().trim().max(300).optional() }).parse(req.body);
@@ -193,7 +197,7 @@ export async function rutasCentralNomina(app: FastifyInstance) {
     return enTx(async (c) => {
       const n = await nominaDe(c, empresaId, id, true);
       enBorrador(n);
-      if (n.tipo === "REGALIA") throw new ErrorNegocio("La regalía no se recalcula: bórrela y créela otra vez");
+      if (n.tipo !== "ORDINARIA") throw new ErrorNegocio("Solo se recalcula una quincena o un mes: bórrela y créela otra vez");
       const ls = (await c.query<{ id: string; dias: string; horas_extra: string; comisiones: string; bonos: string; otros_ingresos: string; prestamos: string; otros_descuentos: string; salario: string }>(
         `SELECT l.id, l.dias::text, l.horas_extra::text, l.comisiones::text, l.bonos::text, l.otros_ingresos::text, l.prestamos::text, l.otros_descuentos::text, e.salario::text
            FROM nomina_lineas l JOIN empleados e ON e.id = l.empleado_id WHERE l.nomina_id = $1`, [id])).rows;
@@ -264,6 +268,75 @@ export async function rutasCentralNomina(app: FastifyInstance) {
     });
   });
 
+  const LiqZ = z.object({
+    empleadoId: uuid, fecha: fechaZ, motivo: z.enum(["RENUNCIA", "DESAHUCIO", "DESPIDO", "DIMISION", "MUTUO_ACUERDO", "FIN_CONTRATO", "OTRO"]),
+    preavisoDado: z.boolean().default(false), descontarPreaviso: z.boolean().default(false),
+    salarioPromedio: montoZ.optional(), diasVacaciones: z.number().min(0).max(200).optional(), diasSalarioPendiente: z.number().min(0).max(31).default(0),
+  });
+  /** Los datos del empleado para su liquidación: salario promedio del último año y salario del año (de las nóminas pagadas o la ficha) */
+  const datosLiquidacion = async (c: Pick<PoolClient, "query">, empresaId: string, b: z.infer<typeof LiqZ>) => {
+    // si la salida ya está registrada, manda su fecha
+    const corte = (await c.query<{ s: string | null }>("SELECT to_char(fecha_salida,'YYYY-MM-DD') AS s FROM empleados WHERE id = $1 AND empresa_id = $2", [b.empleadoId, empresaId])).rows[0]?.s ?? b.fecha;
+    const e = (await c.query<{ nombre: string; ingreso: string; salario: string; salida: string | null; motivo: string | null; promedio: string | null; cubiertos: number;
+      anio_pagado: string; anio_cubiertos: number; regalia: boolean }>(
+      `SELECT e.nombres || ' ' || e.apellidos AS nombre, to_char(e.fecha_ingreso,'YYYY-MM-DD') AS ingreso, e.salario::text, to_char(e.fecha_salida,'YYYY-MM-DD') AS salida,
+              e.motivo_salida AS motivo,
+              (SELECT SUM(l.salario + l.comisiones)::text FROM nomina_lineas l JOIN nominas n ON n.id = l.nomina_id
+                WHERE l.empleado_id = e.id AND n.tipo = 'ORDINARIA' AND n.estado = 'PAGADA' AND n.hasta > $2::date - 365 AND n.hasta <= $2) AS promedio,
+              COALESCE((SELECT SUM(n.hasta - n.desde + 1) FROM nomina_lineas l JOIN nominas n ON n.id = l.nomina_id
+                WHERE l.empleado_id = e.id AND n.tipo = 'ORDINARIA' AND n.estado = 'PAGADA' AND n.hasta > $2::date - 365 AND n.hasta <= $2), 0)::int AS cubiertos,
+              COALESCE((SELECT SUM(l.salario + l.comisiones) FROM nomina_lineas l JOIN nominas n ON n.id = l.nomina_id
+                WHERE l.empleado_id = e.id AND n.tipo = 'ORDINARIA' AND n.estado = 'PAGADA' AND extract(year FROM n.hasta) = extract(year FROM $2::date) AND n.hasta <= $2), 0)::text AS anio_pagado,
+              COALESCE((SELECT SUM(n.hasta - n.desde + 1) FROM nomina_lineas l JOIN nominas n ON n.id = l.nomina_id
+                WHERE l.empleado_id = e.id AND n.tipo = 'ORDINARIA' AND n.estado = 'PAGADA' AND extract(year FROM n.hasta) = extract(year FROM $2::date) AND n.hasta <= $2), 0)::int AS anio_cubiertos,
+              EXISTS (SELECT 1 FROM nomina_lineas l JOIN nominas n ON n.id = l.nomina_id WHERE l.empleado_id = e.id AND n.tipo = 'REGALIA' AND n.estado = 'PAGADA'
+                       AND extract(year FROM n.hasta) = extract(year FROM $2::date)) AS regalia
+         FROM empleados e WHERE e.id = $1 AND e.empresa_id = $3`, [b.empleadoId, corte, empresaId])).rows[0];
+    if (!e) throw new ErrorNegocio("No existe ese empleado", 404);
+    const fecha = e.salida ?? b.fecha, motivo = (e.salida ? e.motivo : b.motivo) as Motivo;
+    if (fecha < e.ingreso) throw new ErrorNegocio("La salida no puede ser antes del ingreso");
+    // promedio mensual del último año: lo pagado en nóminas si cubren al menos dos meses; si no, el salario de la ficha
+    const promedio = b.salarioPromedio ?? (e.promedio && e.cubiertos >= 60 ? new Decimal(e.promedio).mul(30).div(e.cubiertos).toDecimalPlaces(2).toFixed(2) : e.salario);
+    // salario del año: lo pagado en nóminas más lo estimado para los días del año sin nómina
+    const inicio = fecha.slice(0, 4) + "-01-01", desde = e.ingreso > inicio ? e.ingreso : inicio;
+    const sinNomina = Math.max(0, dia(fecha) - dia(desde) + 1 - e.anio_cubiertos);
+    const salarioAnio = new Decimal(e.anio_pagado).plus(new Decimal(e.salario).mul(12).mul(sinNomina).div(365));
+    const r = calcularLiquidacion({ ingreso: e.ingreso, salida: fecha, motivo, salarioPromedio: promedio, preavisoDado: b.preavisoDado, descontarPreaviso: b.descontarPreaviso,
+      diasVacaciones: b.diasVacaciones, diasSalarioPendiente: b.diasSalarioPendiente, regaliaPagada: e.regalia, salarioAnio });
+    return { empleado: e.nombre, ingreso: e.ingreso, fecha, motivo, salidaRegistrada: !!e.salida, salarioPromedio: new Decimal(promedio).toFixed(2), regaliaPagada: e.regalia, salarioFicha: e.salario, ...r };
+  };
+
+  /** Lo que le corresponde a un empleado que sale (sin guardar nada) */
+  app.post("/central/nomina/liquidaciones/calcular", async (req) => {
+    const b = LiqZ.parse(req.body);
+    return datosLiquidacion(pool, empresaDe(req), b);
+  });
+
+  /** Liquidación en borrador: registra la salida (si no estaba) y crea la nómina de ese empleado */
+  app.post("/central/nomina/liquidaciones", async (req, rep) => {
+    const b = LiqZ.extend({ fechaPago: fechaZ, nota: z.string().trim().max(300).optional() }).parse(req.body);
+    const empresaId = empresaDe(req);
+    return enTx(async (c) => {
+      await c.query("SELECT 1 FROM empresas WHERE id = $1 FOR UPDATE", [empresaId]);
+      const otra = (await c.query<{ numero: number }>(
+        `SELECT n.numero FROM nomina_lineas l JOIN nominas n ON n.id = l.nomina_id WHERE l.empleado_id = $1 AND n.tipo = 'LIQUIDACION' AND n.estado <> 'ANULADA' LIMIT 1`, [b.empleadoId])).rows[0];
+      if (otra) throw new ErrorNegocio(`Ese empleado ya tiene la liquidación ${N(otra.numero)} (anúlela o bórrela para hacer otra)`);
+      const r = await datosLiquidacion(c, empresaId, b);
+      if (!r.salidaRegistrada) await c.query("UPDATE empleados SET fecha_salida = $2, motivo_salida = $3, nota_salida = $4 WHERE id = $1", [b.empleadoId, r.fecha, r.motivo, b.nota || null]);
+      const id = uuidv7();
+      const numero = (await c.query<{ n: number }>("SELECT COALESCE(MAX(numero), 0)::int + 1 AS n FROM nominas WHERE empresa_id = $1", [empresaId])).rows[0]!.n;
+      await c.query(`INSERT INTO nominas (id, empresa_id, numero, tipo, frecuencia, desde, hasta, fecha_pago, notas, creada_por) VALUES ($1,$2,$3,'LIQUIDACION','MENSUAL',$4,$5,$6,$7,$8)`,
+        [id, empresaId, numero, r.ingreso, r.fecha, b.fechaPago, b.nota || null, usuarioDe(req)]);
+      const detalle = { motivo: r.motivo, salida: r.fecha, antiguedad: r.antiguedad, salarioPromedio: r.salarioPromedio, salarioDiario: r.salarioDiario, salarioAnio: r.salarioAnio,
+        dias: r.dias, regaliaPagada: r.regaliaPagada, preavisoDado: b.preavisoDado, ...r.montos };
+      await c.query(
+        `INSERT INTO nomina_lineas (id, nomina_id, empleado_id, salario_mensual, dias, dias_periodo, salario, bruto, sfs, afp, isr, neto, sfs_empleador, afp_empleador, srl, infotep, notas, detalle)
+         VALUES ($1,$2,$3,$4,0,0,$5,$5,0,0,0,$5,0,0,0,0,$6,$7)`, [uuidv7(), id, b.empleadoId, r.salarioPromedio, r.total, b.nota || null, JSON.stringify(detalle)]);
+      rep.code(201);
+      return { id, numero, total: r.total };
+    });
+  });
+
   /** Pagar la nómina aprobada: sale de la cuenta del banco por el neto (o en efectivo) y se hace su asiento */
   app.post("/central/nomina/nominas/:id/pagar", async (req) => {
     const { id } = z.object({ id: uuid }).parse(req.params);
@@ -277,7 +350,7 @@ export async function rutasCentralNomina(app: FastifyInstance) {
         const cu = await cuentaDe(c, empresaId, b.cuentaId);
         if (cu.moneda !== "DOP") throw new ErrorNegocio("La nómina se paga desde una cuenta en pesos");
         const mov = await registrarMovimiento(c, { empresaId, cuentaId: b.cuentaId, fecha: n.fecha_pago, tipo: "NOMINA", monto: new Decimal(neto).neg(),
-          descripcion: n.tipo === "REGALIA" ? `Regalía pascual ${n.hasta.slice(0, 4)} (${N(n.numero)})` : `Nómina ${N(n.numero)}`, referencia: b.referencia, usuarioId });
+          descripcion: n.tipo === "REGALIA" ? `Regalía pascual ${n.hasta.slice(0, 4)} (${N(n.numero)})` : n.tipo === "LIQUIDACION" ? `Liquidación (${N(n.numero)})` : `Nómina ${N(n.numero)}`, referencia: b.referencia, usuarioId });
         await c.query("UPDATE bancos_movimientos SET nomina_id = $2 WHERE id = $1", [mov, id]);
       }
       await c.query("UPDATE nominas SET estado = 'PAGADA', cuenta_id = $2, pagada_por = $3, pagada_en = now() WHERE id = $1", [id, b.cuentaId, usuarioId]);
