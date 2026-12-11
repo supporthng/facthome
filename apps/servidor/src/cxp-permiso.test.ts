@@ -17,6 +17,7 @@ describe("cuentas por pagar", () => {
   it("caja chica: el responsable anota gastos; crear y reponer va con el permiso de bancos", () => {
     expect(permisoDeRuta("GET", "/central/caja-chica")).toBe("admin.cajachica");
     expect(permisoDeRuta("GET", "/central/contabilidad/cuentas")).toBe("admin.contabilidad");
+    expect(permisoDeRuta("GET", "/central/dgii/606")).toBe("admin.fiscal");
     expect(permisoDeRuta("PUT", "/central/contabilidad/usos/CAJA")).toBe("admin.contabilidad");
     expect(permisoDeRuta("POST", "/central/caja-chica/0190/gastos")).toBe("admin.cajachica");
     expect(permisoDeRuta("POST", "/central/bancos/caja-chica")).toBe("admin.bancos");

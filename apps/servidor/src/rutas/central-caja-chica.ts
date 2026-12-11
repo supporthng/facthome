@@ -33,11 +33,12 @@ async function cajaDe(c: Db, empresaId: string, id: string, permitidas: string[]
   return r;
 }
 async function nuevoMov(c: Db, m: { cajaId: string; fecha: string; tipo: string; monto: Decimal.Value; concepto?: string | null; categoria?: string | null;
-  beneficiario?: string | null; ncf?: string | null; itbis?: Decimal.Value; usuarioId: string | null }) {
+  beneficiario?: string | null; ncf?: string | null; itbis?: Decimal.Value; rncSuplidor?: string | null; usuarioId: string | null }) {
   const id = uuidv7();
   await c.query(
-    `INSERT INTO caja_chica_movimientos (id, caja_chica_id, fecha, tipo, monto, concepto, categoria, beneficiario, ncf, itbis, usuario_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-    [id, m.cajaId, m.fecha, m.tipo, new Decimal(m.monto).toFixed(2), m.concepto || null, m.categoria || null, m.beneficiario || null, m.ncf || null, new Decimal(m.itbis ?? 0).toFixed(2), m.usuarioId]);
+    `INSERT INTO caja_chica_movimientos (id, caja_chica_id, fecha, tipo, monto, concepto, categoria, beneficiario, ncf, itbis, usuario_id, rnc_suplidor) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [id, m.cajaId, m.fecha, m.tipo, new Decimal(m.monto).toFixed(2), m.concepto || null, m.categoria || null, m.beneficiario || null, m.ncf || null, new Decimal(m.itbis ?? 0).toFixed(2), m.usuarioId,
+     m.rncSuplidor || null]);
   return id;
 }
 const enTx = async <T>(f: (c: PoolClient) => Promise<T>) => {
@@ -102,7 +103,8 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
     const b = z.object({
       fecha: fechaZ.optional(), monto: montoZ, concepto: z.string().trim().min(3, "Diga en qué se gastó").max(200),
       categoria: z.enum(CATEGORIAS_GASTO).default("Otros"), beneficiario: z.string().trim().max(120).optional(),
-      ncf: z.string().trim().regex(/^[BE]\d{10,12}$/, "NCF inválido (ej. B0100000001)").optional(), itbis: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+      ncf: z.string().trim().regex(/^[BE]\d{10,12}$/, "NCF inválido (ej. B0100000001)").optional(),
+      rncSuplidor: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v.length === 9 || v.length === 11, "El RNC tiene 9 dígitos y la cédula 11").optional(), itbis: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
     }).parse(req.body);
     if (b.itbis && Number(b.itbis) > Number(b.monto)) throw new ErrorNegocio("El ITBIS no puede pasar del monto");
     const fecha = fechaHoy(b.fecha);
@@ -112,7 +114,7 @@ export async function rutasCentralCajaChica(app: FastifyInstance) {
       if (!k.activa) throw new ErrorNegocio(`La caja chica «${k.nombre}» está cerrada`);
       if (new Decimal(b.monto).gt(k.saldo)) throw new ErrorNegocio(`En la caja solo hay RD$ ${new Decimal(k.saldo).toFixed(2)}: pida la reposición`);
       const mov = await nuevoMov(c, { cajaId: id, fecha, tipo: "GASTO", monto: `-${b.monto}`, concepto: b.concepto, categoria: b.categoria, beneficiario: b.beneficiario,
-        ncf: b.ncf, itbis: b.itbis ?? 0, usuarioId: usuarioDe(req) });
+        ncf: b.ncf, itbis: b.itbis ?? 0, rncSuplidor: b.rncSuplidor, usuarioId: usuarioDe(req) });
       await contabilizar(c, empresaId, "CAJA_CHICA", mov, usuarioDe(req));
       return mov;
     });
