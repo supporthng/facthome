@@ -321,7 +321,9 @@ export async function rutasActualizacion(app: FastifyInstance) {
   app.post("/central/actualizacion/instalar", async (req) => {
     const b = (req.body ?? {}) as { cuando?: string; forzar?: boolean };
     const d = await revisarVersion(true);
-    if (!d || compararVersion(d.version, versionActual()) <= 0) throw new ErrorNegocio("Ya tiene la versión más reciente", 409);
+    // Sin versión: o el proveedor todavía no se la habilitó a esta empresa, o no hay ninguna publicada (no es «ya tiene la más reciente»)
+    if (!d) throw new ErrorNegocio("Su proveedor todavía no le ha habilitado una versión nueva. Cuando lo haga, aparecerá aquí para instalarla.", 409);
+    if (compararVersion(d.version, versionActual()) <= 0) throw new ErrorNegocio("Ya tiene la versión más reciente", 409);
     const uso = await cajasEnUso();
     if (b.cuando === "libre") { instalarCuandoNoHayVentas(d.version, (m) => req.log.info(m)); return { programada: true, version: d.version }; }
     if (uso.n > 0 && !b.forzar) {
