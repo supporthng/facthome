@@ -1209,4 +1209,22 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     ok(await pedir("PUT", "/central/cxc/recordatorios/config", { activos: false, diasAntes: 2, diasDespues: 3, mensajeAntes: "Mensaje de prueba antes", mensajeAtraso: "Mensaje de prueba atraso", correoAutomatico: false }));
     expect((ok(await pedir("GET", "/central/cxc/recordatorios")) as typeof d).lista).toHaveLength(0);
   });
+
+  it("registro de contratos (Ley 483): pendientes con su plazo, anotar, no antes del contrato ni futuro, y quitar", async () => {
+    type C = { id: string; contrato: string; fecha: string; limite: string; diasRestantes: number };
+    const pend = ok(await pedir("GET", "/central/cxc/registros")) as { resumen: { pendientes: number; vencidos: number }; contratos: C[] };
+    expect(pend.resumen.pendientes).toBeGreaterThan(0);
+    expect(pend.resumen.vencidos).toBeGreaterThan(0); // los contratos viejos de la empresa de prueba
+    const c = pend.contratos[0]!;
+    expect(c.diasRestantes).toBe(Math.round((Date.parse(c.limite) - Date.parse(new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10))) / 864e5));
+    const hoy = new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10);
+    expect((await pedir("PUT", `/central/cxc/registros/${c.id}`, { fecha: "2001-01-01", numero: "1", oficina: "Registro de prueba" })).estado).toBe(400);
+    expect((await pedir("PUT", `/central/cxc/registros/${c.id}`, { fecha: "2099-01-01", numero: "1", oficina: "Registro de prueba" })).estado).toBe(400);
+    ok(await pedir("PUT", `/central/cxc/registros/${c.id}`, { fecha: hoy, numero: "Libro 3, folio 27", oficina: "Registro de Ventas Condicionales de prueba", costo: "350" }));
+    const reg = ok(await pedir("GET", `/central/cxc/registros?vista=REGISTRADOS&buscar=${c.contrato}`)) as { contratos: (C & { registroNumero: string; registroCosto: string })[] };
+    expect(reg.contratos[0]).toMatchObject({ id: c.id, registroNumero: "Libro 3, folio 27", registroCosto: "350.00" });
+    expect((ok(await pedir("GET", "/central/cxc/registros")) as typeof pend).resumen.pendientes).toBe(pend.resumen.pendientes - 1);
+    ok(await pedir("POST", `/central/cxc/registros/${c.id}/quitar`, { motivo: "Número equivocado" }));
+    expect((await pedir("POST", `/central/cxc/registros/${c.id}/quitar`, { motivo: "Otra vez" })).estado).toBe(404);
+  });
 });
