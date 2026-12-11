@@ -83,7 +83,7 @@ export async function rutasCentralNomina(app: FastifyInstance) {
     const n = (await pool.query(
       `SELECT n.id, n.numero, n.frecuencia, to_char(n.desde,'YYYY-MM-DD') AS desde, to_char(n.hasta,'YYYY-MM-DD') AS hasta, to_char(n.fecha_pago,'YYYY-MM-DD') AS "fechaPago",
               n.estado, n.sucursal_id AS "sucursalId", s.nombre AS sucursal, n.notas, n.cuenta_id AS "cuentaId", b.banco || ' · ' || b.nombre AS cuenta, n.motivo_anulacion AS "motivoAnulacion",
-              uc.nombre AS "creadaPor", ua.nombre AS "aprobadaPor", up.nombre AS "pagadaPor", e.nombre AS empresa, e.rnc
+              uc.nombre AS "creadaPor", ua.nombre AS "aprobadaPor", up.nombre AS "pagadaPor", COALESCE(e.nombre_comercial, e.razon_social) AS empresa, e.rnc
          FROM nominas n JOIN empresas e ON e.id = n.empresa_id LEFT JOIN sucursales s ON s.id = n.sucursal_id LEFT JOIN bancos_cuentas b ON b.id = n.cuenta_id
               LEFT JOIN usuarios uc ON uc.id = n.creada_por LEFT JOIN usuarios ua ON ua.id = n.aprobada_por LEFT JOIN usuarios up ON up.id = n.pagada_por
         WHERE n.id = $1 AND n.empresa_id = $2`, [id, empresaId])).rows[0];
