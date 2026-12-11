@@ -81,6 +81,7 @@ const Precios = lazy(() => import("./paginas/Precios").then((m) => ({ default: m
 const Clientes = lazy(() => import("./paginas/Clientes").then((m) => ({ default: m.Clientes })));
 const Cierres = lazy(() => import("./paginas/Cierres").then((m) => ({ default: m.Cierres })));
 const Cotizaciones = lazy(() => import("./paginas/Cotizaciones").then((m) => ({ default: m.Cotizaciones })));
+const Interesados = lazy(() => import("./paginas/Interesados").then((m) => ({ default: m.Interesados })));
 const Traspasos = lazy(() => import("./paginas/Traspasos").then((m) => ({ default: m.Traspasos })));
 const Reportes = lazy(() => import("./paginas/Reportes").then((m) => ({ default: m.Reportes })));
 const Kardex = lazy(() => import("./paginas/Kardex").then((m) => ({ default: m.Kardex })));
@@ -116,6 +117,7 @@ const SECCIONES = [
   { id: "porcobrar", titulo: "Ventas por cobrar", grupo: "Área comercial", C: PorCobrarTodas, i: "venta", p: ["admin.facturas"] },
   { id: "facturas", titulo: "Facturas", grupo: "Área comercial", C: Facturas, i: "venta", p: ["admin.facturas"] },
   { id: "series", titulo: "Series y garantías", grupo: "Servicio posventa", C: Series, i: "ticket", p: ["admin.facturas"] },
+  { id: "interesados", titulo: "Interesados", grupo: "Área comercial", C: Interesados, i: "clientes", p: ["admin.crm"] },
   { id: "cotizaciones", titulo: "Cotizaciones", grupo: "Área comercial", C: Cotizaciones, i: "ticket", p: ["admin.cotizaciones"] },
   { id: "pedidos", titulo: "Pedidos de clientes", grupo: "Área comercial", C: Pedidos, i: "compras", p: ["admin.pedidos"] },
   { id: "clientela", titulo: "Clientes", grupo: "Área comercial", C: Clientes, i: "clientes", p: ["admin.clientes", "admin.cxc"] },
@@ -190,7 +192,7 @@ const SECCIONES = [
   { id: "incidentes", titulo: "Incidentes y soporte", grupo: "Administración", C: Incidentes, i: "incidentes", p: ["admin.config"] },
 ] as const;
 /** Versión celular (pantalla angosta): solo lo que el dueño necesita en el día a día. */
-const SECCIONES_MOVIL_BASE = ["vender", "consultaexistencias", "resumen", "productos", "compras", "inventario", "ajustes", "conteos", "traspasos", "kardex", "precios", "clientela", "cotizaciones", "facturas", "pedidos", "cxc", "cierres", "caja", "estadisticas", "reportes"];
+const SECCIONES_MOVIL_BASE = ["vender", "consultaexistencias", "resumen", "productos", "compras", "inventario", "ajustes", "conteos", "traspasos", "kardex", "precios", "clientela", "interesados", "cotizaciones", "facturas", "pedidos", "cxc", "cierres", "caja", "estadisticas", "reportes"];
 interface CfgMovil { habilitada: boolean; secciones: string[]; aplica: boolean }
 const lee = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guarda = (k: string, v: string | null) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
@@ -228,6 +230,7 @@ type Item = { id: string; titulo: string; grupo: string; C: ComponentType | Lazy
 
 /** Qué hace cada opción (se ve en su recuadro). */
 const DESCRIPCION: Record<string, string> = {
+  interesados: "CRM: quien pregunta y todavía no compra, su seguimiento por vendedor (llamadas, WhatsApp, visitas), etapas y conversión",
   ubicaciones: "Estantes, niveles y posiciones de cada almacén: dónde se guarda cada artículo al recibir la compra",
   puesta: "Lo que falta para empezar a vender: empresa, comprobantes, productos, cajas y usuarios",
   ecfplanes: "Rango de e-CF por cliente, uso del mes, costo y margen",
