@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { FORMATO_TICKET_BASE, PAPELES_TICKET, esHoja, esMatricial, formatoTicket, medidasTicket, paginaTicket, type FormatoTicket } from "@facthome/compartido";
+import { FORMATO_TICKET_BASE, POLITICA_DEVOLUCIONES_BASE, PAPELES_TICKET, esHoja, esMatricial, formatoTicket, medidasTicket, paginaTicket, type FormatoTicket } from "@facthome/compartido";
 import { api } from "../api";
 import { Aviso, Encabezado } from "../ui";
 
@@ -78,8 +78,19 @@ export function FormatosImpresion() {
             <Op k="mostrarQr" texto="Código QR de la factura electrónica" />
             <label className="campo" style={{ marginTop: 10 }}><span>Mensaje final</span>
               <input maxLength={120} value={f.pie} onChange={(e) => set({ pie: e.target.value })} /></label>
-            <label className="campo"><span>Texto adicional al final (devoluciones, garantía…)</span>
-              <textarea rows={3} maxLength={400} value={f.pieExtra} onChange={(e) => set({ pieExtra: e.target.value })} placeholder="Cambios y devoluciones dentro de 7 días con este ticket." /></label>
+            <label className="campo"><span>Texto adicional al final (garantía, horario…)</span>
+              <textarea rows={2} maxLength={400} value={f.pieExtra} onChange={(e) => set({ pieExtra: e.target.value })} placeholder="Horario: lunes a sábado de 8:00 a. m. a 7:00 p. m." /></label>
+          </div>
+
+          <div className="panel">
+            <h3>Política de cambios y devoluciones</h3>
+            <Op k="mostrarPolitica" texto="Imprimirla al final de las facturas" />
+            <label className="campo" style={{ marginTop: 8 }}><span>Texto de la política (una regla por renglón)</span>
+              <textarea rows={9} maxLength={1500} value={f.politica} onChange={(e) => set({ politica: e.target.value })} /></label>
+            <div className="fila-acciones" style={{ justifyContent: "space-between" }}>
+              <span className="suave pequeno">{f.politica.length} / 1500 · Es un modelo: ajústelo a su tienda y revíselo con su abogado.</span>
+              <button className="enlace" onClick={() => set({ politica: POLITICA_DEVOLUCIONES_BASE })}>Usar la de fábrica</button>
+            </div>
           </div>
 
           <div className="fila-acciones">
@@ -228,6 +239,7 @@ function VistaPapel({ f, m }: { f: FormatoTicket; m: Marca }) {
         <div className="vt-linea" />
         {fiscal}
         {pie}
+        {f.mostrarPolitica && f.politica.trim() && <><div className="vt-linea" /><div style={{ whiteSpace: "pre-line", fontSize: ".85em", lineHeight: 1.3 }}>{f.politica.trim()}</div></>}
       </>
     );
   } else if (doc === "recibo") {
