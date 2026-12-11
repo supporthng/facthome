@@ -5,5 +5,6 @@
 --   · nomina_lineas.detalle: el desglose (días y montos de cada concepto).
 -- =====================================================================
 ALTER TABLE nominas DROP CONSTRAINT IF EXISTS nominas_tipo_check;
+ALTER TABLE nominas ALTER COLUMN tipo TYPE VARCHAR(11);
 ALTER TABLE nominas ADD CONSTRAINT nominas_tipo_check CHECK (tipo IN ('ORDINARIA','REGALIA','LIQUIDACION'));
 ALTER TABLE nomina_lineas ADD COLUMN IF NOT EXISTS detalle JSONB;
