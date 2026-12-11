@@ -5,6 +5,7 @@ import { ErrorNegocio } from "../db.js";
 import { insertarProductos, productosPrueba } from "../semilla.js";
 import { armarCuotas, type Frecuencia } from "./credito-plan.js";
 import { codigoContrato } from "./contrato.js";
+import { ROLES_FABRICA } from "../roles-fabrica.js";
 
 /**
  * La historia de la empresa de prueba («Mueblería Demo»), para practicar con datos que parecen de una tienda que ya trabaja:
@@ -135,9 +136,14 @@ export async function cargarHistoriaPrueba(c: PoolClient, empresaId: string, adm
   }
 
   // Cobrador de calle con los contratos atrasados (entra cuando el administrador le ponga la contraseña)
-  const rolCobrador = await uno<{ id: string }>("SELECT id FROM roles WHERE empresa_id = $1 AND nombre = 'Cobrador' LIMIT 1", [empresaId]);
+  let rolCobrador = await uno<{ id: string }>("SELECT id FROM roles WHERE empresa_id = $1 AND nombre = 'Cobrador' LIMIT 1", [empresaId]);
+  if (!rolCobrador) {
+    rolCobrador = { id: uuidv7() };
+    const permisos = ROLES_FABRICA.find((r) => r.nombre === "Cobrador")?.permisos ?? ["cxc.abono", "admin.cobranza"];
+    await q("INSERT INTO roles (id, empresa_id, nombre, permisos) VALUES ($1,$2,'Cobrador',$3)", [rolCobrador.id, empresaId, permisos]);
+  }
   let cobradores = 0;
-  if (rolCobrador) {
+  {
     const usuario = (await uno("SELECT 1 FROM usuarios WHERE empresa_id = $1 AND usuario = 'cobrador.prueba'", [empresaId])) ? null : "cobrador.prueba";
     if (usuario) {
       const cob = uuidv7();

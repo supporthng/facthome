@@ -1421,7 +1421,6 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .55; cu
   .entrar-titulo h1 { font-size: 26px; }
   .entrar-titulo p { margin-bottom: 8px; }
 }
-}
 
 /* ── Inicio del portal del proveedor ── */
 .inicio-portal { display: grid; gap: 22px; }
