@@ -60,6 +60,7 @@ const RutasCobro = lazy(() => import("./paginas/RutasCobro").then((m) => ({ defa
 const ServicioTecnico = lazy(() => import("./paginas/ServicioTecnico").then((m) => ({ default: m.ServicioTecnico })));
 const ClientesAtrasados = lazy(() => import("./paginas/ClientesAtrasados").then((m) => ({ default: m.ClientesAtrasados })));
 const CarteraContratos = lazy(() => import("./paginas/CarteraContratos").then((m) => ({ default: m.CarteraContratos })));
+const RecordatoriosCuotas = lazy(() => import("./paginas/RecordatoriosCuotas").then((m) => ({ default: m.RecordatoriosCuotas })));
 const RegistroContratos = lazy(() => import("./paginas/RegistroContratos").then((m) => ({ default: m.RegistroContratos })));
 const SolicitudesCredito = lazy(() => import("./paginas/SolicitudCredito").then((m) => ({ default: m.SolicitudesCredito })));
 const PiezasExhibicion = lazy(() => import("./paginas/PiezasExhibicion").then((m) => ({ default: m.PiezasExhibicion })));
@@ -148,6 +149,7 @@ const SECCIONES = [
   { id: "cobranza", titulo: "Cobranza en ruta", grupo: "Área de cobranzas", C: Cobranza, i: "cxc", p: ["admin.cobranza"] },
   { id: "rutas-cobro", titulo: "Rutas de cobro", grupo: "Área de cobranzas", C: RutasCobro, i: "cxc", p: ["admin.cobranza"] },
   { id: "cartera-contratos", titulo: "Cartera de contratos", grupo: "Área crediticia", C: CarteraContratos, i: "cxc", p: ["admin.cxc"] },
+  { id: "recordatorios-cuotas", titulo: "Recordatorios de cuotas", grupo: "Área crediticia", C: RecordatoriosCuotas, i: "cxc", p: ["admin.cxc"] },
   { id: "registro-contratos", titulo: "Registro de contratos (Ley 483)", grupo: "Área crediticia", C: RegistroContratos, i: "cxc", p: ["admin.cxc"] },
   { id: "solicitudes-credito", titulo: "Solicitudes de crédito", grupo: "Área crediticia", C: SolicitudesCredito, i: "cxc", p: ["admin.cxc"] },
   { id: "atrasados", titulo: "Clientes atrasados", grupo: "Área de cobranzas", C: ClientesAtrasados, i: "cxc", p: ["admin.cxc", "admin.cobros"] },
@@ -236,6 +238,7 @@ type Item = { id: string; titulo: string; grupo: string; C: ComponentType | Lazy
 
 /** Qué hace cada opción (se ve en su recuadro). */
 const DESCRIPCION: Record<string, string> = {
+  "recordatorios-cuotas": "Avisar por WhatsApp o correo las cuotas por vencer y las atrasadas, cada cuota una vez; correo automático diario",
   "registro-contratos": "Ley 483 venta condicional: contratos por registrar en 30 días, juzgado u oficina de registro, número, libro y folio",
   vacaciones: "Días de vacaciones ganados, tomados y disponibles de cada empleado (art. 177: 14 días; 18 desde el quinto año)",
   campanas: "CRM: mensajes por WhatsApp o correo a un grupo de clientes (al día, atrasados, por terminar, sin comprar) e interesados, y quién compró después",

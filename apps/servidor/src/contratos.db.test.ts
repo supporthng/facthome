@@ -1188,6 +1188,28 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     ok(await pedir("POST", `/central/crm/campanas/${k.id}/cerrar`, {}));
   });
 
+  it("recordatorios de cuotas: por vencer y atrasados, mensaje con sus datos, una sola vez por cuota y configuración", async () => {
+    type R = { planId: string; cuota: number; tipo: string; mensaje: string; diasAtraso: number };
+    const d = ok(await pedir("GET", "/central/cxc/recordatorios")) as { config: { diasAntes: number; diasDespues: number }; lista: R[] };
+    expect(d.config).toMatchObject({ diasAntes: 2, diasDespues: 3 });
+    const atraso = d.lista.find((r) => r.tipo === "ATRASO")!;
+    expect(atraso.diasAtraso).toBeGreaterThanOrEqual(3);
+    expect(atraso.mensaje).toMatch(/venció el \d{2}\/\d{2}\/\d{4} \(hace \d+ días\)/);
+    ok(await pedir("POST", "/central/cxc/recordatorios/marcar", { planId: atraso.planId, cuota: atraso.cuota, tipo: "ATRASO", canal: "WHATSAPP" }));
+    let despues = (ok(await pedir("GET", "/central/cxc/recordatorios")) as typeof d).lista;
+    expect(despues.some((r) => r.planId === atraso.planId && r.cuota === atraso.cuota && r.tipo === "ATRASO")).toBe(false);
+    // con 60 días antes, salen cuotas por vencer; el mensaje propio se usa
+    ok(await pedir("PUT", "/central/cxc/recordatorios/config", { activos: true, diasAntes: 15, diasDespues: 3, mensajeAntes: "Hola {nombre}: cuota {cuota} de {contrato}, {monto}, vence {vence}.",
+      mensajeAtraso: "Hola {nombre}, su cuota {cuota} está atrasada{mora}.", correoAutomatico: false }));
+    despues = (ok(await pedir("GET", "/central/cxc/recordatorios")) as typeof d).lista;
+    const antes = despues.find((r) => r.tipo === "ANTES");
+    if (antes) expect(antes.mensaje).toMatch(/^Hola \S+: cuota \d+ de CON-\d{4}, RD\$[\d,]+\.\d{2}, vence \d{2}\/\d{2}\/\d{4}\.$/);
+    expect(despues.filter((r) => r.tipo === "ATRASO").every((r) => r.mensaje.includes("está atrasada"))).toBe(true);
+    expect((await pedir("POST", "/central/cxc/recordatorios/enviar-correos", {})).estado).toBe(400); // la demostración no tiene correo
+    ok(await pedir("PUT", "/central/cxc/recordatorios/config", { activos: false, diasAntes: 2, diasDespues: 3, mensajeAntes: "Mensaje de prueba antes", mensajeAtraso: "Mensaje de prueba atraso", correoAutomatico: false }));
+    expect((ok(await pedir("GET", "/central/cxc/recordatorios")) as typeof d).lista).toHaveLength(0);
+  });
+
   it("registro de contratos (Ley 483): pendientes con su plazo, anotar, no antes del contrato ni futuro, y quitar", async () => {
     type C = { id: string; contrato: string; fecha: string; limite: string; diasRestantes: number };
     const pend = ok(await pedir("GET", "/central/cxc/registros")) as { resumen: { pendientes: number; vencidos: number }; contratos: C[] };

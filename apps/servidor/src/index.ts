@@ -98,6 +98,15 @@ if (!enVercel && config.modo !== "portal") {
     const contabilizar = () => contabilizarPendientes().then((n) => n && app.log.info(`Asientos automáticos: ${n}`)).catch((e) => app.log.warn(`Asientos automáticos: ${(e as Error).message}`));
     setTimeout(contabilizar, 60_000).unref();
     setInterval(contabilizar, 5 * 60_000).unref();
+    // Recordatorios de cuotas por correo (las empresas que lo activaron): cada hora, de 8 de la mañana a 6 de la tarde; cada cuota una sola vez
+    const recordar = () => {
+      const hora = new Date(Date.now() - 4 * 3600e3).getUTCHours();
+      if (hora < 8 || hora >= 18) return;
+      import("./rutas/central-recordatorios.js").then((m) => m.recordatoriosAutomaticos())
+        .then((n) => n && app.log.info(`Recordatorios de cuotas enviados por correo: ${n}`)).catch((e) => app.log.warn(`Recordatorios de cuotas: ${(e as Error).message}`));
+    };
+    setTimeout(recordar, 120_000).unref();
+    setInterval(recordar, 3600_000).unref();
   }
   // Tienda que trabaja sola (sin nube): renueva su licencia con el portal cada hora si toca
   // Sin licencia, la instalación se anuncia al portal (solicitud de activación) poco después de arrancar
