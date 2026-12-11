@@ -1135,4 +1135,28 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const crm = ok(await pedir("GET", "/central/crm/interesados?etapa=TODOS")) as { etapa: string }[];
     expect(new Set(crm.map((x) => x.etapa)).size).toBeGreaterThanOrEqual(5);
   });
+
+  it("CRM campañas: grupo de atrasados por WhatsApp, mensaje personalizado, respuesta y paso a Interesados", async () => {
+    const vista = ok(await pedir("POST", "/central/crm/campanas/vista", { segmento: "ATRASADOS", canal: "WHATSAPP", mensaje: "Hola {nombre}, debe {saldo} en {empresa}." }));
+    expect(vista.alcanzables).toBeGreaterThan(0);
+    expect(vista.muestra[0].mensaje).toMatch(/^Hola \S+, debe RD\$[\d,]+\.\d{2} en Mueblería Demo\.$/);
+    expect((await pedir("POST", "/central/crm/campanas", { nombre: "x", segmento: "ATRASADOS", mensaje: "Hola {nombre}, gracias." })).estado).toBe(400);
+    const k = ok(await pedir("POST", "/central/crm/campanas", { nombre: "Recordatorio de pago", segmento: "ATRASADOS", mensaje: "Hola {nombre}, su saldo es {saldo}." }));
+    expect(k.destinos).toBe(vista.alcanzables);
+    const d = ok(await pedir("GET", `/central/crm/campanas/${k.id}`));
+    const x = d.destinos[0];
+    expect(x.mensaje).toContain(x.nombre.split(" ")[0]);
+    ok(await pedir("POST", `/central/crm/campanas/${k.id}/destinos/${x.id}`, { enviado: true, respuesta: "INTERESADO" }));
+    const i = ok(await pedir("POST", `/central/crm/campanas/${k.id}/destinos/${x.id}/interesado`, { interes: "Otra nevera a plazos" }));
+    expect((await pedir("POST", `/central/crm/campanas/${k.id}/destinos/${x.id}/interesado`, { interes: "Otra vez" })).estado).toBe(400);
+    const lista = ok(await pedir("GET", "/central/crm/campanas")) as { id: string; enviados: number; interesados: number; compraron: number }[];
+    expect(lista.find((c) => c.id === k.id)).toMatchObject({ enviados: 1, interesados: 1 });
+    expect(ok(await pedir("GET", `/central/crm/interesados/${i.id}`)).notas).toBe("Respondió a la campaña «Recordatorio de pago»");
+    // los demás grupos también arman su lista
+    for (const segmento of ["AL_DIA", "POR_TERMINAR", "SIN_COMPRAR", "INTERESADOS", "TODOS"]) {
+      expect(ok(await pedir("POST", "/central/crm/campanas/vista", { segmento, mensaje: "Hola {nombre}" })).total).toBeGreaterThanOrEqual(0);
+    }
+    expect(ok(await pedir("POST", "/central/crm/campanas/vista", { segmento: "TODOS", mensaje: "" })).alcanzables).toBeGreaterThan(40);
+    ok(await pedir("POST", `/central/crm/campanas/${k.id}/cerrar`, {}));
+  });
 });
