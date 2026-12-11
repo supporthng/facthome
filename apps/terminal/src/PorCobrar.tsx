@@ -35,12 +35,12 @@ const hora = (iso: string) => new Date(iso).toLocaleString("es-DO", { timeZone: 
 const cent = (v: string) => Math.round((Number(v) || 0) * 100);
 const dinero = (c: number) => (c / 100).toFixed(2);
 
-export function PanelPorCobrar({ ajustes, permitirSin, onCobrada, onCerrar }: {
-  ajustes: Ajustes; permitirSin: boolean; onCobrada: (v: VentaRegistrada) => void; onCerrar: () => void;
+export function PanelPorCobrar({ ajustes, permitirSin, inicial = null, onCobrada, onCerrar }: {
+  ajustes: Ajustes; permitirSin: boolean; /** la venta elegida en la caja de cobros (si no, la primera) */ inicial?: string | null; onCobrada: (v: VentaRegistrada) => void; onCerrar: () => void;
 }) {
   const ruta = `/cajas/${ajustes.cajaId}/por-cobrar`;
   const [lista, setLista] = useState<PorCobrarResumen[]>([]);
-  const [elegida, setElegida] = useState<string | null>(null);
+  const [elegida, setElegida] = useState<string | null>(inicial);
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [cobrando, setCobrando] = useState(false);
   const [tipo, setTipo] = useState<TipoComprobante>("E32");

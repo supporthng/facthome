@@ -1401,3 +1401,24 @@ input.ref.requerido { border-color: var(--error); box-shadow: 0 0 0 2px color-mi
 .pc-fila.activa { border-color: var(--primario, #0b6f63); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primario, #0b6f63) 25%, transparent); }
 .pc-factura { min-width: 0; max-height: 70vh; overflow: auto; }
 @media (max-width: 760px) { .pc-grid { grid-template-columns: 1fr; } }
+
+/* Caja de cobros (mueblería): sin productos; lo enviado por los vendedores a la izquierda y las cuotas y abonos a la derecha */
+.pos-hibrido.pos-cobros { grid-template-rows: auto minmax(0, 1fr) auto; }
+.cb-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 14px 10px; min-height: 0; }
+.cb-panel { background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(15,39,68,.08); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.cb-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cb-titulo h2 { margin: 0; font-size: 1.25em; color: #0F2744; }
+.cb-lista { display: grid; gap: 8px; overflow-y: auto; min-height: 0; align-content: start; }
+.cb-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border: 1px solid #dde5ef; border-radius: 12px; background: #F3F6FA; cursor: pointer; font: inherit; color: inherit; }
+.cb-fila:hover, .cb-fila:focus-visible { border-color: #1559B5; background: #eaf1fb; }
+.cb-fila-texto { display: grid; gap: 2px; min-width: 0; }
+.cb-fila-texto b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-fila-monto { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.cb-fila-monto b { font-size: 1.15em; }
+.cb-vacio { display: grid; gap: 4px; place-content: center; text-align: center; padding: 40px 10px; border: 2px dashed #dde5ef; border-radius: 12px; }
+.cb-buscar { font-size: 1.15em; padding: 12px 14px; }
+.cb-cliente { border: 1px solid #dde5ef; border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.cb-cliente-cab { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+.cb-factura { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 4px 0 0; border-top: 1px dashed #e4eaf2; font-size: .95em; }
+.cb-factura.coincide { color: #1e7a3c; }
+@media (max-width: 900px) { .cb-cuerpo { grid-template-columns: 1fr; overflow-y: auto; } }
