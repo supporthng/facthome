@@ -18,7 +18,7 @@ function Fila({ i, alGuardar }: { i: Imp; alGuardar: (t: string, tipo: "ok" | "e
   return (
     <tr style={activo ? undefined : { opacity: 0.55 }}>
       <td><input value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)} aria-label="Nombre" /></td>
-      <td>{TIPO[i.tipo]}</td>
+      <td>{TIPO[i.tipo]}{i.porcentaje === 0 && <span className="cp-chip verde" style={{ marginLeft: 6 }}>Exento</span>}</td>
       <td className="der" style={{ width: 130 }}><span className="en-linea"><input className="numero" inputMode="decimal" value={pct} aria-label="Porcentaje" onChange={(e) => setPct(e.target.value.replace(/[^\d.]/g, ""))} /> %</span></td>
       <td className="der">{i.productos}</td>
       <td><label className="interruptor"><input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /><span>{activo ? "Activo" : "Inactivo"}</span></label></td>
@@ -38,7 +38,7 @@ export function Impuestos() {
   };
   return (
     <>
-      <Encabezado titulo="Planilla de impuestos" descripcion="La tasa de cada impuesto que usa el sistema. Aplica a todas las sucursales." />
+      <Encabezado titulo="Impuestos" descripcion="La tasa de cada impuesto que usa el sistema: ITBIS 18 %, 16 %, exento (0 %), ISC y otros. Aplica a todas las sucursales; cada producto lleva el suyo." />
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       <Aviso texto={r.error} />
       <div className="panel">
@@ -50,6 +50,16 @@ export function Impuestos() {
           El ITBIS vigente en el país es 18 % (16 % para algunos productos y 0 % exento). Cambiar una tasa afecta las ventas nuevas, no las ya emitidas.
         </p>
       </div>
+      {r.datos && !r.datos.some((i) => i.activo && i.tipo === "ITBIS" && i.porcentaje === 0) && (
+        <div className="panel">
+          <p style={{ marginTop: 0 }}><b>No hay impuesto exento.</b> Los productos y servicios exentos de ITBIS (algunos alimentos, medicinas, servicios
+            educativos y de salud, entre otros) necesitan un impuesto de 0 % para que la factura y el 607 los reporten como exentos.</p>
+          <button className="boton primario" onClick={async () => {
+            try { await api("/central/impuestos", { cuerpo: { nombre: "Exento", tipo: "ITBIS", porcentaje: 0 } }); avisar("Impuesto «Exento» (0 %) agregado.", "ok"); }
+            catch (e) { avisar((e as Error).message, "error"); }
+          }}>Agregar «Exento» (0 %)</button>
+        </div>
+      )}
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Agregar impuesto</h3>
         <div className="fila-acciones" style={{ alignItems: "end", flexWrap: "wrap", marginTop: 0 }}>
