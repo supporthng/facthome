@@ -7,11 +7,32 @@ import { Aviso, Encabezado, useCatalogo, useDatos } from "../ui";
  * descuentos), aprobar, pagar (desde el banco o en efectivo, con su asiento) e imprimir los volantes y el resumen para la TSS y el IR-3.
  */
 type Estado = "BORRADOR" | "APROBADA" | "PAGADA" | "ANULADA";
-interface Resumen { id: string; numero: number; tipo: "ORDINARIA" | "REGALIA"; frecuencia: "QUINCENAL" | "MENSUAL"; desde: string; hasta: string; fechaPago: string; estado: Estado; sucursal: string | null; empleados: number; bruto: string; neto: string; aportes: string }
+interface Resumen { id: string; numero: number; tipo: "ORDINARIA" | "REGALIA" | "LIQUIDACION"; frecuencia: "QUINCENAL" | "MENSUAL"; desde: string; hasta: string; fechaPago: string; estado: Estado; sucursal: string | null; empleados: number; bruto: string; neto: string; aportes: string }
 interface Linea {
   id: string; empleadoId: string; numero: number; empleado: string; cedula: string; cargo: string; formaPago: string; banco: string | null; cuentaBanco: string | null; afpNombre: string | null; arsNombre: string | null;
   salarioMensual: string; dias: string; diasPeriodo: string; salario: string; horasExtra: string; comisiones: string; bonos: string; otrosIngresos: string; prestamos: string; otrosDescuentos: string;
   bruto: string; sfs: string; afp: string; isr: string; neto: string; sfsEmpleador: string; afpEmpleador: string; srl: string; infotep: string; notas: string | null; baseRegalia: string | null;
+  detalle: { motivo: string; salida: string; salarioPromedio: string; salarioDiario: string; salarioAnio: string; antiguedad: { anios: number; meses: number; dias: number };
+    dias: Record<string, number>; salarioPendiente: string; preaviso: string; cesantia: string; vacaciones: string; regalia: string; descuentoPreaviso: string } | null;
+}
+const MOTIVO: Record<string, string> = { RENUNCIA: "renuncia", DESAHUCIO: "desahucio", DESPIDO: "despido", DIMISION: "dimisión", MUTUO_ACUERDO: "mutuo acuerdo", FIN_CONTRATO: "fin de contrato", OTRO: "otro motivo" };
+/** El desglose de una liquidación, para la pantalla y el volante */
+function Desglose({ l }: { l: Linea }) {
+  const d = l.detalle;
+  if (!d) return null;
+  const f = (t: string, k: "salarioPendiente" | "preaviso" | "cesantia" | "vacaciones" | "regalia" | "descuentoPreaviso", neg = false) =>
+    Number(d[k]) ? <tr key={k}><td>{t}{d.dias[k] ? <span className="suave"> · {d.dias[k]} días</span> : null}</td><td className="der">{neg ? "− " : ""}{rd(d[k])}</td></tr> : null;
+  return (
+    <>
+      <p className="pequeno" style={{ margin: "4px 0" }}>Salida el {d.salida.split("-").reverse().join("/")} por {MOTIVO[d.motivo] ?? d.motivo} · antigüedad {d.antiguedad.anios} año(s), {d.antiguedad.meses} mes(es) y {d.antiguedad.dias} día(s)
+        · salario promedio {rd(d.salarioPromedio)} · diario {rd(d.salarioDiario)}</p>
+      <table className="tabla" style={{ maxWidth: 520 }}><tbody>
+        {f("Salario pendiente", "salarioPendiente")}{f("Preaviso", "preaviso")}{f("Cesantía", "cesantia")}{f("Vacaciones", "vacaciones")}{f("Regalía proporcional", "regalia")}
+        {f("Preaviso no dado (descuento)", "descuentoPreaviso", true)}
+        <tr><td><b>Total</b></td><td className="der"><b>{rd(l.neto)}</b></td></tr>
+      </tbody></table>
+    </>
+  );
 }
 type Totales = Record<"salario" | "horasExtra" | "comisiones" | "bonos" | "otrosIngresos" | "bruto" | "sfs" | "afp" | "isr" | "prestamos" | "otrosDescuentos" | "neto" | "sfsEmpleador" | "afpEmpleador" | "srl" | "infotep", string>;
 interface Detalle extends Omit<Resumen, "empleados" | "bruto" | "neto" | "aportes"> {
@@ -58,8 +79,8 @@ export function Nomina() {
               {!lista.datos?.length && <tr><td colSpan={8} className="suave">{lista.cargando ? "Cargando…" : "No hay nóminas este año. Cree la primera con «Nueva nómina»."}</td></tr>}
               {lista.datos?.map((n) => (
                 <tr key={n.id} className={n.estado === "ANULADA" ? "cp-anulado" : ""} style={{ cursor: "pointer" }} onClick={() => setAbierta(n.id)}>
-                  <td><b>{N(n.numero)}</b><div className="suave pequeno">{n.tipo === "REGALIA" ? "Regalía pascual" : n.frecuencia === "QUINCENAL" ? "Quincenal" : "Mensual"}{n.sucursal ? ` · ${n.sucursal}` : ""}</div></td>
-                  <td>{n.tipo === "REGALIA" ? `Año ${n.hasta.slice(0, 4)}` : `${fecha(n.desde)} al ${fecha(n.hasta)}`}</td><td>{fecha(n.fechaPago)}</td><td className="der">{n.empleados}</td>
+                  <td><b>{N(n.numero)}</b><div className="suave pequeno">{n.tipo === "REGALIA" ? "Regalía pascual" : n.tipo === "LIQUIDACION" ? "Liquidación" : n.frecuencia === "QUINCENAL" ? "Quincenal" : "Mensual"}{n.sucursal ? ` · ${n.sucursal}` : ""}</div></td>
+                  <td>{n.tipo === "REGALIA" ? `Año ${n.hasta.slice(0, 4)}` : n.tipo === "LIQUIDACION" ? `Salida el ${fecha(n.hasta)}` : `${fecha(n.desde)} al ${fecha(n.hasta)}`}</td><td>{fecha(n.fechaPago)}</td><td className="der">{n.empleados}</td>
                   <td className="der">{m(n.bruto)}</td><td className="der"><b>{m(n.neto)}</b></td><td className="der">{m(n.aportes)}</td>
                   <td><span className={`cp-chip ${ESTADO[n.estado].c}`}>{ESTADO[n.estado].t}</span></td>
                 </tr>
@@ -182,15 +203,15 @@ function DetalleNomina({ id, onVolver }: { id: string; onVolver: () => void }) {
     try { await api(`/central/nomina/nominas/${id}/lineas/${l.id}`, { metodo: "DELETE" }); d.recargar(); } catch (x) { setMsg({ t: (x as Error).message, tipo: "error" }); }
   };
   if (!n) return <><Aviso texto={d.error} /><button className="boton" onClick={onVolver}>Volver</button></>;
-  const t = n.totales, borrador = n.estado === "BORRADOR", regalia = n.tipo === "REGALIA";
+  const t = n.totales, borrador = n.estado === "BORRADOR", regalia = n.tipo === "REGALIA", liquidacion = n.tipo === "LIQUIDACION";
   const aportes = sumaN(t.sfsEmpleador, t.afpEmpleador, t.srl, t.infotep);
   return (
     <>
-      <Encabezado titulo={regalia ? `Regalía pascual ${n.hasta.slice(0, 4)} · ${N(n.numero)}` : `Nómina ${N(n.numero)}`}
-        descripcion={`${regalia ? "Salario de Navidad" : `${n.frecuencia === "QUINCENAL" ? "Quincena" : "Mes"} del ${fecha(n.desde)} al ${fecha(n.hasta)}`} · se paga el ${fecha(n.fechaPago)}${n.sucursal ? ` · ${n.sucursal}` : ""}${n.notas ? ` · ${n.notas}` : ""}`}>
+      <Encabezado titulo={regalia ? `Regalía pascual ${n.hasta.slice(0, 4)} · ${N(n.numero)}` : liquidacion ? `Liquidación de ${n.lineas[0]?.empleado ?? ""} · ${N(n.numero)}` : `Nómina ${N(n.numero)}`}
+        descripcion={`${regalia ? "Salario de Navidad" : liquidacion ? "Prestaciones al terminar el contrato" : `${n.frecuencia === "QUINCENAL" ? "Quincena" : "Mes"} del ${fecha(n.desde)} al ${fecha(n.hasta)}`} · se paga el ${fecha(n.fechaPago)}${n.sucursal ? ` · ${n.sucursal}` : ""}${n.notas ? ` · ${n.notas}` : ""}`}>
         <button className="boton" onClick={onVolver}>Volver</button>
         <button className="boton" onClick={() => setImprimir("volantes")}>Volantes</button>
-        {!regalia && <button className="boton" onClick={() => setImprimir("resumen")}>Resumen TSS e IR-3</button>}
+        {!regalia && !liquidacion && <button className="boton" onClick={() => setImprimir("resumen")}>Resumen TSS e IR-3</button>}
       </Encabezado>
       {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
       <div className="panel" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
@@ -198,7 +219,7 @@ function DetalleNomina({ id, onVolver }: { id: string; onVolver: () => void }) {
         <span className="suave pequeno">{[n.creadaPor && `Creada por ${n.creadaPor}`, n.aprobadaPor && `aprobada por ${n.aprobadaPor}`, n.pagadaPor && `pagada por ${n.pagadaPor}${n.cuenta ? ` desde ${n.cuenta}` : " en efectivo"}`].filter(Boolean).join(" · ")}
           {n.motivoAnulacion && ` · Anulada: ${n.motivoAnulacion}`}</span>
         <span style={{ flex: 1 }} />
-        {borrador && <>{!regalia && <button className="boton chico" onClick={() => accion("recalcular", {}, "Recalculada con los salarios y parámetros actuales.")}>Recalcular</button>}
+        {borrador && <>{!regalia && !liquidacion && <button className="boton chico" onClick={() => accion("recalcular", {}, "Recalculada con los salarios y parámetros actuales.")}>Recalcular</button>}
           <button className="boton chico peligro" onClick={borrar}>Borrar</button>
           <button className="boton primario" onClick={() => accion("aprobar", {}, "Nómina aprobada.")}>Aprobar</button></>}
         {n.estado === "APROBADA" && <>
@@ -217,7 +238,10 @@ function DetalleNomina({ id, onVolver }: { id: string; onVolver: () => void }) {
         <div className="entra"><span>Neto a pagar</span><b>{m(t.neto)}</b></div>
         <div><span>Aportes de la empresa</span><b>{m(aportes)}</b></div>
       </div>
-      {regalia ? (
+      {liquidacion ? (
+        <section className="tarjeta">{n.lineas.map((l) => <div key={l.id}><b>{l.empleado}</b> · {cedula(l.cedula)} · {l.cargo}<Desglose l={l} />
+          {borrador && <p className="suave pequeno">Para cambiar algo, borre esta liquidación y hágala otra vez desde Empleados.</p>}</div>)}</section>
+      ) : regalia ? (
         <section className="tarjeta">
           <div style={{ overflowX: "auto" }}>
             <table className="tabla">
@@ -304,10 +328,10 @@ function Impresion({ n, tipo, onCerrar }: { n: Detalle; tipo: "volantes" | "resu
         <div className="fila-acciones no-imprimir"><button className="boton primario" onClick={() => window.print()}>Imprimir</button><button className="boton" onClick={onCerrar}>Cerrar</button></div>
         {tipo === "volantes" ? n.lineas.map((l) => (
           <div key={l.id} className="cp-comprobante" style={{ breakInside: "avoid", pageBreakInside: "avoid", borderBottom: "1px dashed #999", paddingBottom: 12, marginBottom: 12 }}>
-            <h3 style={{ margin: 0 }}>{n.empresa} · {n.tipo === "REGALIA" ? `Regalía pascual ${n.hasta.slice(0, 4)}` : "Volante de pago"}</h3>
-            <p className="pequeno" style={{ margin: "4px 0" }}>RNC {n.rnc} · {N(n.numero)} · {n.tipo === "REGALIA" ? `año ${n.hasta.slice(0, 4)}` : periodo} · pagado el {fecha(n.fechaPago)}</p>
+            <h3 style={{ margin: 0 }}>{n.empresa} · {n.tipo === "REGALIA" ? `Regalía pascual ${n.hasta.slice(0, 4)}` : n.tipo === "LIQUIDACION" ? "Recibo de liquidación" : "Volante de pago"}</h3>
+            <p className="pequeno" style={{ margin: "4px 0" }}>RNC {n.rnc} · {N(n.numero)} · {n.tipo === "REGALIA" ? `año ${n.hasta.slice(0, 4)}` : n.tipo === "LIQUIDACION" ? `salida el ${fecha(n.hasta)}` : periodo} · pagado el {fecha(n.fechaPago)}</p>
             <p style={{ margin: "4px 0" }}><b>{l.empleado}</b> · {cedula(l.cedula)} · {l.cargo}{l.formaPago === "TRANSFERENCIA" && l.cuentaBanco ? ` · ${l.banco ?? ""} ${l.cuentaBanco}` : ` · ${l.formaPago.toLowerCase()}`}</p>
-            {n.tipo === "REGALIA" ? <p className="pequeno">Salario ordinario del año: {m(l.baseRegalia ?? "0")} · la doceava parte. Sin descuentos de TSS ni ISR (art. 222 del Código de Trabajo).</p> :
+            {n.tipo === "LIQUIDACION" ? <Desglose l={l} /> : n.tipo === "REGALIA" ? <p className="pequeno">Salario ordinario del año: {m(l.baseRegalia ?? "0")} · la doceava parte. Sin descuentos de TSS ni ISR (art. 222 del Código de Trabajo).</p> :
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
               <table className="tabla"><thead><tr><th>Ingresos</th><th /></tr></thead><tbody>
                 {fila(`Salario (${Number(l.dias)} de ${Number(l.diasPeriodo)} días)`, l.salario, true)}{fila("Horas extra", l.horasExtra)}{fila("Comisiones", l.comisiones)}{fila("Bonos", l.bonos)}{fila("Otros ingresos", l.otrosIngresos)}

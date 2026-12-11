@@ -60,20 +60,25 @@ async function interesDelPago(c: Db, planId: string | null, ventaId: string | nu
 export async function armar(c: Db, empresaId: string, origen: Origen, id: string): Promise<Borrador | null> {
   if (origen === "VENTA" || origen === "CXC" || origen === "CAJA" || origen === "CIERRE") return armarSucursal(c, empresaId, origen, id);
   if (origen === "NOMINA") {
-    const n = (await c.query<{ numero: number; tipo: string; anio: string; fecha: string; desde: string; hasta: string; cuenta_id: string | null; sucursal_id: string | null; sueldos: string; comisiones: string;
+    const n = (await c.query<{ numero: number; tipo: string; anio: string; fecha: string; desde: string; hasta: string; cuenta_id: string | null; sucursal_id: string | null; sueldos: string;
+      prestaciones: string; empleado: string | null; comisiones: string;
       cargas: string; tss: string; isr: string; prestamos: string; otros: string; neto: string }>(
-      `SELECT n.numero, n.tipo, to_char(n.hasta,'YYYY') AS anio, to_char(n.fecha_pago,'YYYY-MM-DD') AS fecha, to_char(n.desde,'DD/MM/YYYY') AS desde, to_char(n.hasta,'DD/MM/YYYY') AS hasta, n.cuenta_id, n.sucursal_id,
-              SUM(l.salario + l.horas_extra + l.bonos + l.otros_ingresos)::text AS sueldos, SUM(l.comisiones)::text AS comisiones,
+      `SELECT n.numero, n.tipo, to_char(n.hasta,'YYYY') AS anio, max(e.nombres || ' ' || e.apellidos) AS empleado, to_char(n.fecha_pago,'YYYY-MM-DD') AS fecha, to_char(n.desde,'DD/MM/YYYY') AS desde, to_char(n.hasta,'DD/MM/YYYY') AS hasta, n.cuenta_id, n.sucursal_id,
+              SUM(l.salario + l.horas_extra + l.bonos + l.otros_ingresos
+                  - COALESCE((l.detalle->>'preaviso')::numeric, 0) - COALESCE((l.detalle->>'cesantia')::numeric, 0))::text AS sueldos,
+              SUM(COALESCE((l.detalle->>'preaviso')::numeric, 0) + COALESCE((l.detalle->>'cesantia')::numeric, 0))::text AS prestaciones,
+              SUM(l.comisiones)::text AS comisiones,
               SUM(l.sfs_empleador + l.afp_empleador + l.srl + l.infotep)::text AS cargas,
               SUM(l.sfs + l.afp + l.sfs_empleador + l.afp_empleador + l.srl + l.infotep)::text AS tss, SUM(l.isr)::text AS isr,
               SUM(l.prestamos)::text AS prestamos, SUM(l.otros_descuentos)::text AS otros, SUM(l.neto)::text AS neto
-         FROM nominas n JOIN nomina_lineas l ON l.nomina_id = n.id WHERE n.id = $1 AND n.empresa_id = $2 AND n.estado = 'PAGADA' GROUP BY n.id`, [id, empresaId])).rows[0];
+         FROM nominas n JOIN nomina_lineas l ON l.nomina_id = n.id JOIN empleados e ON e.id = l.empleado_id WHERE n.id = $1 AND n.empresa_id = $2 AND n.estado = 'PAGADA' GROUP BY n.id`, [id, empresaId])).rows[0];
     if (!n) return null;
     const de = n.cuenta_id ? await cuentaBanco(c, n.cuenta_id) : { uso: "CAJA" };
     const D = (v: string) => new Decimal(v);
     // los otros descuentos (que no son préstamos) se quedan en sueldos por pagar hasta que se entreguen a quien corresponda
     const partes: Parte[] = [
-      ...(D(n.sueldos).gt(0) ? [{ uso: "SUELDOS", debe: n.sueldos }] : []), ...(D(n.comisiones).gt(0) ? [{ uso: "COMISIONES_PERSONAL", debe: n.comisiones }] : []),
+      ...(D(n.sueldos).gt(0) ? [{ uso: "SUELDOS", debe: n.sueldos }] : []), ...(D(n.sueldos).lt(0) ? [{ uso: "SUELDOS", haber: D(n.sueldos).neg() }] : []),
+      ...(D(n.prestaciones).gt(0) ? [{ uso: "PRESTACIONES", debe: n.prestaciones, descripcion: "Preaviso y cesantía" }] : []), ...(D(n.comisiones).gt(0) ? [{ uso: "COMISIONES_PERSONAL", debe: n.comisiones }] : []),
       ...(D(n.cargas).gt(0) ? [{ uso: "CARGAS_SOCIALES", debe: n.cargas, descripcion: "SFS, AFP, riesgos laborales e INFOTEP de la empresa" }] : []),
       ...(D(n.tss).gt(0) ? [{ uso: "TSS_POR_PAGAR", haber: n.tss, descripcion: "TSS e INFOTEP del período" }] : []),
       ...(D(n.isr).gt(0) ? [{ uso: "RETENCIONES_POR_PAGAR", haber: n.isr, descripcion: "ISR retenido (IR-3)" }] : []),
@@ -81,6 +86,7 @@ export async function armar(c: Db, empresaId: string, origen: Origen, id: string
       ...(D(n.otros).gt(0) ? [{ uso: "TSS_POR_PAGAR", haber: n.otros, descripcion: "Otros descuentos por entregar" }] : []),
       ...(D(n.neto).gt(0) ? [{ ...de, haber: n.neto, descripcion: "Neto pagado a los empleados" }] : []),
     ];
+    if (n.tipo === "LIQUIDACION") return { fecha: n.fecha, sucursalId: n.sucursal_id, concepto: `Liquidación de ${n.empleado} (N-${String(n.numero).padStart(4, "0")})`, partes };
     return { fecha: n.fecha, sucursalId: n.sucursal_id, concepto: n.tipo === "REGALIA"
       ? `Regalía pascual ${n.anio} (N-${String(n.numero).padStart(4, "0")})` : `Nómina N-${String(n.numero).padStart(4, "0")} del ${n.desde} al ${n.hasta}`, partes };
   }
