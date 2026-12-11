@@ -9,7 +9,7 @@ import { Aviso, Encabezado, useDatos } from "../ui";
  * conciliado. Lo que no se marcó queda «en tránsito» para el próximo corte.
  */
 interface CuentaLista { id: string; banco: string; nombre: string; moneda: string; activa: boolean; saldo: string }
-type TipoMov = "DEPOSITO" | "RETIRO" | "TRANSFERENCIA" | "PAGO_PROVEEDOR" | "CARGO" | "INTERES" | "AJUSTE" | "CAJA_CHICA";
+type TipoMov = "DEPOSITO" | "RETIRO" | "TRANSFERENCIA" | "PAGO_PROVEEDOR" | "CARGO" | "INTERES" | "AJUSTE" | "CAJA_CHICA" | "NOMINA";
 interface MovConc { id: string; fecha: string; tipo: TipoMov; monto: string; descripcion: string | null; referencia: string | null; marcado: boolean; contraparte: string | null }
 interface Abierta {
   id: string; fechaCorte: string; saldoBanco: string; notas: string | null; saldoLibros: string; conciliadoAntes: string; marcado: string;
@@ -22,7 +22,7 @@ interface Estado {
 interface Historial { id: string; fechaCorte: string; saldoBanco: string; notas: string | null; movimientos: number; cerradaPor: string | null; cerradaEn: string | null }
 interface Cerrada { id: string; fechaCorte: string; saldoBanco: string; notas: string | null; movimientos: { id: string; fecha: string; tipo: TipoMov; monto: string; descripcion: string | null; referencia: string | null }[] }
 
-const TIPOS: Record<TipoMov, string> = { DEPOSITO: "Depósito", RETIRO: "Retiro", TRANSFERENCIA: "Transferencia", PAGO_PROVEEDOR: "Pago a proveedor", CARGO: "Cargo del banco", INTERES: "Interés", AJUSTE: "Ajuste", CAJA_CHICA: "Caja chica" };
+const TIPOS: Record<TipoMov, string> = { DEPOSITO: "Depósito", RETIRO: "Retiro", TRANSFERENCIA: "Transferencia", PAGO_PROVEEDOR: "Pago a proveedor", CARGO: "Cargo del banco", INTERES: "Interés", AJUSTE: "Ajuste", CAJA_CHICA: "Caja chica", NOMINA: "Nómina" };
 const SIMBOLO: Record<string, string> = { DOP: "RD$", USD: "US$", EUR: "€" };
 const dinero = (v: string | number, moneda = "DOP") => (moneda === "DOP" ? rd(v) : `${SIMBOLO[moneda] ?? moneda} ${Number(v).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const fecha = (f: string | null) => (f ? f.split("-").reverse().join("/") : "—");

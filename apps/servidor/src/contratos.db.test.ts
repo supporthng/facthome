@@ -859,4 +859,51 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(ok(await pedir("GET", `/central/nomina/empleados?buscar=${encodeURIComponent("prueba nómina")}&todos=1`))[0].motivoSalida).toBe("RENUNCIA");
     ok(await pedir("POST", `/central/nomina/empleados/${e.id}/reactivar`, {}));
   });
+
+  it("nómina: se crea con los días de cada uno, se ajusta, se aprueba, se paga desde el banco con su asiento y se anula", async () => {
+    // las cuentas de la nómina en los asientos automáticos (el catálogo de la prueba se cargó antes de que existieran)
+    const cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")) as { id: string; codigo: string }[];
+    const k = (cod: string) => cuentas.find((c) => c.codigo === cod)!.id;
+    const usos = ok(await pedir("GET", "/central/contabilidad/usos")) as { uso: string; cuenta: unknown }[];
+    for (const [uso, cod] of [["SUELDOS", "6.1.01"], ["CARGAS_SOCIALES", "6.1.02"], ["COMISIONES_PERSONAL", "6.1.03"], ["TSS_POR_PAGAR", "2.1.05"], ["RETENCIONES_POR_PAGAR", "2.1.03"], ["PRESTAMOS_EMPLEADOS", "1.1.05"]] as const)
+      if (!usos.find((u) => u.uso === uso)?.cuenta) ok(await pedir("PUT", `/central/contabilidad/usos/${uso}`, { cuentaId: k(cod) }));
+    const luis = ok(await pedir("POST", "/central/nomina/empleados", { nombres: "Luis", apellidos: "Prueba Quincena", cedula: "00200000022", cargo: "Cobrador",
+      fechaIngreso: "2026-11-10", salario: "40000", frecuenciaPago: "QUINCENAL" }));
+    const n = ok(await pedir("POST", "/central/nomina/nominas", { frecuencia: "QUINCENAL", desde: "2026-11-01", hasta: "2026-11-15", fechaPago: "2026-11-15" }));
+    expect(n.empleados).toBeGreaterThanOrEqual(2);
+    expect((await pedir("POST", "/central/nomina/nominas", { frecuencia: "QUINCENAL", desde: "2026-11-10", hasta: "2026-11-20", fechaPago: "2026-11-20" })).estado).toBe(400);
+    let d = ok(await pedir("GET", `/central/nomina/nominas/${n.id}`));
+    let l = d.lineas.find((x: { empleadoId: string }) => x.empleadoId === luis.id);
+    expect([l.dias, l.salario]).toEqual(["6.00", "8000.00"]); // entró el 10: 6 de 15 días
+    ok(await pedir("PUT", `/central/nomina/nominas/${n.id}/lineas/${l.id}`, { dias: 6, comisiones: "2000", prestamos: "500" }));
+    d = ok(await pedir("GET", `/central/nomina/nominas/${n.id}`));
+    l = d.lineas.find((x: { empleadoId: string }) => x.empleadoId === luis.id);
+    expect([l.bruto, l.sfs, l.afp, l.isr, l.neto]).toEqual(["10000.00", "304.00", "287.00", "0.00", "8909.00"]);
+    expect((await pedir("PUT", `/central/nomina/nominas/${n.id}/lineas/${l.id}`, { dias: 6, prestamos: "50000" })).estado).toBe(400);
+    ok(await pedir("POST", `/central/nomina/nominas/${n.id}/aprobar`, {}));
+    expect((await pedir("PUT", `/central/nomina/nominas/${n.id}/lineas/${l.id}`, { dias: 5 })).estado).toBe(400);
+    ok(await pedir("POST", `/central/nomina/nominas/${n.id}/reabrir`, {}));
+    ok(await pedir("POST", `/central/nomina/nominas/${n.id}/aprobar`, {}));
+    // se paga desde el banco: sale el neto total y se hace el asiento
+    const banco = ok(await pedir("POST", "/central/bancos/cuentas", { banco: "Banco nómina", nombre: "Nómina", saldoInicial: "500000", fechaSaldoInicial: "2026-01-01" }));
+    const pago = ok(await pedir("POST", `/central/nomina/nominas/${n.id}/pagar`, { cuentaId: banco.id }));
+    expect(pago.neto).toBe(d.totales.neto);
+    expect(pago.asiento).toBeGreaterThan(0);
+    const movs = ok(await pedir("GET", `/central/bancos/cuentas/${banco.id}/movimientos?desde=2026-11-01&hasta=2026-11-30`));
+    const salida = (movs.movimientos ?? movs).find((m: { tipo: string }) => m.tipo === "NOMINA");
+    expect(salida.monto).toBe(`-${d.totales.neto}`);
+    const as = (await q<{ id: string }>("SELECT id FROM cont_asientos WHERE origen = 'NOMINA' AND origen_id = $1 AND NOT anulado", [n.id]))[0]!;
+    const a = ok(await pedir("GET", `/central/contabilidad/asientos/${as.id}`));
+    const lado = (cod: string, x: "debe" | "haber") => a.lineas.filter((y: { codigo: string }) => y.codigo === cod).reduce((s: number, y: Record<string, string>) => s + centavos(y[x]), 0);
+    expect(lado("6.1.03", "debe")).toBe(200_000);
+    expect(lado("1.1.05", "haber")).toBe(50_000);
+    expect(lado("2.1.03", "haber")).toBe(centavos(d.totales.isr));
+    // anular la nómina pagada: se anulan su salida del banco y su asiento
+    ok(await pedir("POST", `/central/nomina/nominas/${n.id}/anular`, { motivo: "Prueba" }));
+    expect((await q("SELECT 1 FROM cont_asientos WHERE id = $1 AND anulado", [as.id])).length).toBe(1);
+    expect((await q("SELECT 1 FROM bancos_movimientos WHERE nomina_id = $1 AND NOT anulado", [n.id])).length).toBe(0);
+    // ya anulada, los empleados pueden ir en otra nómina de esas fechas
+    const n2 = ok(await pedir("POST", "/central/nomina/nominas", { frecuencia: "QUINCENAL", desde: "2026-11-01", hasta: "2026-11-15", fechaPago: "2026-11-15" }));
+    ok(await pedir("DELETE", `/central/nomina/nominas/${n2.id}`));
+  });
 });

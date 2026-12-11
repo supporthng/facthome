@@ -18,12 +18,14 @@ import { USOS } from "./catalogo-fabrica.js";
  *  · CXC (cxc_movimientos): interés de un contrato (cuentas por cobrar contra intereses por devengar), mora (contra recargos por mora),
  *    abono (caja o bancos contra cuentas por cobrar; en un contrato, la parte de interés pasa de por devengar a ganado), anulación de
  *    un abono (al revés) y ajustes (contra otros ingresos o rebajas a clientes). Los cargos de una factura van en la factura.
+ *  · NOMINA (nominas pagadas): sueldos, comisiones y aportes de la empresa contra la TSS por pagar, el ISR retenido, los préstamos
+ *    descontados y el banco (o la caja) por el neto.
  *  · CAJA (movimientos_caja): gastos pagados en la caja. CIERRE (turnos): faltante o sobrante del cierre.
  *  Las de las sucursales se contabilizan desde empresas.contabilidad_desde (cada pocos minutos, en el servidor principal).
  * Si falta el catálogo o la cuenta de un uso, la operación sigue sin asiento: queda pendiente y se genera después
  * (Contabilidad › Asientos automáticos). Un error aquí nunca tumba la operación.
  */
-export type Origen = "COMPRA" | "PAGO" | "BANCO" | "CAJA_CHICA" | "VENTA" | "CXC" | "CAJA" | "CIERRE";
+export type Origen = "COMPRA" | "PAGO" | "BANCO" | "CAJA_CHICA" | "VENTA" | "CXC" | "CAJA" | "CIERRE" | "NOMINA";
 type Db = Pick<PoolClient, "query">;
 type Parte = { uso?: string; cuentaId?: string | null; debe?: Decimal.Value; haber?: Decimal.Value; descripcion?: string | null };
 interface Borrador { fecha: string; concepto: string; sucursalId?: string | null; partes: Parte[] }
@@ -57,6 +59,30 @@ async function interesDelPago(c: Db, planId: string | null, ventaId: string | nu
 /** Arma el asiento de una operación; null si esa operación no lleva asiento automático */
 export async function armar(c: Db, empresaId: string, origen: Origen, id: string): Promise<Borrador | null> {
   if (origen === "VENTA" || origen === "CXC" || origen === "CAJA" || origen === "CIERRE") return armarSucursal(c, empresaId, origen, id);
+  if (origen === "NOMINA") {
+    const n = (await c.query<{ numero: number; fecha: string; desde: string; hasta: string; cuenta_id: string | null; sucursal_id: string | null; sueldos: string; comisiones: string;
+      cargas: string; tss: string; isr: string; prestamos: string; otros: string; neto: string }>(
+      `SELECT n.numero, to_char(n.fecha_pago,'YYYY-MM-DD') AS fecha, to_char(n.desde,'DD/MM/YYYY') AS desde, to_char(n.hasta,'DD/MM/YYYY') AS hasta, n.cuenta_id, n.sucursal_id,
+              SUM(l.salario + l.horas_extra + l.bonos + l.otros_ingresos)::text AS sueldos, SUM(l.comisiones)::text AS comisiones,
+              SUM(l.sfs_empleador + l.afp_empleador + l.srl + l.infotep)::text AS cargas,
+              SUM(l.sfs + l.afp + l.sfs_empleador + l.afp_empleador + l.srl + l.infotep)::text AS tss, SUM(l.isr)::text AS isr,
+              SUM(l.prestamos)::text AS prestamos, SUM(l.otros_descuentos)::text AS otros, SUM(l.neto)::text AS neto
+         FROM nominas n JOIN nomina_lineas l ON l.nomina_id = n.id WHERE n.id = $1 AND n.empresa_id = $2 AND n.estado = 'PAGADA' GROUP BY n.id`, [id, empresaId])).rows[0];
+    if (!n) return null;
+    const de = n.cuenta_id ? await cuentaBanco(c, n.cuenta_id) : { uso: "CAJA" };
+    const D = (v: string) => new Decimal(v);
+    // los otros descuentos (que no son préstamos) se quedan en sueldos por pagar hasta que se entreguen a quien corresponda
+    const partes: Parte[] = [
+      ...(D(n.sueldos).gt(0) ? [{ uso: "SUELDOS", debe: n.sueldos }] : []), ...(D(n.comisiones).gt(0) ? [{ uso: "COMISIONES_PERSONAL", debe: n.comisiones }] : []),
+      ...(D(n.cargas).gt(0) ? [{ uso: "CARGAS_SOCIALES", debe: n.cargas, descripcion: "SFS, AFP, riesgos laborales e INFOTEP de la empresa" }] : []),
+      ...(D(n.tss).gt(0) ? [{ uso: "TSS_POR_PAGAR", haber: n.tss, descripcion: "TSS e INFOTEP del período" }] : []),
+      ...(D(n.isr).gt(0) ? [{ uso: "RETENCIONES_POR_PAGAR", haber: n.isr, descripcion: "ISR retenido (IR-3)" }] : []),
+      ...(D(n.prestamos).gt(0) ? [{ uso: "PRESTAMOS_EMPLEADOS", haber: n.prestamos, descripcion: "Préstamos descontados" }] : []),
+      ...(D(n.otros).gt(0) ? [{ uso: "TSS_POR_PAGAR", haber: n.otros, descripcion: "Otros descuentos por entregar" }] : []),
+      ...(D(n.neto).gt(0) ? [{ ...de, haber: n.neto, descripcion: "Neto pagado a los empleados" }] : []),
+    ];
+    return { fecha: n.fecha, sucursalId: n.sucursal_id, concepto: `Nómina N-${String(n.numero).padStart(4, "0")} del ${n.desde} al ${n.hasta}`, partes };
+  }
   if (origen === "COMPRA") {
     const k = (await c.query<{ fecha: string; condicion: string; total: string; itbis: string; sucursal_id: string; proveedor: string; numero_factura: string | null; ncf: string | null }>(
       `SELECT to_char(c.fecha_factura,'YYYY-MM-DD') AS fecha, c.condicion, c.total::text, c.itbis::text, c.sucursal_id, p.nombre AS proveedor, c.numero_factura, c.ncf_proveedor AS ncf
@@ -90,7 +116,7 @@ export async function armar(c: Db, empresaId: string, origen: Origen, id: string
       `SELECT to_char(m.fecha,'YYYY-MM-DD') AS fecha, m.tipo, m.monto::text, m.cuenta_id, b.banco || ' · ' || b.nombre AS banco, m.descripcion, m.referencia,
               m.transferencia_id, m.turno_id, m.cxp_pago_id, m.caja_chica_mov_id, m.contrapartida_id
          FROM bancos_movimientos m JOIN bancos_cuentas b ON b.id = m.cuenta_id WHERE m.id = $1 AND m.empresa_id = $2 AND NOT m.anulado`, [id, empresaId])).rows[0];
-    if (!m || m.cxp_pago_id || m.caja_chica_mov_id || m.tipo === "PAGO_PROVEEDOR" || m.tipo === "CAJA_CHICA") return null;
+    if (!m || m.cxp_pago_id || m.caja_chica_mov_id || m.tipo === "PAGO_PROVEEDOR" || m.tipo === "CAJA_CHICA" || m.tipo === "NOMINA") return null;
     const monto = new Decimal(m.monto), abs = monto.abs();
     const banco = await cuentaBanco(c, m.cuenta_id);
     const det = [m.descripcion, m.referencia && `ref. ${m.referencia}`].filter(Boolean).join(" · ") || null;
@@ -301,7 +327,7 @@ export const SQL_PENDIENTES: Record<Origen, string> = {
   PAGO: `SELECT p.id, p.fecha FROM cxp_pagos p WHERE p.empresa_id = $1 AND p.fecha >= $2 AND NOT p.anulado`,
   BANCO: `SELECT m.id, m.fecha FROM bancos_movimientos m JOIN bancos_cuentas b ON b.id = m.cuenta_id
            WHERE m.empresa_id = $1 AND m.fecha >= $2 AND NOT m.anulado AND m.cxp_pago_id IS NULL AND m.caja_chica_mov_id IS NULL
-             AND m.tipo NOT IN ('PAGO_PROVEEDOR','CAJA_CHICA')
+             AND m.tipo NOT IN ('PAGO_PROVEEDOR','CAJA_CHICA','NOMINA')
              AND (m.tipo IN ('CARGO','INTERES') OR m.turno_id IS NOT NULL OR m.contrapartida_id IS NOT NULL
                   OR (m.tipo = 'TRANSFERENCIA' AND m.monto > 0 AND EXISTS (
                         SELECT 1 FROM bancos_movimientos o JOIN bancos_cuentas bo ON bo.id = o.cuenta_id
@@ -317,10 +343,11 @@ export const SQL_PENDIENTES: Record<Origen, string> = {
            AND NOT (m.referencia IS NOT NULL AND m.venta_id IS NULL AND m.plan_id IS NULL AND m.notas LIKE 'Saldo inicial%')`,
   CAJA: `SELECT m.id, (m.creado_en AT TIME ZONE 'America/Santo_Domingo')::date AS fecha FROM movimientos_caja m JOIN sucursales s ON s.id = m.sucursal_id
           WHERE s.empresa_id = $1 AND m.creado_en >= ($2::date::timestamp AT TIME ZONE 'America/Santo_Domingo') AND m.tipo = 'GASTO' AND m.monto <> 0`,
+  NOMINA: `SELECT n.id, n.fecha_pago AS fecha FROM nominas n WHERE n.empresa_id = $1 AND n.estado = 'PAGADA' AND n.fecha_pago >= $2`,
   CIERRE: `SELECT t.id, (t.cerrado_en AT TIME ZONE 'America/Santo_Domingo')::date AS fecha FROM turnos t JOIN sucursales s ON s.id = t.sucursal_id
             WHERE s.empresa_id = $1 AND t.estado = 'CERRADO' AND t.cerrado_en >= ($2::date::timestamp AT TIME ZONE 'America/Santo_Domingo') AND COALESCE(t.diferencia, 0) <> 0`,
 };
-export const ORIGENES: Origen[] = ["COMPRA", "PAGO", "BANCO", "CAJA_CHICA", "VENTA", "CXC", "CAJA", "CIERRE"];
+export const ORIGENES: Origen[] = ["COMPRA", "PAGO", "BANCO", "CAJA_CHICA", "NOMINA", "VENTA", "CXC", "CAJA", "CIERRE"];
 /** Los que llegan de las sucursales: se contabilizan desde la fecha de inicio de la contabilidad de la empresa */
 export const ORIGENES_SUCURSAL: Origen[] = ["VENTA", "CXC", "CAJA", "CIERRE"];
 

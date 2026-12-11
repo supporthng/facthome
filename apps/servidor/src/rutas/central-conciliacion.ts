@@ -83,6 +83,7 @@ export async function rutasCentralConciliacion(app: FastifyInstance) {
               CASE WHEN m.transferencia_id IS NOT NULL THEN (SELECT b2.nombre FROM bancos_movimientos o JOIN bancos_cuentas b2 ON b2.id = o.cuenta_id
                                                             WHERE o.transferencia_id = m.transferencia_id AND o.id <> m.id LIMIT 1)
                    WHEN m.cxp_pago_id IS NOT NULL THEN (SELECT pv.nombre || ' · PP-' || lpad(p.numero::text, 5, '0') FROM cxp_pagos p JOIN proveedores pv ON pv.id = p.proveedor_id WHERE p.id = m.cxp_pago_id)
+                   WHEN m.nomina_id IS NOT NULL THEN (SELECT 'Nómina N-' || lpad(nn.numero::text, 4, '0') FROM nominas nn WHERE nn.id = m.nomina_id)
                    WHEN m.caja_chica_mov_id IS NOT NULL THEN (SELECT 'Caja chica «' || k.nombre || '»' FROM caja_chica_movimientos cm JOIN cajas_chicas k ON k.id = cm.caja_chica_id WHERE cm.id = m.caja_chica_mov_id)
                    WHEN m.turno_id IS NOT NULL THEN (SELECT 'Cierre de ' || s.nombre FROM turnos t JOIN sucursales s ON s.id = t.sucursal_id WHERE t.id = m.turno_id) END AS contraparte
          FROM bancos_movimientos m
