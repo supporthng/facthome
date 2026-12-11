@@ -171,6 +171,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
     [/^\/central\/comisiones/, "admin.comisiones"],
     [/^\/central\/cobranza/, "admin.cobranza"],
     [/^\/central\/clientes/, "admin.clientes"],
+    [/^\/central\/rnc\//, "admin.clientes"], // buscar en el padrón de la DGII al crear un cliente (también desde la factura)
     [/^\/central\/cotizaciones/, "admin.cotizaciones"],
     [/^\/central\/cierres/, "admin.cierres"],
     [/^\/central\/pedidos(\/|$)/, "admin.pedidos"],

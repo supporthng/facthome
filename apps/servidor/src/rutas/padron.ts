@@ -21,7 +21,8 @@ export async function rutasPadronCentral(app: FastifyInstance) {
 
   app.get("/central/rnc/:numero", async (req) => {
     const { numero: n } = z.object({ numero }).parse(req.params);
-    return { encontrado: await buscarEnPadron(n) };
+    const i = await infoPadron();
+    return { encontrado: await buscarEnPadron(n), cargado: !!Number(i?.registros ?? 0) };
   });
 
   /** Descarga de la DGII en segundo plano; la pantalla consulta el estado. */

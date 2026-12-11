@@ -75,6 +75,9 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   const [cliente, setCliente] = useState<ClienteB | null>(duplicarDe?.cliente ?? null);
   const [busca, setBusca] = useState("");
   const [encontrados, setEncontrados] = useState<ClienteB[]>([]);
+  /** Si lo escrito es un RNC o una cédula que no está entre los clientes: el nombre según el padrón de la DGII */
+  const [dgii, setDgii] = useState<{ numero: string; nombre: string | null; cargado: boolean } | null>(null);
+  const [nuevoCliente, setNuevoCliente] = useState<{ nombre: string; documento: string } | null>(null);
   const [tipo, setTipo] = useState(duplicarDe && TIPOS.some((x) => x.id === duplicarDe.tipo) ? duplicarDe.tipo : "E32");
   const [lineas, setLineas] = useState<LineaF[]>(() => (duplicarDe?.lineas ?? []).map((l) => ({ clave: crypto.randomUUID(), presentacionId: l.presentacionId, nombre: l.nombre, cantidad: String(Number(l.cantidad)), descuento: Number(l.descuento) > 0 ? String(Number(l.descuento)) : "", precio: l.precio ?? "", usaSeries: false, series: "", vendedorId: l.vendedorId ?? "", ...(l.cargo ? { cargo: l.cargo } : {}) })));
   const [cot, setCot] = useState<Cotizacion | null>(null);
@@ -138,8 +141,17 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
   }, [cajas.datos, cajaId, miTurno.datos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (busca.trim().length < 2) { setEncontrados([]); return; }
-    const t = setTimeout(() => api<ClienteB[]>(`/central/clientes?q=${encodeURIComponent(busca.trim())}`).then((r) => setEncontrados(r.slice(0, 8))).catch(() => {}), 250);
+    if (busca.trim().length < 2) { setEncontrados([]); setDgii(null); return; }
+    const t = setTimeout(async () => {
+      const r = await api<ClienteB[]>(`/central/clientes?q=${encodeURIComponent(busca.trim())}`).catch(() => [] as ClienteB[]);
+      setEncontrados(r.slice(0, 8));
+      const num = busca.replace(/\D/g, "");
+      const esDoc = /^[\d-\s]+$/.test(busca.trim()) && (num.length === 9 || num.length === 11);
+      if (esDoc && !r.some((c) => (c.documento ?? "").replace(/\D/g, "") === num)) {
+        const p = await api<{ encontrado: { nombre: string } | null; cargado?: boolean }>(`/central/rnc/${num}`).catch(() => null);
+        setDgii({ numero: num, nombre: p?.encontrado?.nombre ?? null, cargado: p?.cargado ?? true });
+      } else setDgii(null);
+    }, 250);
     return () => clearTimeout(t);
   }, [busca]);
 
@@ -413,12 +425,26 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
           ) : (
             <div className="selector-producto">
               <input value={busca} placeholder="Buscar cliente por nombre, RNC, cédula o teléfono…" onChange={(e) => setBusca(e.target.value)} />
-              {encontrados.length > 0 && <div className="desplegable">{encontrados.map((c) => (
-                <button key={c.id} onMouseDown={(e) => { e.preventDefault(); setCliente(c); setBusca(""); setEncontrados([]); }}><b>{c.nombre}</b> <span className="suave">{c.documento ?? ""}</span></button>
-              ))}</div>}
+              {busca.trim().length >= 2 && (
+                <div className="desplegable">
+                  {encontrados.map((c) => (
+                    <button key={c.id} onMouseDown={(e) => { e.preventDefault(); setCliente(c); setBusca(""); setEncontrados([]); setDgii(null); }}><b>{c.nombre}</b> <span className="suave">{c.documento ?? ""}</span></button>
+                  ))}
+                  {dgii?.nombre && (
+                    <button onMouseDown={(e) => { e.preventDefault(); setNuevoCliente({ nombre: dgii.nombre!, documento: dgii.numero }); }}>
+                      ➕ <b>{dgii.nombre}</b> <span className="suave">{dgii.numero} · del padrón de la DGII: crearlo como cliente</span></button>
+                  )}
+                  <button onMouseDown={(e) => { e.preventDefault(); setNuevoCliente(dgii ? { nombre: dgii.nombre ?? "", documento: dgii.numero } : { nombre: busca.trim(), documento: "" }); }}>
+                    ➕ <b>Crear cliente nuevo</b> <span className="suave">{dgii && !dgii.nombre ? (dgii.cargado ? `${dgii.numero} no está en el padrón de la DGII` : "el padrón de la DGII no está cargado (Fiscal › Padrón DGII)") : `«${busca.trim()}»`}</span></button>
+                </div>
+              )}
             </div>
           )}
         </div>
+  );
+  const modalCliente = nuevoCliente && (
+    <ClienteRapido inicial={nuevoCliente} onCerrar={() => setNuevoCliente(null)}
+      onListo={(c) => { setNuevoCliente(null); setCliente(c); setBusca(""); setEncontrados([]); setDgii(null); }} />
   );
   const bloqueNotas = (
         <label className="campo"><span>Notas (salen en la factura)</span><input value={notas} maxLength={300} onChange={(e) => setNotas(e.target.value)} /></label>
@@ -545,7 +571,7 @@ export function NuevaFactura({ onCerrar, onCreada, soloEnviar = false, duplicarD
       {sinPlan && <div className="panel"><Aviso texto={`La factura se emitió, pero el plan de cuotas no se pudo crear: ${sinPlan.error}. Puede hacerlo desde Cuentas por cobrar › Financiar la deuda en cuotas.`} /><div className="fila-acciones"><button className="boton primario" onClick={() => onCreada(sinPlan.id)}>Ver la factura</button></div></div>}
 
       <section className="nv-cabecera" aria-label="Datos de la venta">
-        <div className="nv-cliente">{bloqueCliente}</div>
+        <div className="nv-cliente">{bloqueCliente}{modalCliente}</div>
         <div className="campo"><span>Cédula / RNC</span><div className="nv-dato">{docCliente || "—"}</div></div>
         <div className="campo"><span>Teléfono</span><div className="nv-dato">{cliente?.telefono || "—"}</div></div>
         <div className="campo"><span>Condición de la venta</span>
@@ -870,3 +896,56 @@ function Vitrina({ base, cajaId, enVenta, onAgregar, onAgregarExhibicion, onCerr
     </div>
   );
 }
+
+/** Cliente nuevo desde la factura: nombre, documento (con el nombre del padrón de la DGII si se encuentra) y teléfono */
+function ClienteRapido({ inicial, onCerrar, onListo }: { inicial: { nombre: string; documento: string }; onCerrar: () => void; onListo: (c: ClienteB) => void }) {
+  const [nombre, setNombre] = useState(inicial.nombre);
+  const [documento, setDocumento] = useState(inicial.documento);
+  const [telefono, setTelefono] = useState("");
+  const [direccion, setDireccion] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [confirmar, setConfirmar] = useState(false);
+  const num = documento.replace(/\D/g, "");
+  const tipo = num.length === 9 ? "RNC" : num.length === 11 ? "CEDULA" : num ? "PASAPORTE" : "NINGUNO";
+  useEffect(() => {
+    setAviso(null);
+    if (num.length !== 9 && num.length !== 11) return;
+    const t = setTimeout(() => api<{ encontrado: { nombre: string; estado?: string | null } | null }>(`/central/rnc/${num}`).then((r) => {
+      if (!r.encontrado) return setAviso("No está en el padrón de la DGII.");
+      setAviso(`Padrón de la DGII: ${r.encontrado.nombre}${r.encontrado.estado && r.encontrado.estado !== "ACTIVO" ? ` (${r.encontrado.estado})` : ""}`);
+      setNombre((n) => n.trim() ? n : r.encontrado!.nombre);
+    }).catch(() => {}), 300);
+    return () => clearTimeout(t);
+  }, [num]);
+  const guardar = async () => {
+    setError("");
+    try {
+      const c = await api<ClienteB>("/central/clientes", { cuerpo: { nombre: nombre.trim(), tipoDocumento: tipo, documento: num ? (tipo === "PASAPORTE" ? documento.trim() : num) : null,
+        telefono: telefono.trim() || null, direccion: direccion.trim() || null, ...(confirmar ? { confirmarDocumento: true } : {}) } });
+      onListo(c);
+    } catch (e) {
+      const m = (e as Error).message;
+      setError(m);
+      if (/verific|no es válid|inválid/i.test(m)) setConfirmar(true);
+    }
+  };
+  return (
+    <div className="fondo-modal" onMouseDown={onCerrar}>
+      <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>Cliente nuevo</h3>
+        <label className="campo"><span>RNC o cédula (opcional)</span><input value={documento} maxLength={20} inputMode="numeric" onChange={(e) => setDocumento(e.target.value)} placeholder="Ej. 131566529 o 00100000001" /></label>
+        {aviso && <p className="suave pequeno" style={{ marginTop: -4 }}>{aviso}</p>}
+        <label className="campo"><span>Nombre o razón social</span><input autoFocus={!inicial.nombre} value={nombre} maxLength={120} onChange={(e) => setNombre(e.target.value)} /></label>
+        <div className="fila-acciones" style={{ flexWrap: "wrap" }}>
+          <label className="campo"><span>Teléfono</span><input value={telefono} maxLength={20} inputMode="tel" onChange={(e) => setTelefono(e.target.value)} /></label>
+          <label className="campo" style={{ flex: "1 1 220px" }}><span>Dirección</span><input value={direccion} maxLength={250} onChange={(e) => setDireccion(e.target.value)} /></label>
+        </div>
+        <p className="suave pequeno">El límite de crédito y los demás datos se completan después en Clientes.</p>
+        {error && <p className="error">{error}{confirmar ? " Si el documento está bien, pulse otra vez «Crear y usar»." : ""}</p>}
+        <div className="fila-acciones"><button className="boton primario" disabled={nombre.trim().length < 3} onClick={guardar}>Crear y usar</button><button className="boton" onClick={onCerrar}>Cancelar</button></div>
+      </div>
+    </div>
+  );
+}
+
