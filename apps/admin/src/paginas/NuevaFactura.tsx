@@ -1050,9 +1050,10 @@ function CreditoCliente({ c, lista }: { c: ClienteB; lista: { nombre: string; ni
   return (
     <div className="nv-credito">
       <div><span>Lista de precios</span><b>{lista?.nombre ?? (c.nivel ? `Precio ${c.nivel}` : "—")}</b></div>
-      <div><span>Límite de crédito</span><b>{limite > 0 ? rd(limite) : "Sin crédito"}</b></div>
+      {/* Todo cliente tiene crédito: el límite se asigna después. Límite 0 = todavía sin límite (no tope) */}
+      <div><span>Límite de crédito</span><b className={limite > 0 ? "" : "suave"} title={limite > 0 ? undefined : "Tiene crédito; el límite se asigna en Clientes"}>{limite > 0 ? rd(limite) : "Sin límite asignado"}</b></div>
       <div><span>Balance</span><b className={saldo > 0 ? "texto-alerta" : ""}>{rd(saldo)}</b></div>
-      <div><span>Disponible</span><b className={limite > 0 && disp <= 0 ? "texto-alerta" : limite > 0 ? "texto-ok" : "suave"}>{limite > 0 ? rd(Math.max(0, disp)) : "—"}</b></div>
+      <div><span>Disponible</span><b className={limite > 0 && disp <= 0 ? "texto-alerta" : "texto-ok"}>{limite > 0 ? rd(Math.max(0, disp)) : "Sin tope"}</b></div>
       {(c.diasCredito ?? 0) > 0 && <div><span>Plazo</span><b>{c.diasCredito} días</b></div>}
     </div>
   );
