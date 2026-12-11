@@ -16,6 +16,7 @@ const PorCobrarTodas = lazy(() => import("./paginas/PorCobrarTodas").then((m) =>
 const Vender = lazy(() => import("./paginas/Vender").then((m) => ({ default: m.Vender })));
 const CajaChica = lazy(() => import("./paginas/CajaChica").then((m) => ({ default: m.CajaChica })));
 const Bancos = lazy(() => import("./paginas/Bancos").then((m) => ({ default: m.Bancos })));
+const CatalogoCuentas = lazy(() => import("./paginas/CatalogoCuentas").then((m) => ({ default: m.CatalogoCuentas })));
 const Conciliacion = lazy(() => import("./paginas/Conciliacion").then((m) => ({ default: m.Conciliacion })));
 const CuentasPorPagar = lazy(() => import("./paginas/CuentasPorPagar").then((m) => ({ default: m.CuentasPorPagar })));
 const ResumenComercial = lazy(() => import("./paginas/ResumenComercial").then((m) => ({ default: m.ResumenComercial })));
@@ -139,6 +140,7 @@ const SECCIONES = [
   { id: "cxp", titulo: "Cuentas por pagar", grupo: "Finanzas", C: CuentasPorPagar, i: "compras", p: ["admin.cxp"] },
   { id: "bancos", titulo: "Bancos", grupo: "Finanzas", C: Bancos, i: "caja", p: ["admin.bancos"] },
   { id: "conciliacion", titulo: "Conciliación bancaria", grupo: "Finanzas", C: Conciliacion, i: "caja", p: ["admin.bancos"] },
+  { id: "catalogo-cuentas", titulo: "Catálogo de cuentas", grupo: "Contabilidad", C: CatalogoCuentas, i: "kardex", p: ["admin.contabilidad"] },
   { id: "caja-chica", titulo: "Caja chica", grupo: "Finanzas", C: CajaChica, i: "caja", p: ["admin.cajachica"] },
   { id: "cierres", titulo: "Cierres de caja", grupo: "Finanzas", C: Cierres, i: "caja", p: ["admin.cierres"] },
   { id: "caja", titulo: "Retiros y gastos", grupo: "Finanzas", C: MovimientosCaja, i: "caja", p: ["admin.reportes"] },
@@ -265,6 +267,7 @@ const DESCRIPCION: Record<string, string> = {
   "resumen-comercial": "Ventas, cotizaciones y crédito del período, embudos y comparador de planes para el cliente",
   "caja-chica": "Fondo fijo para gastos menores: gastos con comprobante, reposición y arqueo",
   bancos: "Cuentas bancarias, saldos, depósitos, retiros y transferencias",
+  "catalogo-cuentas": "Las cuentas contables (activos, pasivos, capital, ingresos, costos y gastos) y las de los asientos automáticos",
   conciliacion: "Cuadrar cada cuenta con el estado del banco: marcar, anotar comisiones y cerrar el corte",
   cxp: "Lo que se debe a cada proveedor, vencimientos y pagos con comprobante",
   "centro-cobranzas": "Cola de gestión por prioridad, promesas, cartera por estado y vencimientos",
@@ -280,6 +283,7 @@ const GRUPOS: Record<string, { slug: string; i: NombreIcono; color: string; d: s
   "Logística y entregas": { slug: "logistica", i: "traspasos", color: "#0891b2", d: "Entregas a domicilio con sus choferes" },
   "Servicio posventa": { slug: "posventa", i: "ticket", color: "#db2777", d: "Servicio técnico, series y garantías" },
   "Finanzas": { slug: "finanzas", i: "caja", color: "#65a30d", d: "Cuentas por pagar, bancos, caja chica, cierres de caja, retiros y gastos" },
+  "Contabilidad": { slug: "contabilidad", i: "kardex", color: "#0f766e", d: "Catálogo de cuentas, asientos y estados financieros" },
   "Fiscal (DGII)": { slug: "fiscal", i: "fiscal", color: "#4f46e5", d: "Facturación electrónica, NCF, impuestos y padrón de la DGII" },
   "Reportes": { slug: "reportes", i: "reportes", color: "#0891b2", d: "Estadísticas, ventas por vendedor y todos los informes" },
   "Administración": { slug: "administracion", i: "ajustes", color: "#475569", d: "Empresa, sucursales, usuarios, equipos, seguridad, respaldos y licencia" },

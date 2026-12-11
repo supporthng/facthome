@@ -14,7 +14,7 @@ export const ROLES_FABRICA: { nombre: string; permisos: string[] }[] = [
   { nombre: "Encargado de cobros", permisos: ["cxc.abono", "admin.cxc", "admin.cobros", "admin.cobranza", "admin.clientes", "admin.reportes"] },
   { nombre: "Cobrador", permisos: ["cxc.abono", "admin.cobranza"] },
   { nombre: "Vendedor", permisos: ["venta.crear", "admin.vender", "admin.cotizaciones", "admin.clientes", "admin.apartados", "admin.pedidos"] },
-  { nombre: "Contabilidad y finanzas", permisos: ["admin.cxp", "admin.bancos", "admin.cajachica", "admin.cierres", "admin.fiscal", "admin.reportes", "admin.facturas", "admin.compras"] },
+  { nombre: "Contabilidad y finanzas", permisos: ["admin.contabilidad", "admin.cxp", "admin.bancos", "admin.cajachica", "admin.cierres", "admin.fiscal", "admin.reportes", "admin.facturas", "admin.compras"] },
 ];
 
 /** Crea los roles de fábrica en una empresa nueva */

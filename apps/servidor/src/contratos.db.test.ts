@@ -17,7 +17,7 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
   let sofa = "", plan6 = "", plan3 = "", quincenas = "";
   const cliente = () => D.clienteFiado;
 
-  const pedir = async (method: "GET" | "POST" | "PUT", url: string, payload?: unknown) => {
+  const pedir = async (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown) => {
     const r = await app.inject({ method, url, payload: payload as object | undefined, headers: { authorization: `Bearer ${token}` } });
     let cuerpo: any; // eslint-disable-line @typescript-eslint/no-explicit-any
     try { cuerpo = r.json(); } catch { cuerpo = r.body; }
@@ -496,6 +496,35 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
       ok(await pedir("PUT", `/central/cierres/${turno.id}/deposito`, { monto: 2500, referencia: "DEP-C2", cuentaId: op.id }));
       expect(await saldo(op.id)).toBe(127150);
     }
+  });
+
+  it("catálogo de cuentas: se carga el de fábrica una vez, se agregan cuentas bajo un grupo y los usos se asignan con su regla", async () => {
+    const lista = async () => ok(await pedir("GET", "/central/contabilidad/cuentas")) as { id: string; codigo: string; detalle: boolean; uso: string | null; tipo: string; naturaleza: string }[];
+    if (!(await lista()).length) ok(await pedir("POST", "/central/contabilidad/cuentas/fabrica", {}));
+    expect((await pedir("POST", "/central/contabilidad/cuentas/fabrica", {})).estado).toBe(400);
+    const de = async (cod: string) => (await lista()).find((c) => c.codigo === cod)!;
+    expect((await de("1.1.01")).uso).toBe("CAJA");
+    expect((await lista()).map((c) => c.codigo).indexOf("6.2.10")).toBeGreaterThan((await lista()).map((c) => c.codigo).indexOf("6.2.09"));
+    // cuenta nueva bajo 1.1.03 Bancos: primero hay que volver de grupo a Bancos, que es de detalle y tiene uso
+    expect((await pedir("POST", "/central/contabilidad/cuentas", { codigo: "1.1.03.01", nombre: "Banco prueba operaciones" })).estado).toBe(400);
+    const bancos = await de("1.1.03");
+    expect((await pedir("PUT", `/central/contabilidad/cuentas/${bancos.id}`, { nombre: "Bancos", naturaleza: "DEUDORA", detalle: false, activa: true })).estado).toBe(400);
+    const nueva = ok(await pedir("POST", "/central/contabilidad/cuentas", { codigo: "1.1.99", nombre: "Banco prueba operaciones" }));
+    expect((await de("1.1.99")).tipo).toBe("ACTIVO");
+    expect((await pedir("POST", "/central/contabilidad/cuentas", { codigo: "1.1.99", nombre: "Repetida" })).estado).toBe(400);
+    expect((await pedir("POST", "/central/contabilidad/cuentas", { codigo: "7.1", nombre: "Sin padre" })).estado).toBe(400);
+    // usos: del tipo correcto, de detalle y uno por cuenta
+    expect((await pedir("PUT", "/central/contabilidad/usos/VENTAS", { cuentaId: nueva.id })).estado).toBe(400);
+    expect((await pedir("PUT", "/central/contabilidad/usos/BANCOS", { cuentaId: (await de("1.1")).id })).estado).toBe(400);
+    expect((await pedir("PUT", "/central/contabilidad/usos/BANCOS", { cuentaId: (await de("1.1.01")).id })).estado).toBe(400);
+    ok(await pedir("PUT", "/central/contabilidad/usos/BANCOS", { cuentaId: nueva.id }));
+    expect((await de("1.1.03")).uso).toBeNull();
+    const usos = ok(await pedir("GET", "/central/contabilidad/usos")) as { uso: string; cuenta: { codigo: string } | null }[];
+    expect(usos.find((u) => u.uso === "BANCOS")!.cuenta!.codigo).toBe("1.1.99");
+    expect((await pedir("DELETE", `/central/contabilidad/cuentas/${nueva.id}`)).estado).toBe(400);
+    ok(await pedir("PUT", "/central/contabilidad/usos/BANCOS", { cuentaId: bancos.id }));
+    ok(await pedir("DELETE", `/central/contabilidad/cuentas/${nueva.id}`));
+    expect((await pedir("DELETE", `/central/contabilidad/cuentas/${(await de("1")).id}`)).estado).toBe(400);
   });
 
   it("conciliación bancaria: se marca lo que trae el estado, se cierra solo sin diferencia y lo conciliado ya no se anula", async () => {
