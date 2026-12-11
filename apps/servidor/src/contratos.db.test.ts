@@ -1153,10 +1153,14 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const v = ok(await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2026-12-14", hasta: "2026-12-27", dias: 12, nota: "Navidad" }));
     expect(v.saldo).toBe(antes.saldo - 12);
     expect((await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2026-12-20", hasta: "2026-12-30", dias: 7 })).estado).toBe(400);
-    expect((await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2027-02-01", hasta: "2027-06-01", dias: 60 })).estado).toBe(400);
+    // otro período grande: el saldo baja y ya no alcanza para más días de los que quedan
+    ok(await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2027-02-01", hasta: "2027-04-30", dias: 60 }));
+    const quedan = antes.saldo - 72;
+    expect((await fila(e.id)).saldo).toBe(quedan);
+    expect((await pedir("POST", "/central/nomina/vacaciones", { empleadoId: e.id, desde: "2027-07-01", hasta: "2027-08-31", dias: quedan + 1 })).estado).toBe(400);
     const det = ok(await pedir("GET", `/central/nomina/vacaciones/${e.id}`));
     expect(det.registros[0]).toMatchObject({ dias: 12, nota: "Navidad", estado: "VIGENTE" });
     ok(await pedir("POST", `/central/nomina/vacaciones/${v.id}/anular`, { motivo: "Se pospusieron" }));
-    expect((await fila(e.id)).saldo).toBe(antes.saldo);
+    expect((await fila(e.id)).saldo).toBe(antes.saldo - 60);
   });
 });
