@@ -32,7 +32,7 @@ export async function rutasCentralRegistroContratos(app: FastifyInstance) {
          LEFT JOIN ventas v ON v.id = p.venta_id LEFT JOIN ecf_documentos d ON d.venta_id = p.venta_id LEFT JOIN usuarios u ON u.id = p.registro_por
         WHERE p.empresa_id = $1
           AND ${q.vista === "PENDIENTES" ? "p.registro_fecha IS NULL AND p.estado = 'ACTIVO'" : "p.registro_fecha IS NOT NULL"}
-          AND ($2::text IS NULL OR c.nombre ILIKE '%' || $2 || '%' OR c.documento LIKE $2 || '%' OR p.numero::text = regexp_replace($2, '\\D', '', 'g'))
+          AND ($2::text IS NULL OR c.nombre ILIKE '%' || $2 || '%' OR c.documento LIKE $2 || '%' OR p.numero::text = ltrim(regexp_replace($2, '\\D', '', 'g'), '0'))
         ORDER BY ${q.vista === "PENDIENTES" ? "p.creado_en" : "p.registro_fecha DESC, p.numero DESC"} LIMIT 500`, [empresaId, b])).rows;
     const dias = (a: string, b2: string) => Math.round((Date.parse(b2) - Date.parse(a)) / 864e5);
     const conPlazo = filas.map((f) => {
