@@ -79,7 +79,7 @@ export async function rutasCentralConciliacion(app: FastifyInstance) {
          FROM bancos_movimientos WHERE cuenta_id = $1 AND NOT anulado`, [id, abierta.id, abierta.fecha_corte])).rows[0]!;
     const libros = new Decimal(cu.saldo_inicial).plus(sumas.libros);
     const movimientos = (await pool.query<{ id: string; fecha: string; tipo: string; monto: string; descripcion: string | null; referencia: string | null; marcado: boolean; contraparte: string | null }>(
-      `SELECT m.id, to_char(m.fecha,'YYYY-MM-DD') AS fecha, m.tipo, m.monto::text, m.descripcion, m.referencia, (m.conciliacion_id = $2) AS marcado,
+      `SELECT m.id, to_char(m.fecha,'YYYY-MM-DD') AS fecha, m.tipo, m.monto::text, m.descripcion, m.referencia, (m.conciliacion_id IS NOT DISTINCT FROM $2::uuid) AS marcado,
               CASE WHEN m.transferencia_id IS NOT NULL THEN (SELECT b2.nombre FROM bancos_movimientos o JOIN bancos_cuentas b2 ON b2.id = o.cuenta_id
                                                             WHERE o.transferencia_id = m.transferencia_id AND o.id <> m.id LIMIT 1)
                    WHEN m.cxp_pago_id IS NOT NULL THEN (SELECT pv.nombre || ' · PP-' || lpad(p.numero::text, 5, '0') FROM cxp_pagos p JOIN proveedores pv ON pv.id = p.proveedor_id WHERE p.id = m.cxp_pago_id)
