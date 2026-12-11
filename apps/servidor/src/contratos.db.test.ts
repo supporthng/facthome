@@ -1082,4 +1082,35 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(Number(despues.porForma.EFECTIVO) - Number(antes.porForma.EFECTIVO)).toBe(50);
     expect(despues.abonos).toBe(antes.abonos + 2);
   });
+
+  it("CRM: interesado con su seguimiento, etapas, «para hoy», enlace con el cliente y el embudo", async () => {
+    const i = ok(await pedir("POST", "/central/crm/interesados", { nombre: "Rosa Prueba CRM", telefono: "809-555-0101", interes: "Juego de comedor de 6 sillas",
+      montoEstimado: "45000", formaPago: "CREDITO", origen: "WHATSAPP", proximoContacto: new Date(Date.now() - 3600e3).toISOString() }));
+    expect(i.numero).toBeGreaterThan(0);
+    expect((await pedir("POST", "/central/crm/interesados", { nombre: "Sin interés", interes: "" })).estado).toBe(400);
+    const hoy = ok(await pedir("GET", "/central/crm/interesados?hoy=1")) as { id: string }[];
+    expect(hoy.map((x) => x.id)).toContain(i.id);
+    // la primera llamada lo pasa a contactado
+    ok(await pedir("POST", `/central/crm/interesados/${i.id}/actividades`, { tipo: "LLAMADA", texto: "Quiere verlo el sábado", proximoContacto: "2099-01-01T14:00:00Z" }));
+    let d = ok(await pedir("GET", `/central/crm/interesados/${i.id}`));
+    expect(d.etapa).toBe("CONTACTADO");
+    expect(d.actividades.map((a: { tipo: string }) => a.tipo)).toEqual(expect.arrayContaining(["ETAPA", "LLAMADA"]));
+    expect((ok(await pedir("GET", "/central/crm/interesados?hoy=1")) as { id: string }[]).map((x) => x.id)).not.toContain(i.id);
+    ok(await pedir("POST", `/central/crm/interesados/${i.id}/etapa`, { etapa: "COTIZADO" }));
+    expect((await pedir("POST", `/central/crm/interesados/${i.id}/etapa`, { etapa: "PERDIDO" })).estado).toBe(400);
+    // otro con el mismo teléfono aparece como parecido
+    const otro = ok(await pedir("POST", "/central/crm/interesados", { nombre: "Rosa P.", telefono: "8095550101", interes: "Sala" }));
+    d = ok(await pedir("GET", `/central/crm/interesados/${i.id}`));
+    expect(d.parecidos.map((p: { id: string }) => p.id)).toContain(otro.id);
+    ok(await pedir("POST", `/central/crm/interesados/${otro.id}/etapa`, { etapa: "PERDIDO", motivo: "Es la misma persona" }));
+    // compra: se crea el cliente y se enlaza; queda ganado
+    const cli = ok(await pedir("POST", "/central/clientes", { nombre: "Rosa Prueba CRM", telefono: "809-555-0101" }));
+    ok(await pedir("POST", `/central/crm/interesados/${i.id}/cliente`, { clienteId: cli.id }));
+    d = ok(await pedir("GET", `/central/crm/interesados/${i.id}`));
+    expect([d.etapa, d.cliente, d.proximoContacto]).toEqual(["GANADO", "Rosa Prueba CRM", null]);
+    const r = ok(await pedir("GET", "/central/crm/resumen"));
+    expect(r.ganados).toBeGreaterThanOrEqual(1);
+    expect(r.perdidos).toBeGreaterThanOrEqual(1);
+    expect(r.motivos.map((m: { motivo: string }) => m.motivo)).toContain("Es la misma persona");
+  });
 });
