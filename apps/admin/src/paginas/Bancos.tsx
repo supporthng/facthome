@@ -86,6 +86,7 @@ function DetalleCuenta({ cuenta, onEditar, onCambio, onError }: { cuenta: Cuenta
           <span className="suave pequeno">{TIPO_CUENTA[cuenta.tipo]} en {cuenta.moneda}{cuenta.numero ? ` · Nº ${cuenta.numero}` : ""} · saldo inicial {dinero(cuenta.saldoInicial, cuenta.moneda)} al {fecha(cuenta.fechaSaldoInicial)}</span></div>
         <div className="fila-acciones" style={{ flexWrap: "wrap" }}>
           {cuenta.activa && (["DEPOSITO", "RETIRO", "CARGO", "INTERES", "AJUSTE"] as TipoMov[]).map((t) => <button key={t} className={"boton chico" + (t === "DEPOSITO" ? " primario" : "")} onClick={() => setNuevo(t)}>{TIPOS[t]}</button>)}
+          {cuenta.activa && <a className="boton chico" href={`#conciliacion?cuenta=${cuenta.id}`}>Conciliar con el banco</a>}
           <button className="boton chico" onClick={onEditar}>Editar cuenta</button>
         </div>
       </div>
