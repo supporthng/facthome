@@ -4,6 +4,7 @@ import type { ConfigCaja } from "./App";
 import { Modal } from "./Venta";
 import { PinSupervisor, type Aprobacion } from "./Operaciones";
 import { imprimir } from "./imprimir";
+import { HojaTicket } from "./Ticket";
 
 /**
  * Dinero que entra o sale de la gaveta fuera de las ventas:
@@ -127,12 +128,12 @@ function NuevoMovimiento({ ajustes, tipo, categorias, onListo, onVolver }: {
   );
 }
 
-/** Comprobante impreso del retiro / gasto / entrada (80 mm), con firmas. */
+/** Comprobante impreso del retiro / gasto / entrada (en el papel del formato), con firmas. */
 function Comprobante({ m, config, onCerrar }: { m: Movimiento; config: ConfigCaja; onCerrar: () => void }) {
   useImprimirConEnter();
   return (
     <div className="ticket-en-modal">
-      <div className="ticket" id="ticket">
+      <HojaTicket config={config}>
         <div className="t-centro"><b className="t-grande">{config.empresa}</b><div>{m.sucursal} · {m.caja}</div></div>
         <div className="t-linea" />
         <div className="t-centro"><b>{(NOMBRE[m.tipo] ?? m.tipo).toUpperCase()} DE CAJA</b></div>
@@ -149,7 +150,7 @@ function Comprobante({ m, config, onCerrar }: { m: Movimiento; config: ConfigCaj
         {m.autorizadoPor && <div className="t-fila"><span>Aprobó</span><span>{m.autorizadoPor}</span></div>}
         <div className="t-firma">Firma cajero</div>
         {m.tipo !== "DEPOSITO" && <div className="t-firma">{m.tipo === "RETIRO" ? "Firma de quien recibe" : "Firma supervisor"}</div>}
-      </div>
+      </HojaTicket>
       <div className="dos-columnas acciones-ticket">
         <button className="boton primario" onClick={() => imprimir()}>Imprimir (Enter)</button>
         <button className="boton" onClick={onCerrar}>Listo</button>
@@ -222,7 +223,7 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, onVolver,
     return (
       <Modal titulo="Recibo de pago" onCerrar={onCerrar}>
         {Number(recibo.cambio) > 0 && <div className="resultado-cierre cuadrado">Cambio: {rd(recibo.cambio)}</div>}
-        <ReciboImpreso r={recibo} empresa={config?.empresa ?? ""} onCerrar={onCerrar} />
+        <ReciboImpreso r={recibo} config={config} onCerrar={onCerrar} />
       </Modal>
     );
   }
@@ -298,11 +299,12 @@ export function AbonoCliente({ ajustes, config, cliente, ventaInicial, onVolver,
   );
 }
 
-function ReciboImpreso({ r, empresa, onCerrar }: { r: Recibo; empresa: string; onCerrar: () => void }) {
+function ReciboImpreso({ r, config, onCerrar }: { r: Recibo; config?: ConfigCaja; onCerrar: () => void }) {
   useImprimirConEnter();
+  const empresa = config?.empresa ?? "";
   return (
     <>
-      <div className="ticket" id="ticket">
+      <HojaTicket config={config}>
         <div className="t-centro"><b className="t-grande">{empresa}</b></div>
         <div className="t-linea" />
         <div className="t-centro"><b>RECIBO DE PAGO</b><div>No. {r.recibo}</div></div>
@@ -327,7 +329,7 @@ function ReciboImpreso({ r, empresa, onCerrar }: { r: Recibo; empresa: string; o
         {Number(r.cambio) > 0 && <div className="t-fila"><span>Cambio</span><span>{rd(r.cambio)}</span></div>}
         <div className="t-fila"><span>Cajero</span><span>{r.cajero}</span></div>
         <div className="t-centro t-pie">Documento no fiscal · Gracias por su pago</div>
-      </div>
+      </HojaTicket>
       <div className="dos-columnas acciones-ticket">
         <button className="boton primario" onClick={() => imprimir()}>Imprimir (Enter)</button>
         <button className="boton" onClick={onCerrar}>Listo</button>

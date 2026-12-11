@@ -1,5 +1,5 @@
 import { formatoTicket, medidasTicket, paginaTicket } from "@facthome/compartido";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { rd } from "./api";
 import type { ConfigCaja, Usuario } from "./App";
@@ -21,6 +21,22 @@ export interface VentaRegistrada {
   plazos?: { plan: string; cuotas: number; frecuencia: string; interesPct: string; inicial: string; financiado: string; interes: string; totalAPagar: string;
     calendario: { numero: number; vence: string; monto: string }[]; garante: { nombre: string | null; documento: string | null } | null };
   recibo?: { codigo: string };
+}
+
+/**
+ * Hoja impresa de la caja (factura, recibo, cotización, cierre, comprobante de caja) en el papel del formato de la empresa:
+ * rollo, carta, media carta o matricial. Lleva el tamaño de página y el `data-papel` con que la caja de escritorio elige el papel.
+ */
+export function HojaTicket({ config, children, className = "" }: { config?: ConfigCaja | null; children: ReactNode; className?: string }) {
+  const fmt = formatoTicket(config?.marca.formato);
+  const med = medidasTicket(fmt);
+  const pag = paginaTicket(fmt);
+  return (
+    <>
+      <style>{`@media print { @page { size: ${pag.size}; margin: ${pag.margen}; } }`}</style>
+      <div className={"ticket" + (className ? " " + className : "")} id="ticket" data-papel={fmt.papel} style={{ width: med.ancho, fontSize: med.letra }}>{children}</div>
+    </>
+  );
 }
 
 /** Encabezado del ticket según el formato elegido por el administrador (logo, datos del negocio y líneas extra). */
@@ -101,8 +117,7 @@ export function Ticket({ venta, copia = false, auto = false, config, usuario, on
       <div className="modal ticket-modal" onMouseDown={(e) => e.stopPropagation()}>
         {!copia && venta.tipoDocumento !== "E34" && venta.tipoDocumento !== "ANU" && Number(venta.cambio) > 0 && <div className="cambio-grande centro">Cambio: {rd(venta.cambio)}</div>}
         {(venta.tipoDocumento === "E34" || venta.tipoDocumento === "ANU") && <div className="centro aviso-devolucion">Devolver al cliente: <b>{rd(venta.total)}</b></div>}
-        <style>{`@media print { @page { size: ${paginaTicket(fmt).size}; margin: ${paginaTicket(fmt).margen}; } }`}</style>
-        <div className="ticket" id="ticket" style={{ width: med.ancho, fontSize: med.letra }}>
+        <HojaTicket config={config}>
           <EncabezadoTicket config={config} fiscal={!!venta.fiscal} />
           <div className="t-linea" />
           {copia && <div className="t-centro t-copia">*** COPIA ***</div>}
@@ -166,7 +181,7 @@ export function Ticket({ venta, copia = false, auto = false, config, usuario, on
             {venta.tipoDocumento !== "E34" && venta.tipoDocumento !== "ANU" && fmt.pie && <div className="t-pie">{fmt.pie}</div>}
             {fmt.pieExtra && <div className="t-pie t-nota">{fmt.pieExtra}</div>}
           </div>
-        </div>
+        </HojaTicket>
         <div className="acciones-ticket">
           <button className="boton fantasma" onClick={onCerrar}>Nueva venta (Esc)</button>
           <button className="boton primario" onClick={() => imprimir()}>Imprimir (Enter)</button>
