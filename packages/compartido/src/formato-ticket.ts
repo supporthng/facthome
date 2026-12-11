@@ -3,8 +3,11 @@
  * y lo usan la caja al imprimir y la vista previa de la administración.
  */
 export interface FormatoTicket {
-  /** 58 y 80 = rollo térmico (mm); mediacarta = 5½ × 8½ in; carta = 8½ × 11 in (impresora de hojas, por el driver de Windows) */
-  papel: "58" | "80" | "mediacarta" | "carta";
+  /**
+   * 58 y 80 = rollo térmico (mm); mediacarta = 5½ × 8½ in; carta = 8½ × 11 in (impresora de hojas, por el driver de Windows);
+   * matricial = papel continuo de 9½ × 11 in y matricialmedia = continuo de 9½ × 5½ in (impresora de matriz de puntos, p. ej. Epson LX-350).
+   */
+  papel: "58" | "80" | "mediacarta" | "carta" | "matricial" | "matricialmedia";
   letra: "pequena" | "normal" | "grande";
   logoTamano: "pequeno" | "mediano" | "grande";
   mostrarRnc: boolean;
@@ -36,21 +39,35 @@ export const PAPELES_TICKET: { id: FormatoTicket["papel"]; nombre: string; hoja:
   { id: "58", nombre: "Rollo de 58 mm", hoja: false },
   { id: "mediacarta", nombre: "Media carta (5½ × 8½ pulg.)", hoja: true },
   { id: "carta", nombre: "Carta (8½ × 11 pulg.)", hoja: true },
+  { id: "matricial", nombre: "Matricial: papel continuo 9½ × 11 pulg. (Epson LX)", hoja: true },
+  { id: "matricialmedia", nombre: "Matricial: media página continua 9½ × 5½ pulg. (Epson LX)", hoja: true },
 ];
 
 /** Hojas (media carta y carta) frente a rollos térmicos. */
-export const esHoja = (f: Pick<FormatoTicket, "papel">) => f.papel === "carta" || f.papel === "mediacarta";
+export const esHoja = (f: Pick<FormatoTicket, "papel">) => f.papel === "carta" || f.papel === "mediacarta" || esMatricial(f);
+/** Impresora de matriz de puntos con papel continuo (tractor): 80 columnas, unas 8 pulgadas de ancho imprimible. */
+export const esMatricial = (f: Pick<FormatoTicket, "papel">) => f.papel === "matricial" || f.papel === "matricialmedia";
 
 /** Tamaño de página para CSS @page y su margen: el rollo no tiene largo fijo; las hojas son de tamaño exacto. */
 export function paginaTicket(f: Pick<FormatoTicket, "papel">) {
   if (f.papel === "carta") return { size: "215.9mm 279.4mm", margen: "10mm" };
   if (f.papel === "mediacarta") return { size: "139.7mm 215.9mm", margen: "8mm" };
+  // Continuo de 9½ pulg.: las franjas del tractor (½ pulg. por lado) no se imprimen; quedan unas 8 pulg. (80 columnas) al centro
+  if (f.papel === "matricial") return { size: "241.3mm 279.4mm", margen: "6mm 19mm" };
+  if (f.papel === "matricialmedia") return { size: "241.3mm 139.7mm", margen: "5mm 19mm" };
   return { size: `${f.papel}mm auto`, margen: "0" };
 }
 
 /** Medidas CSS del formato (ancho del papel, tamaño de letra y del logo). */
 export function medidasTicket(f: FormatoTicket) {
   const hoja = esHoja(f);
+  if (esMatricial(f)) return {
+    ancho: "200mm",
+    // la letra de la matricial se ve mejor algo más grande y sin trazos finos
+    letra: { pequena: "12.5px", normal: "14px", grande: "16px" }[f.letra],
+    logoAlto: { pequeno: "10mm", mediano: "14mm", grande: "20mm" }[f.logoTamano],
+    logoAncho: { pequeno: "35mm", mediano: "50mm", grande: "70mm" }[f.logoTamano],
+  };
   return {
     // En hoja el contenido ocupa el ancho útil de la página (menos los márgenes de @page)
     ancho: f.papel === "carta" ? "195mm" : f.papel === "mediacarta" ? "123mm" : f.papel === "58" ? "48mm" : "72mm",

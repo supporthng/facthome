@@ -314,7 +314,7 @@ export function AjustesTerminal({ config, onCerrar }: { config: ConfigCaja; onCe
       <p className="suave">{config.nombre} · {config.sucursal}</p>
       <TamanoPantalla />
       <VistaInicialCaja cajaId={config.id} />
-      {hayModuloImpresion() && <ImpresionTerminal />}
+      {hayModuloImpresion() && <ImpresionTerminal papel={config.marca?.formato?.papel} />}
       <div className="campo">
         <span>Pantalla del cliente</span>
         <div><button className="boton" onClick={abrirPantallaCliente}>Abrir pantalla del cliente</button></div>

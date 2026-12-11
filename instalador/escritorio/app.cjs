@@ -647,15 +647,22 @@ async function midoTicket(wc) {
       return Math.ceil(t.getBoundingClientRect().height / z * 25.4 / 96); })()`);
     // Ancho del ticket: más de 100 mm = formato de hoja (media carta o carta), no rollo térmico
     anchoTicketMm = await wc.executeJavaScript(`(() => { const t = document.getElementById('ticket'); return t ? Math.round(t.getBoundingClientRect().width * 25.4 / 96) : 0; })()`).catch(() => 0);
+    // Papel elegido en el formato (data-papel): la matricial lleva papel continuo de 9½ pulg., más ancho que la carta
+    papelTicket = await wc.executeJavaScript(`(() => { const t = document.getElementById('ticket'); return t && t.dataset ? String(t.dataset.papel || '') : ''; })()`).catch(() => '');
     return mm > 20 && mm < 2000 ? mm : 0;
   } catch { return 0; }
 }
 let anchoTicketMm = 0;
+let papelTicket = '';
 function opcionesImp(mm, impresora) {
   const o = { silent: true, printBackground: false, margins: { marginType: 'none' } };
   const destino = impresora === undefined ? impCfg.impresora : impresora;
   if (destino) o.deviceName = destino;
-  if (anchoTicketMm > 100) {
+  if (papelTicket === 'matricial' || papelTicket === 'matricialmedia') {
+    // Matricial con papel continuo de 9½ pulg. (Epson LX): página completa (11 pulg.) o media (5½ pulg.); los márgenes los pone el formato
+    o.pageSize = { width: 241300, height: papelTicket === 'matricial' ? 279400 : 139700 };
+    o.margins = { marginType: 'default' };
+  } else if (anchoTicketMm > 100) {
     // Hoja: carta (8½ × 11 pulg.) o media carta (5½ × 8½ pulg.) con los márgenes normales; el contenido continúa en otra hoja si es largo
     o.pageSize = anchoTicketMm > 170 ? { width: 215900, height: 279400 } : { width: 139700, height: 215900 };
     o.margins = { marginType: 'default' };
@@ -683,13 +690,17 @@ function registrarImpresionIpc() {
     try { fs.writeFileSync(IMP_CFG, JSON.stringify(impCfg)); } catch {}
     return true;
   });
-  ipcMain.handle('facthome:impresion-prueba', async (e, elegida) => {
+  ipcMain.handle('facthome:impresion-prueba', async (e, elegida, papel) => {
     if (!deLaCaja(e)) return { ok: false, motivo: 'no permitido' };
     const destino = typeof elegida === 'string' && elegida ? elegida.slice(0, 200) : impCfg.impresora;
     const w = new BrowserWindow({ show: false, width: 400, height: 600, webPreferences: { sandbox: true } });
     try {
       const lineas = ['FactHome · Prueba de impresión', new Date().toLocaleString('es-DO'), 'Impresora: ' + (destino || '(predeterminada)'), 'Papel: ' + impCfg.ancho + ' mm', '------------------------------', 'Si ve este texto completo y el papel', 'se corta justo debajo de la última línea,', 'la impresión está bien configurada.', '------------------------------', 'Fin de la prueba'];
-      const html = `<!doctype html><meta charset="utf-8"><body style="margin:0"><div id="ticket" style="width:${impCfg.ancho - 8}mm;padding:2mm 4mm;font:12px Consolas,monospace">${lineas.map(l => `<div>${l.replace(/[<&]/g, '')}</div>`).join('')}</div>`;
+      const matricial = papel === 'matricial' || papel === 'matricialmedia';
+      if (matricial) lineas.splice(3, 1, 'Papel: continuo 9.5 x ' + (papel === 'matricial' ? '11' : '5.5') + ' pulg. (matricial)');
+      const html = matricial
+        ? `<!doctype html><meta charset="utf-8"><style>@page { size: 241.3mm ${papel === 'matricial' ? '279.4mm' : '139.7mm'}; margin: 6mm 19mm; }</style><body style="margin:0"><div id="ticket" data-papel="${papel}" style="width:200mm;font:14px 'Courier New',monospace">${lineas.map(l => `<div>${l.replace(/[<&]/g, '')}</div>`).join('')}<div>${'1234567890'.repeat(8)}</div><div>(arriba: 80 columnas; deben caber completas en una línea)</div></div>`
+        : `<!doctype html><meta charset="utf-8"><body style="margin:0"><div id="ticket" style="width:${impCfg.ancho - 8}mm;padding:2mm 4mm;font:12px Consolas,monospace">${lineas.map(l => `<div>${l.replace(/[<&]/g, '')}</div>`).join('')}</div>`;
       await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
       const mm = await midoTicket(w.webContents);
       const r = await imprimirVentana(w.webContents, mm, destino);

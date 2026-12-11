@@ -4,17 +4,21 @@ import { useEffect, useState } from "react";
 interface Puente {
   impresionEstado?: () => Promise<Estado | null>;
   impresionGuardar?: (c: { impresora: string; ancho: number; estaciones?: Record<string, string> }) => Promise<boolean>;
-  impresionPrueba?: (impresora?: string) => Promise<{ ok: boolean; motivo: string; mm?: number }>;
+  impresionPrueba?: (impresora?: string, papel?: string) => Promise<{ ok: boolean; motivo: string; mm?: number }>;
 }
 interface Impresora { nombre: string; mostrar: string; descripcion: string; predeterminada: boolean; estado: number }
 interface Intento { en: string; impresora: string; ancho: number; origen: string; mm: number; ok: boolean; motivo: string }
 interface Estado { impresoras: Impresora[]; impresora: string; ancho: number; registro: Intento[]; estaciones?: Record<string, string> }
+const NOMBRE_PAPEL: Record<string, string> = { carta: "Carta (8½ × 11 pulg.)", mediacarta: "Media carta (5½ × 8½ pulg.)",
+  matricial: "Matricial, continuo 9½ × 11 pulg.", matricialmedia: "Matricial, media página continua 9½ × 5½ pulg." };
 const puente = () => (window as unknown as { facthome?: Puente }).facthome;
 
 export const hayModuloImpresion = () => !!puente()?.impresionEstado;
 
 /** Impresora y papel de esta terminal, prueba de impresión y los últimos errores. */
-export function ImpresionTerminal({ estaciones = [] }: { estaciones?: { id: string; nombre: string }[] }) {
+export function ImpresionTerminal({ estaciones = [], papel = "80" }: { estaciones?: { id: string; nombre: string }[]; /** papel del formato de impresión de la empresa */ papel?: string }) {
+  const matricial = papel === "matricial" || papel === "matricialmedia";
+  const hoja = matricial || papel === "carta" || papel === "mediacarta";
   const [e, setE] = useState<Estado | null>(null);
   const [prueba, setPrueba] = useState<string>("");
   const [probando, setProbando] = useState(false);
@@ -37,7 +41,7 @@ export function ImpresionTerminal({ estaciones = [] }: { estaciones?: { id: stri
   const probar = async (impresora?: string) => {
     setProbando(true); setPrueba("");
     try {
-      const r = await puente()!.impresionPrueba!(impresora);
+      const r = await puente()!.impresionPrueba!(impresora, matricial ? papel : undefined);
       setPrueba(r.ok ? `✓ Se envió la prueba a la impresora${r.mm ? ` (largo ${r.mm + 8} mm)` : ""}. Revise que el papel salga justo.` : `✗ No se pudo imprimir: ${r.motivo}`);
     } catch (x) { setPrueba(`✗ ${(x as Error).message}`); }
     setProbando(false); cargar();
@@ -61,8 +65,10 @@ export function ImpresionTerminal({ estaciones = [] }: { estaciones?: { id: stri
           </button>
         ))}
       </div>
-      <div className="tamano-pantalla">
-        <span className="suave">Ancho del papel</span>
+      {hoja && <small className="suave">Formato de la empresa: <b>{NOMBRE_PAPEL[papel] ?? papel}</b> (se cambia en Administración › Formatos de impresión). Elija arriba la impresora
+        {matricial ? " matricial (Epson LX); el ancho del rollo de abajo no se usa." : " de hojas; el ancho del rollo de abajo no se usa."}</small>}
+      <div className="tamano-pantalla" style={hoja ? { opacity: 0.6 } : undefined}>
+        <span className="suave">Ancho del papel (rollo)</span>
         <div className="selector-modo">
           {[80, 58].map((a) => <button key={a} className={e.ancho === a ? "activo" : ""} onClick={() => guardar(e.impresora, a)}>{a} mm</button>)}
         </div>
@@ -92,7 +98,7 @@ export function ImpresionTerminal({ estaciones = [] }: { estaciones?: { id: stri
         </div>
       )}
       <small className="suave">
-        Si el papel sale largo: en Windows › Impresoras › esta impresora › Preferencias de impresión, ponga el papel como rollo de 80 mm de largo variable
+        {matricial ? "Si sale una hoja en blanco de más o se corta: revise que en las Preferencias de la Epson el tamaño sea el formulario de 9½ pulg. con origen Tractor, y el largo de página en la impresora. " : ""}Si el papel sale largo: en Windows › Impresoras › esta impresora › Preferencias de impresión, ponga el papel como rollo de 80 mm de largo variable
         (sin salto de página) y repita la prueba.
       </small>
       {e.registro.length > 0 && (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FORMATO_TICKET_BASE, PAPELES_TICKET, esHoja, formatoTicket, medidasTicket, type FormatoTicket } from "@facthome/compartido";
+import { FORMATO_TICKET_BASE, PAPELES_TICKET, esHoja, esMatricial, formatoTicket, medidasTicket, type FormatoTicket } from "@facthome/compartido";
 import { api } from "../api";
 import { Aviso, Encabezado } from "../ui";
 
@@ -53,7 +53,8 @@ export function FormatosImpresion() {
             <div className="dos-col">
               <label className="campo"><span>Tamaño del papel</span>
                 <select value={f.papel} onChange={(e) => set({ papel: e.target.value as FormatoTicket["papel"] })}>{PAPELES_TICKET.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>
-                {esHoja(f) && <span className="suave pequeno">Para impresoras de hojas (láser o inyección): se imprime por el driver de Windows; en la caja, elija esa impresora en «Impresión».</span>}</label>
+                {esMatricial(f) && <GuiaMatricial media={f.papel === "matricialmedia"} />}
+                {esHoja(f) && !esMatricial(f) && <span className="suave pequeno">Para impresoras de hojas (láser o inyección): se imprime por el driver de Windows; en la caja, elija esa impresora en «Impresión».</span>}</label>
               <label className="campo"><span>Tamaño de la letra</span>
                 <select value={f.letra} onChange={(e) => set({ letra: e.target.value as FormatoTicket["letra"] })}><option value="pequena">Pequeña</option><option value="normal">Normal</option><option value="grande">Grande</option></select></label>
             </div>
@@ -91,7 +92,7 @@ export function FormatosImpresion() {
         <div className="panel" style={{ position: "sticky", top: 76 }}>
           <h3>Vista previa</h3>
           <p className="suave pequeno">{PAPELES_TICKET.find((p) => p.id === f.papel)?.nombre} · venta de ejemplo.</p>
-          <div className="vista-ticket" style={{ width: med.ancho, fontSize: med.letra }}>
+          <div className={"vista-ticket" + (esMatricial(f) ? " vt-matricial" : "")} style={{ width: med.ancho, fontSize: med.letra }}>
             <div className="vt-centro">
               {m.logo && m.logoEnTicket && <img src={m.logo} alt="" style={{ maxWidth: med.logoAncho, maxHeight: med.logoAlto }} />}
               <b style={{ fontSize: "1.25em" }}>{m.nombre}</b>
@@ -126,5 +127,28 @@ export function FormatosImpresion() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Cómo dejar lista una Epson LX (LX-350, LX-310 y parecidas) con papel continuo para que la factura salga entera y sin hojas en blanco. */
+function GuiaMatricial({ media }: { media: boolean }) {
+  const largo = media ? "5½" : "11";
+  return (
+    <details className="suave pequeno" open>
+      <summary><b>Configurar la impresora matricial (Epson LX)</b></summary>
+      <ol style={{ paddingLeft: 18, margin: "6px 0", display: "grid", gap: 4 }}>
+        <li>Instale el controlador de Epson para su modelo (LX-350, LX-310…), descargado de la página de Epson, y conecte la impresora por USB.</li>
+        <li>Cree el tamaño del papel en Windows: <i>Impresoras y escáneres › Propiedades del servidor de impresión › Formularios</i>, marque «Crear un formulario nuevo»
+          y póngale <b>{media ? "Continuo media 9.5 x 5.5" : "Continuo 9.5 x 11"}</b>, ancho <b>24.13 cm</b> y alto <b>{media ? "13.97" : "27.94"} cm</b>, con márgenes en 0.</li>
+        <li>En <i>Preferencias de impresión</i> de la Epson: tamaño del papel el formulario que creó, origen <b>Tractor</b> (papel continuo), orientación vertical y,
+          para que salga más rápido, calidad <b>Borrador</b> (Draft).</li>
+        <li>En la impresora: largo de página del tractor en <b>{largo} pulg.</b> y <b>Auto tear off</b> encendido (el modo de ajustes se entra con el botón Font o Tear Off
+          al encenderla, según el manual), para que el papel suba hasta la barra de corte al terminar y vuelva solo en la siguiente factura.</li>
+        <li>Coloque el papel con la perforación justo en el borde de inicio (botón Load/Eject y Micro Adjust si hace falta).</li>
+        <li>En la caja: <i>Configuración de esta terminal › Impresión</i>, elija la Epson y pulse <b>Imprimir prueba</b>; debe salir una sola página y terminar en la perforación.</li>
+      </ol>
+      La factura sale con letra de máquina y sin grises. El código QR del comprobante electrónico se imprime igual, aunque tarda un poco más.
+      Si la factura es larga, sigue en la página siguiente del papel continuo. Hace falta la caja de escritorio versión 1.4 o más nueva.
+    </details>
   );
 }
