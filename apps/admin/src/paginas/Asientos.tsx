@@ -9,7 +9,7 @@ interface Cuenta { id: string; codigo: string; nombre: string; tipo: string; nat
 interface Linea { cuentaId: string; codigo: string; cuenta: string; debe: string; haber: string; descripcion: string | null }
 interface Asiento { id: string; numero: number; fecha: string; concepto: string; origen: string; total: string; anulado: boolean; motivoAnulacion: string | null; usuario: string | null; editado: boolean; lineas: Linea[] }
 interface Diario { desde: string; hasta: string; asientos: Asiento[]; total: string; cantidad: number }
-const ORIGEN: Record<string, string> = { MANUAL: "Manual", VENTA: "Venta", COBRO: "Cobro", COMPRA: "Compra", PAGO: "Pago a proveedor", BANCO: "Banco", CAJA_CHICA: "Caja chica", CIERRE: "Cierre de caja" };
+const ORIGEN: Record<string, string> = { MANUAL: "Manual", VENTA: "Factura", CXC: "Cuentas por cobrar", CAJA: "Gasto de caja", COMPRA: "Compra", PAGO: "Pago a proveedor", BANCO: "Banco", CAJA_CHICA: "Caja chica", CIERRE: "Cierre de caja" };
 const fecha = (f: string) => f.split("-").reverse().join("/");
 const num = (n: number) => `A-${String(n).padStart(5, "0")}`;
 const monto = (v: string) => (Number(v) ? rd(v) : "");

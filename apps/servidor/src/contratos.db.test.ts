@@ -741,4 +741,53 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
       expect(f.estado === "VENCIDO" || f.promesa?.fecha === r.hoy).toBe(true);
     }
   });
+
+  it("asientos de ventas y cobros: la factura a plazos, su interés por devengar, el cobro con su interés ganado y la nota de crédito", async () => {
+    let cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")) as { id: string }[];
+    if (!cuentas.length) { ok(await pedir("POST", "/central/contabilidad/cuentas/fabrica", {})); cuentas = ok(await pedir("GET", "/central/contabilidad/cuentas")); }
+    // los usos que la empresa de prueba no tenía porque cargó el catálogo antes (el de incobrables es nuevo)
+    const todas = ok(await pedir("GET", "/central/contabilidad/cuentas")) as { id: string; codigo: string }[];
+    const usos = ok(await pedir("GET", "/central/contabilidad/usos")) as { uso: string; cuenta: unknown }[];
+    if (!usos.find((u) => u.uso === "INCOBRABLES")!.cuenta) ok(await pedir("PUT", "/central/contabilidad/usos/INCOBRABLES", { cuentaId: todas.find((c) => c.codigo === "6.4.02")!.id }));
+    ok(await pedir("PUT", "/central/contabilidad/inicio", { desde: "2026-01-01" }));
+    const gen = ok(await pedir("POST", "/central/contabilidad/automaticos/generar", {}));
+    expect(gen.fallidos).toEqual([]);
+    const est = ok(await pedir("GET", "/central/contabilidad/automaticos"));
+    expect(est.inicio).toBe("2026-01-01");
+    for (const o of ["VENTA", "CXC", "CAJA", "CIERRE"]) expect(est.pendientes[o], o).toBe(0);
+    type L = { codigo: string; debe: string; haber: string };
+    const asientoDe = async (origen: string, id: string) => {
+      const a = (await q<{ id: string }>("SELECT id FROM cont_asientos WHERE origen = $1 AND origen_id = $2 AND NOT anulado", [origen, id]))[0];
+      return a ? ok(await pedir("GET", `/central/contabilidad/asientos/${a.id}`)) as { concepto: string; lineas: L[] } : null;
+    };
+    const suma = (ls: L[], codigo: string, lado: "debe" | "haber") => ls.filter((l) => l.codigo === codigo).reduce((s, l) => s + centavos(l[lado]), 0);
+    // la factura a plazos: la inicial a caja, lo financiado a cuentas por cobrar, contra ventas e ITBIS, y su costo
+    const fv = (await asientoDe("VENTA", venta1))!;
+    expect(fv.concepto).toMatch(/^Factura/);
+    expect(suma(fv.lineas, "1.1.01", "debe")).toBe(1_000_000);
+    expect(suma(fv.lineas, "1.1.04", "debe")).toBeGreaterThan(0);
+    expect(suma(fv.lineas, "4.1", "haber")).toBeGreaterThan(0);
+    expect(suma(fv.lineas, "5.1", "debe")).toBe(suma(fv.lineas, "1.1.06", "haber"));
+    // el interés del contrato: a cuentas por cobrar contra intereses por devengar
+    const im = (await q<{ id: string; monto: string }>("SELECT id, monto::text FROM cxc_movimientos WHERE venta_id = $1 AND notas LIKE 'Interés del plan%'", [venta1]))[0]!;
+    const ai = (await asientoDe("CXC", im.id))!;
+    expect([suma(ai.lineas, "1.1.04", "debe"), suma(ai.lineas, "2.1.06", "haber")]).toEqual([centavos(im.monto), centavos(im.monto)]);
+    // el primer cobro de esa factura: caja contra cuentas por cobrar, y su parte de interés pasa a ganada
+    const ab = (await q<{ id: string; monto: string }>("SELECT id, monto::text FROM cxc_movimientos WHERE venta_id = $1 AND tipo = 'ABONO' ORDER BY creado_en LIMIT 1", [venta1]))[0]!;
+    const aa = (await asientoDe("CXC", ab.id))!;
+    expect(suma(aa.lineas, "1.1.01", "debe")).toBe(-centavos(ab.monto));
+    expect(suma(aa.lineas, "1.1.04", "haber")).toBe(-centavos(ab.monto));
+    expect(suma(aa.lineas, "4.3", "haber")).toBeGreaterThan(0);
+    expect(suma(aa.lineas, "2.1.06", "debe")).toBe(suma(aa.lineas, "4.3", "haber"));
+    // una nota de crédito: devoluciones en ventas al debe
+    const nc = (await q<{ id: string }>("SELECT v.id FROM ventas v JOIN sucursales s ON s.id = v.sucursal_id WHERE s.empresa_id = $1 AND v.venta_origen_id IS NOT NULL AND v.total > 0 LIMIT 1", [D.empresa]))[0];
+    if (nc) {
+      const an = (await asientoDe("VENTA", nc.id))!;
+      expect(an.concepto).toMatch(/^Nota de crédito/);
+      expect(suma(an.lineas, "4.2", "debe")).toBeGreaterThan(0);
+    }
+    // lo que revierte una nota de crédito y los cargos de las facturas no llevan asiento propio
+    const cargo = (await q<{ id: string }>("SELECT id FROM cxc_movimientos WHERE venta_id = $1 AND tipo = 'CARGO'", [venta1]))[0];
+    if (cargo) expect(await asientoDe("CXC", cargo.id)).toBeNull();
+  });
 });

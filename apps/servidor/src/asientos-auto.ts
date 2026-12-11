@@ -13,10 +13,17 @@ import { USOS } from "./catalogo-fabrica.js";
  *    Las salidas de un pago a proveedor o de la caja chica se contabilizan con su operación.
  *  · CAJA_CHICA (caja_chica_movimientos): fondo y reposiciones (caja chica contra banco o caja), gastos (gasto + ITBIS contra
  *    caja chica) y ajustes del arqueo (contra faltantes y sobrantes).
+ *  · VENTA (ventas): factura (caja, bancos o cuentas por cobrar contra ventas e ITBIS; costo contra inventario) y nota de crédito
+ *    (al revés, contra devoluciones en ventas).
+ *  · CXC (cxc_movimientos): interés de un contrato (cuentas por cobrar contra intereses por devengar), mora (contra recargos por mora),
+ *    abono (caja o bancos contra cuentas por cobrar; en un contrato, la parte de interés pasa de por devengar a ganado), anulación de
+ *    un abono (al revés) y ajustes (contra otros ingresos o rebajas a clientes). Los cargos de una factura van en la factura.
+ *  · CAJA (movimientos_caja): gastos pagados en la caja. CIERRE (turnos): faltante o sobrante del cierre.
+ *  Las de las sucursales se contabilizan desde empresas.contabilidad_desde (cada pocos minutos, en el servidor principal).
  * Si falta el catálogo o la cuenta de un uso, la operación sigue sin asiento: queda pendiente y se genera después
  * (Contabilidad › Asientos automáticos). Un error aquí nunca tumba la operación.
  */
-export type Origen = "COMPRA" | "PAGO" | "BANCO" | "CAJA_CHICA";
+export type Origen = "COMPRA" | "PAGO" | "BANCO" | "CAJA_CHICA" | "VENTA" | "CXC" | "CAJA" | "CIERRE";
 type Db = Pick<PoolClient, "query">;
 type Parte = { uso?: string; cuentaId?: string | null; debe?: Decimal.Value; haber?: Decimal.Value; descripcion?: string | null };
 interface Borrador { fecha: string; concepto: string; sucursalId?: string | null; partes: Parte[] }
@@ -30,8 +37,26 @@ async function cuentaBanco(c: Db, bancoId: string): Promise<Parte> {
   return r?.cont_cuenta_id ? { cuentaId: r.cont_cuenta_id } : { uso: "BANCOS" };
 }
 
+/** La cuenta según cómo se cobró: efectivo a caja, tarjeta y transferencia al banco, crédito a cuentas por cobrar */
+export const usoDeForma = (forma: string | null) =>
+  forma === "CREDITO" ? "CXC" : forma === "TARJETA" || forma === "TRANSFERENCIA" || forma === "CHEQUE" ? "BANCOS" : "CAJA";
+const FECHA_RD = (col: string) => `to_char(${col} AT TIME ZONE 'America/Santo_Domingo','YYYY-MM-DD')`;
+
+/** Parte del interés de un contrato que corresponde a un pago: interés ÷ total del contrato (el contrato de la factura o el del abono) */
+async function interesDelPago(c: Db, planId: string | null, ventaId: string | null, monto: Decimal) {
+  const p = (await c.query<{ interes: string; total: string; numero: number | null }>(
+    `SELECT interes::text, total::text, numero FROM cxc_planes
+      WHERE ($1::uuid IS NOT NULL AND id = $1) OR ($1::uuid IS NULL AND $2::uuid IS NOT NULL
+            AND (venta_id = $2 OR id IN (SELECT plan_id FROM cxc_plan_facturas WHERE venta_id = $2)))
+      ORDER BY (estado = 'REFINANCIADO'), numero DESC NULLS LAST LIMIT 1`, [planId, ventaId])).rows[0];
+  if (!p || !new Decimal(p.interes).gt(0) || !new Decimal(p.total).gt(0)) return null;
+  const parte = Decimal.min(monto.mul(p.interes).div(p.total).toDecimalPlaces(2), monto);
+  return parte.gt(0) ? { parte, contrato: p.numero ? `CON-${String(p.numero).padStart(4, "0")}` : "contrato" } : null;
+}
+
 /** Arma el asiento de una operación; null si esa operación no lleva asiento automático */
 export async function armar(c: Db, empresaId: string, origen: Origen, id: string): Promise<Borrador | null> {
+  if (origen === "VENTA" || origen === "CXC" || origen === "CAJA" || origen === "CIERRE") return armarSucursal(c, empresaId, origen, id);
   if (origen === "COMPRA") {
     const k = (await c.query<{ fecha: string; condicion: string; total: string; itbis: string; sucursal_id: string; proveedor: string; numero_factura: string | null; ncf: string | null }>(
       `SELECT to_char(c.fecha_factura,'YYYY-MM-DD') AS fecha, c.condicion, c.total::text, c.itbis::text, c.sucursal_id, p.nombre AS proveedor, c.numero_factura, c.ncf_proveedor AS ncf
@@ -119,6 +144,101 @@ export async function armar(c: Db, empresaId: string, origen: Origen, id: string
     partes: sobra ? [{ uso: "CAJA_CHICA", debe: abs }, { uso: "DIFERENCIA_CAJA", haber: abs }] : [{ uso: "DIFERENCIA_CAJA", debe: abs }, { uso: "CAJA_CHICA", haber: abs }] };
 }
 
+async function armarSucursal(c: Db, empresaId: string, origen: Origen, id: string): Promise<Borrador | null> {
+  if (origen === "VENTA") {
+    const v = (await c.query<{ fecha: string; tipo: string; origen_id: string | null; total: string; itbis: string; sucursal_id: string; documento: string | null; numero: string; cliente: string | null }>(
+      `SELECT ${FECHA_RD("v.creado_en")} AS fecha, v.tipo_documento AS tipo, v.venta_origen_id AS origen_id, v.total::text, v.itbis::text, v.sucursal_id,
+              v.numero_documento AS documento, v.numero_interno::text AS numero, cl.nombre AS cliente
+         FROM ventas v JOIN sucursales s ON s.id = v.sucursal_id LEFT JOIN clientes cl ON cl.id = v.cliente_id WHERE v.id = $1 AND s.empresa_id = $2`, [id, empresaId])).rows[0];
+    if (!v || !new Decimal(v.total).gt(0)) return null;
+    const nota = !!v.origen_id;
+    const pagos = (await c.query<{ forma: string; monto: string }>(
+      "SELECT forma_pago AS forma, SUM(monto)::text AS monto FROM venta_pagos WHERE venta_id = $1 GROUP BY forma_pago ORDER BY forma_pago", [id])).rows;
+    const total = new Decimal(v.total), itbis = new Decimal(v.itbis), neto = total.minus(itbis);
+    // lo cobrado en cada forma; si los pagos no suman el total, el resto va a cuentas por cobrar (con cliente) o a la caja
+    const cobros = new Map<string, Decimal>();
+    for (const p of pagos) { const u = usoDeForma(p.forma); cobros.set(u, (cobros.get(u) ?? new Decimal(0)).plus(p.monto)); }
+    const resto = total.minus([...cobros.values()].reduce((a, x) => a.plus(x), new Decimal(0)));
+    if (!resto.isZero()) { const u = v.cliente ? "CXC" : "CAJA"; cobros.set(u, (cobros.get(u) ?? new Decimal(0)).plus(resto)); }
+    const costo = new Decimal((await c.query<{ costo: string }>(
+      `SELECT COALESCE(ABS(SUM(cantidad * costo_unitario)), 0)::text AS costo FROM kardex_movimientos
+        WHERE documento_tipo = 'venta' AND documento_id = $1 AND tipo = $2`, [id, nota ? "DEVOLUCION_VENTA" : "VENTA"])).rows[0]!.costo).toDecimalPlaces(2);
+    const doc = v.documento ? `${v.documento}` : `#${v.numero}`;
+    const lados = [...cobros.entries()].filter(([, m]) => !m.isZero()).map(([uso, m]) => ({ uso, m }));
+    const partes: Parte[] = nota
+      ? [{ uso: "DEVOLUCIONES_VENTAS", debe: neto }, ...(itbis.gt(0) ? [{ uso: "ITBIS_POR_PAGAR", debe: itbis }] : []),
+         ...lados.map((x) => (x.m.gt(0) ? { uso: x.uso, haber: x.m, descripcion: v.cliente } : { uso: x.uso, debe: x.m.neg(), descripcion: v.cliente }))]
+      : [...lados.map((x) => (x.m.gt(0) ? { uso: x.uso, debe: x.m, descripcion: v.cliente } : { uso: x.uso, haber: x.m.neg(), descripcion: v.cliente })),
+         ...(neto.gt(0) ? [{ uso: "VENTAS", haber: neto }] : []), ...(itbis.gt(0) ? [{ uso: "ITBIS_POR_PAGAR", haber: itbis }] : [])];
+    if (costo.gt(0)) partes.push(...(nota ? [{ uso: "INVENTARIO", debe: costo, descripcion: "Costo de lo devuelto" }, { uso: "COSTO_VENTAS", haber: costo }]
+      : [{ uso: "COSTO_VENTAS", debe: costo, descripcion: "Costo de lo vendido" }, { uso: "INVENTARIO", haber: costo }]));
+    return { fecha: v.fecha, sucursalId: v.sucursal_id, concepto: `${nota ? "Nota de crédito" : "Factura"} ${doc}${v.cliente ? ` · ${v.cliente}` : ""}`, partes };
+  }
+  if (origen === "CXC") {
+    const m = (await c.query<{ fecha: string; tipo: string; monto: string; venta_id: string | null; plan_id: string | null; forma: string | null; notas: string | null;
+      referencia: string | null; sucursal_id: string; cliente: string; nota_credito: boolean; carga_venta: boolean }>(
+      `SELECT ${FECHA_RD("m.creado_en")} AS fecha, m.tipo, m.monto::text, m.venta_id, m.plan_id, m.forma_pago AS forma, m.notas, m.referencia, m.sucursal_id, cl.nombre AS cliente,
+              EXISTS (SELECT 1 FROM ventas n WHERE n.id = m.venta_id AND n.venta_origen_id IS NOT NULL) AS nota_credito,
+              EXISTS (SELECT 1 FROM ventas n WHERE n.id = m.venta_id AND n.venta_origen_id IS NULL) AS carga_venta
+         FROM cxc_movimientos m JOIN clientes cl ON cl.id = m.cliente_id WHERE m.id = $1 AND cl.empresa_id = $2`, [id, empresaId])).rows[0];
+    if (!m) return null;
+    const monto = new Decimal(m.monto), abs = monto.abs();
+    const base = { fecha: m.fecha, sucursalId: m.sucursal_id };
+    const notas = m.notas ?? "";
+    if (m.tipo === "CARGO") return null; // el cargo de una factura va en la factura; un saldo inicial sin factura va en el asiento de apertura
+    if (m.tipo === "ABONO" || notas.startsWith("Anulación del abono ")) {
+      // abono (negativo) o su anulación (positivo, en la forma del abono original)
+      let forma = m.forma, planId = m.plan_id;
+      if (m.tipo !== "ABONO") {
+        const orig = /^Anulación del abono ([0-9a-f-]{36})/.exec(notas)?.[1];
+        const o = orig ? (await c.query<{ forma: string | null; plan_id: string | null }>("SELECT forma_pago AS forma, plan_id FROM cxc_movimientos WHERE id = $1", [orig])).rows[0] : undefined;
+        forma = o?.forma ?? null; planId = o?.plan_id ?? null;
+      }
+      const cobro = usoDeForma(forma);
+      const int = await interesDelPago(c, planId, m.venta_id, abs);
+      const entra = monto.lt(0);
+      const partes: Parte[] = entra
+        ? [{ uso: cobro === "CXC" ? "CAJA" : cobro, debe: abs, descripcion: (forma ?? "efectivo").toLowerCase() }, { uso: "CXC", haber: abs, descripcion: m.cliente }]
+        : [{ uso: "CXC", debe: abs, descripcion: m.cliente }, { uso: cobro === "CXC" ? "CAJA" : cobro, haber: abs }];
+      if (int) partes.push(...(entra ? [{ uso: "INTERESES_DIFERIDOS", debe: int.parte, descripcion: int.contrato }, { uso: "INTERESES_GANADOS", haber: int.parte }]
+        : [{ uso: "INTERESES_GANADOS", debe: int.parte, descripcion: int.contrato }, { uso: "INTERESES_DIFERIDOS", haber: int.parte }]));
+      return { ...base, concepto: `${entra ? "Cobro" : "Anulación de un cobro"} de ${m.cliente}${m.referencia ? ` · ref. ${m.referencia}` : ""}`, partes };
+    }
+    // AJUSTE
+    if (m.plan_id && notas.startsWith("Interés")) {
+      return { ...base, concepto: `${notas.slice(0, 200)} · ${m.cliente}`,
+        partes: monto.gt(0) ? [{ uso: "CXC", debe: abs }, { uso: "INTERESES_DIFERIDOS", haber: abs }] : [{ uso: "INTERESES_DIFERIDOS", debe: abs }, { uso: "CXC", haber: abs }] };
+    }
+    if (m.plan_id && notas.startsWith("Mora")) {
+      return { ...base, concepto: `${notas.slice(0, 200)} · ${m.cliente}`,
+        partes: monto.gt(0) ? [{ uso: "CXC", debe: abs }, { uso: "MORA", haber: abs }] : [{ uso: "MORA", debe: abs }, { uso: "CXC", haber: abs }] };
+    }
+    if (m.nota_credito || m.carga_venta && !m.notas) return null; // lo que revierte una nota de crédito ya va en la nota
+    if (m.referencia && !m.venta_id && !m.plan_id && notas.startsWith("Saldo inicial")) return null; // saldo inicial: asiento de apertura
+    return { ...base, concepto: `Ajuste a ${m.cliente}: ${notas.slice(0, 200) || "sin nota"}`,
+      partes: monto.gt(0) ? [{ uso: "CXC", debe: abs }, { uso: "OTROS_INGRESOS", haber: abs }] : [{ uso: "INCOBRABLES", debe: abs }, { uso: "CXC", haber: abs }] };
+  }
+  if (origen === "CAJA") {
+    const g = (await c.query<{ fecha: string; monto: string; concepto: string | null; categoria: string | null; beneficiario: string | null; comprobante: string | null; sucursal_id: string; sucursal: string }>(
+      `SELECT ${FECHA_RD("m.creado_en")} AS fecha, m.monto::text, m.concepto, m.categoria, m.beneficiario, m.comprobante, m.sucursal_id, s.nombre AS sucursal
+         FROM movimientos_caja m JOIN sucursales s ON s.id = m.sucursal_id WHERE m.id = $1 AND s.empresa_id = $2 AND m.tipo = 'GASTO'`, [id, empresaId])).rows[0];
+    if (!g) return null;
+    const abs = new Decimal(g.monto).abs();
+    if (abs.isZero()) return null;
+    const det = [g.categoria, g.beneficiario, g.comprobante && `NCF ${g.comprobante}`].filter(Boolean).join(" · ") || null;
+    return { fecha: g.fecha, sucursalId: g.sucursal_id, concepto: `Gasto en la caja de ${g.sucursal}: ${g.concepto ?? "sin concepto"}`,
+      partes: [{ uso: "GASTOS_CAJA_CHICA", debe: abs, descripcion: det }, { uso: "CAJA", haber: abs }] };
+  }
+  // CIERRE: faltante (negativo) o sobrante (positivo) del cierre de un turno
+  const t = (await c.query<{ fecha: string; diferencia: string | null; sucursal_id: string; sucursal: string; caja: string }>(
+    `SELECT ${FECHA_RD("t.cerrado_en")} AS fecha, t.diferencia::text, t.sucursal_id, s.nombre AS sucursal, cj.nombre AS caja
+       FROM turnos t JOIN sucursales s ON s.id = t.sucursal_id JOIN cajas cj ON cj.id = t.caja_id WHERE t.id = $1 AND s.empresa_id = $2 AND t.estado = 'CERRADO'`, [id, empresaId])).rows[0];
+  if (!t?.diferencia || new Decimal(t.diferencia).isZero()) return null;
+  const d = new Decimal(t.diferencia), abs = d.abs();
+  return { fecha: t.fecha, sucursalId: t.sucursal_id, concepto: `${d.gt(0) ? "Sobrante" : "Faltante"} en el cierre de ${t.caja} (${t.sucursal})`,
+    partes: d.gt(0) ? [{ uso: "CAJA", debe: abs }, { uso: "DIFERENCIA_CAJA", haber: abs }] : [{ uso: "DIFERENCIA_CAJA", debe: abs }, { uso: "CAJA", haber: abs }] };
+}
+
 export type Resultado = { estado: "creado"; numero: number } | { estado: "ya-existe" | "no-aplica" } | { estado: "pendiente" | "error"; motivo: string };
 
 /**
@@ -188,8 +308,53 @@ export const SQL_PENDIENTES: Record<Origen, string> = {
                          WHERE o.transferencia_id = m.transferencia_id AND o.id <> m.id AND NOT o.anulado AND bo.cont_cuenta_id IS DISTINCT FROM b.cont_cuenta_id)))`,
   CAJA_CHICA: `SELECT m.id, m.fecha FROM caja_chica_movimientos m JOIN cajas_chicas k ON k.id = m.caja_chica_id
                 WHERE k.empresa_id = $1 AND m.fecha >= $2 AND NOT m.anulado`,
+  VENTA: `SELECT v.id, (v.creado_en AT TIME ZONE 'America/Santo_Domingo')::date AS fecha FROM ventas v JOIN sucursales s ON s.id = v.sucursal_id
+           WHERE s.empresa_id = $1 AND v.creado_en >= ($2::date::timestamp AT TIME ZONE 'America/Santo_Domingo') AND v.total > 0`,
+  CXC: `SELECT m.id, (m.creado_en AT TIME ZONE 'America/Santo_Domingo')::date AS fecha FROM cxc_movimientos m JOIN clientes cl ON cl.id = m.cliente_id
+         WHERE cl.empresa_id = $1 AND m.creado_en >= ($2::date::timestamp AT TIME ZONE 'America/Santo_Domingo') AND m.tipo <> 'CARGO' AND m.monto <> 0
+           AND NOT (m.tipo = 'AJUSTE' AND m.notas IS NULL AND m.venta_id IS NOT NULL)
+           AND NOT EXISTS (SELECT 1 FROM ventas n WHERE n.id = m.venta_id AND n.venta_origen_id IS NOT NULL AND NOT (m.plan_id IS NOT NULL AND m.notas LIKE 'Interés%'))
+           AND NOT (m.referencia IS NOT NULL AND m.venta_id IS NULL AND m.plan_id IS NULL AND m.notas LIKE 'Saldo inicial%')`,
+  CAJA: `SELECT m.id, (m.creado_en AT TIME ZONE 'America/Santo_Domingo')::date AS fecha FROM movimientos_caja m JOIN sucursales s ON s.id = m.sucursal_id
+          WHERE s.empresa_id = $1 AND m.creado_en >= ($2::date::timestamp AT TIME ZONE 'America/Santo_Domingo') AND m.tipo = 'GASTO' AND m.monto <> 0`,
+  CIERRE: `SELECT t.id, (t.cerrado_en AT TIME ZONE 'America/Santo_Domingo')::date AS fecha FROM turnos t JOIN sucursales s ON s.id = t.sucursal_id
+            WHERE s.empresa_id = $1 AND t.estado = 'CERRADO' AND t.cerrado_en >= ($2::date::timestamp AT TIME ZONE 'America/Santo_Domingo') AND COALESCE(t.diferencia, 0) <> 0`,
 };
-export const ORIGENES: Origen[] = ["COMPRA", "PAGO", "BANCO", "CAJA_CHICA"];
+export const ORIGENES: Origen[] = ["COMPRA", "PAGO", "BANCO", "CAJA_CHICA", "VENTA", "CXC", "CAJA", "CIERRE"];
+/** Los que llegan de las sucursales: se contabilizan desde la fecha de inicio de la contabilidad de la empresa */
+export const ORIGENES_SUCURSAL: Origen[] = ["VENTA", "CXC", "CAJA", "CIERRE"];
+
+/**
+ * Contabiliza lo que le falte a una empresa con fecha de inicio de la contabilidad (hasta «limite» por tipo de operación). Un candado
+ * por empresa evita que dos lo hagan a la vez (si está ocupado, no hace nada). Devuelve cuántos asientos hizo.
+ */
+export async function contabilizarEmpresa(empresaId: string, limite = 300) {
+  const c = await pool.connect();
+  let hechos = 0;
+  try {
+    const desde = (await c.query<{ desde: string | null; catalogo: boolean }>(
+      `SELECT to_char(contabilidad_desde,'YYYY-MM-DD') AS desde, EXISTS (SELECT 1 FROM cont_cuentas k WHERE k.empresa_id = e.id) AS catalogo FROM empresas e WHERE id = $1`,
+      [empresaId])).rows[0];
+    if (!desde?.desde || !desde.catalogo) return 0;
+    if (!(await c.query<{ ok: boolean }>("SELECT pg_try_advisory_lock(hashtext('contabilizar:' || $1)) AS ok", [empresaId])).rows[0]!.ok) return 0;
+    try {
+      for (const o of ORIGENES) {
+        const ids = (await c.query<{ id: string }>(`SELECT p.id FROM (${sinAsiento(o)}) p ORDER BY p.fecha LIMIT ${Math.max(1, Math.floor(limite))}`, [empresaId, desde.desde])).rows;
+        for (const x of ids) if ((await contabilizarAparte(empresaId, o, x.id, null)).estado === "creado") hechos++;
+      }
+    } finally { await c.query("SELECT pg_advisory_unlock(hashtext('contabilizar:' || $1))", [empresaId]); }
+  } finally { c.release(); }
+  return hechos;
+}
+
+/** Todas las empresas con fecha de inicio (el servidor principal lo corre cada pocos minutos, si no está en Vercel) */
+export async function contabilizarPendientes(limite = 500) {
+  const ids = (await pool.query<{ id: string }>("SELECT id FROM empresas WHERE contabilidad_desde IS NOT NULL")).rows;
+  let n = 0;
+  for (const e of ids) n += await contabilizarEmpresa(e.id, limite);
+  return n;
+}
+
 export const sinAsiento = (origen: Origen) =>
   `SELECT x.id, x.fecha FROM (${SQL_PENDIENTES[origen]}) x
     WHERE NOT EXISTS (SELECT 1 FROM cont_asientos a WHERE a.origen = '${origen}' AND a.origen_id = x.id AND NOT a.anulado)`;
