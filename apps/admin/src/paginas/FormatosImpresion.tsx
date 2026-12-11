@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { FORMATO_TICKET_BASE, PAPELES_TICKET, esHoja, esMatricial, formatoTicket, medidasTicket, type FormatoTicket } from "@facthome/compartido";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { FORMATO_TICKET_BASE, PAPELES_TICKET, esHoja, esMatricial, formatoTicket, medidasTicket, paginaTicket, type FormatoTicket } from "@facthome/compartido";
 import { api } from "../api";
 import { Aviso, Encabezado } from "../ui";
 
@@ -89,42 +89,7 @@ export function FormatosImpresion() {
           {msg && <Aviso texto={msg.t} tipo={msg.tipo} />}
         </div>
 
-        <div className="panel" style={{ position: "sticky", top: 76 }}>
-          <h3>Vista previa</h3>
-          <p className="suave pequeno">{PAPELES_TICKET.find((p) => p.id === f.papel)?.nombre} · venta de ejemplo.</p>
-          <div className={"vista-ticket" + (esMatricial(f) ? " vt-matricial" : "")} style={{ width: med.ancho, fontSize: med.letra }}>
-            <div className="vt-centro">
-              {m.logo && m.logoEnTicket && <img src={m.logo} alt="" style={{ maxWidth: med.logoAncho, maxHeight: med.logoAlto }} />}
-              <b style={{ fontSize: "1.25em" }}>{m.nombre}</b>
-              {f.mostrarSucursal && <div>Sucursal Principal</div>}
-              {f.mostrarRnc && <div>RNC 1-31-00000-0</div>}
-              {f.mostrarDireccion && <div>Calle Principal #1, Santo Domingo</div>}
-              {f.mostrarTelefono && <div>Tel. 809-555-0100</div>}
-              {f.encabezadoExtra.split("\n").filter((l) => l.trim()).map((l, i) => <div key={i}>{l}</div>)}
-            </div>
-            <div className="vt-linea" />
-            <div className="vt-centro"><b>Factura de Consumo Electrónica</b></div>
-            <div className="vt-fila"><span>e-NCF</span><b>E320000000001</b></div>
-            <div className="vt-fila"><span>Fecha</span><span>31/10/2026 17:30</span></div>
-            <div className="vt-fila"><span>Caja 1 · #1024</span>{f.mostrarCajero && <span>María</span>}</div>
-            {f.mostrarCliente && <div className="vt-fila"><span>Cliente</span><span>Cliente de ejemplo</span></div>}
-            <div className="vt-linea" />
-            <div>Arroz selecto 25 lb</div><div className="vt-fila"><span>2 × 1,150.00</span><span>2,300.00</span></div>
-            <div>Aceite 1 L</div><div className="vt-fila"><span>3 × 210.00</span><span>630.00</span></div>
-            <div className="vt-linea" />
-            <div className="vt-fila"><span>Subtotal</span><span>2,930.00</span></div>
-            <div className="vt-fila"><span>ITBIS</span><span>0.00</span></div>
-            {f.mostrarAhorro && <div className="vt-fila"><span>Usted ahorró</span><span>60.00</span></div>}
-            <div className="vt-fila" style={{ fontWeight: 800, fontSize: "1.25em" }}><span>TOTAL</span><span>2,930.00</span></div>
-            <div className="vt-linea" />
-            <div className="vt-centro">
-              {f.mostrarQr && <div className="vt-qr">QR</div>}
-              <div>Código de seguridad: <b>A1B2C3</b></div>
-              {f.pie && <div style={{ marginTop: 6 }}>{f.pie}</div>}
-              {f.pieExtra && <div style={{ marginTop: 4, fontSize: ".92em" }}>{f.pieExtra}</div>}
-            </div>
-          </div>
-        </div>
+        <VistaPapel f={f} m={m} />
       </div>
     </>
   );
@@ -150,5 +115,195 @@ function GuiaMatricial({ media }: { media: boolean }) {
       La factura sale con letra de máquina y sin grises. El código QR del comprobante electrónico se imprime igual, aunque tarda un poco más.
       Si la factura es larga, sigue en la página siguiente del papel continuo. Hace falta la caja de escritorio versión 1.4 o más nueva.
     </details>
+  );
+}
+
+/* ---------------- Vista previa en el papel ---------------- */
+
+type Doc = "contado" | "plazos" | "recibo" | "cotizacion";
+const DOCS: [Doc, string][] = [["contado", "Factura de contado"], ["plazos", "Factura a plazos"], ["recibo", "Recibo de pago"], ["cotizacion", "Cotización"]];
+const mmPx = 96 / 25.4;
+const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const Fila = ({ a, b, fuerte }: { a: ReactNode; b?: ReactNode; fuerte?: boolean }) => (
+  <div className="vt-fila" style={fuerte ? { fontWeight: 800, fontSize: "1.2em" } : undefined}><span>{a}</span><span>{b}</span></div>
+);
+
+/**
+ * Cómo sale en la impresora: la hoja (o el rollo) a escala, con sus márgenes y el contenido en su ancho real, con datos de muestra
+ * de una mueblería. En las hojas, una raya roja marca dónde empieza la siguiente si el documento es largo. Se puede imprimir de prueba.
+ */
+function VistaPapel({ f, m }: { f: FormatoTicket; m: Marca }) {
+  const [doc, setDoc] = useState<Doc>("contado");
+  const caja = useRef<HTMLDivElement>(null);
+  const [ancho, setAncho] = useState(440);
+  useLayoutEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setAncho(el.clientWidth));
+    ro.observe(el);
+    setAncho(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const med = medidasTicket(f);
+  const pag = paginaTicket(f);
+  const [pw, ph] = pag.size.split(" ");
+  const anchoMm = parseFloat(pw!);
+  const altoMm = ph === "auto" ? null : parseFloat(ph!);
+  const [mv, mh = mv] = pag.margen.split(" ").map((x) => parseFloat(x) || 0);
+  const escala = Math.min(1, (ancho - 4) / (anchoMm * mmPx));
+  const papel = PAPELES_TICKET.find((p) => p.id === f.papel)?.nombre ?? f.papel;
+  const tamano = altoMm ? `${(anchoMm / 25.4).toFixed(1).replace(".0", "")} × ${(altoMm / 25.4).toFixed(1).replace(".0", "")} pulg.` : `rollo de ${anchoMm} mm`;
+  const hoja = !!altoMm;
+  const imprimir = () => window.print();
+
+  const encabezado = (
+    <div className="vt-centro">
+      {m.logo && m.logoEnTicket && <img src={m.logo} alt="" style={{ maxWidth: med.logoAncho, maxHeight: med.logoAlto }} />}
+      <b style={{ fontSize: "1.25em" }}>{m.nombre}</b>
+      {f.mostrarSucursal && <div>Sucursal Principal</div>}
+      {f.mostrarRnc && <div>RNC 1-31-00000-0</div>}
+      {f.mostrarDireccion && <div>Av. Duarte #100, Santo Domingo</div>}
+      {f.mostrarTelefono && <div>Tel. 809-555-0100</div>}
+      {f.encabezadoExtra.split("\n").filter((l) => l.trim()).map((l, i) => <div key={i}>{l}</div>)}
+    </div>
+  );
+  const cliente = f.mostrarCliente && <><Fila a="Cliente" b="Juan Pérez Santos" /><Fila a="RNC/Cédula" b="001-0000000-1" /></>;
+  const lineas = (xs: [string, number, number][]) => xs.map(([d, c, p]) => (
+    <div key={d}><div>{d}</div><Fila a={`${c} × ${n2(p)}`} b={n2(c * p)} /></div>
+  ));
+  const pie = (
+    <div className="vt-centro">
+      {f.pie && <div style={{ marginTop: 6 }}>{f.pie}</div>}
+      {f.pieExtra && <div style={{ marginTop: 4, fontSize: ".92em" }}>{f.pieExtra}</div>}
+    </div>
+  );
+  const fiscal = (
+    <div className="vt-centro">
+      {f.mostrarQr && <div className="vt-qr">QR</div>}
+      <div>Código de seguridad: <b>A1B2C3</b></div>
+      <div>Fecha de firma: 11/12/2026 10:42</div>
+    </div>
+  );
+  const venta = (items: [string, number, number][], descuento: number) => {
+    const sub = items.reduce((a, [, c, p]) => a + c * p, 0);
+    const itbis = Math.round((sub - descuento) * 18 / 118 * 100) / 100;
+    return { sub, itbis, total: sub - descuento };
+  };
+
+  let cuerpo: ReactNode;
+  if (doc === "contado" || doc === "plazos") {
+    const items: [string, number, number][] = doc === "contado"
+      ? [["Juego de sala 3-2-1 Toscana", 1, 72240], ["Mesa de centro Nogal", 1, 6995], ["Flete a domicilio", 1, 1500]]
+      : [["Nevera 18 pies no frost NF-18 · Serie FM18-00427", 1, 47995], ["Armado e instalación", 1, 800]];
+    const descuento = doc === "contado" ? 2000 : 0;
+    const t = venta(items, descuento);
+    cuerpo = (
+      <>
+        <div className="vt-centro"><b>Factura de Consumo Electrónica</b></div>
+        <Fila a="e-NCF" b={<b>E320000001024</b>} />
+        <Fila a="Fecha" b="11/12/2026 10:42" />
+        <Fila a="Caja 1 · #1024" b={f.mostrarCajero ? "María" : ""} />
+        {cliente}
+        <div className="vt-linea" />
+        {lineas(items)}
+        <div className="vt-linea" />
+        <Fila a="Subtotal" b={n2(t.sub)} />
+        {descuento > 0 && f.mostrarAhorro && <Fila a="Usted ahorró" b={n2(descuento)} />}
+        <Fila a="ITBIS incluido" b={n2(t.itbis)} />
+        <Fila a="TOTAL" b={n2(t.total)} fuerte />
+        {doc === "contado" ? <><Fila a="Efectivo" b={n2(85000)} /><Fila a="Cambio" b={n2(85000 - t.total)} /></> : (
+          <>
+            <Fila a="Efectivo (inicial)" b={n2(12000)} />
+            <div className="vt-linea" />
+            <div className="vt-centro"><b>VENTA A PLAZOS · 6 meses</b></div>
+            <Fila a="Inicial pagada (REC-S01-000124)" b={n2(12000)} />
+            <Fila a="Financiado" b={n2(t.total - 12000)} />
+            <Fila a="Interés 12 %" b={n2(Math.round((t.total - 12000) * 0.12 * 100) / 100)} />
+            <Fila a="A pagar en 6 cuotas" b={n2(Math.round((t.total - 12000) * 1.12 * 100) / 100)} fuerte />
+            {[1, 2, 3, 4, 5, 6].map((q) => <div key={q}><Fila a={`Cuota ${q} · 11/${String(q).padStart(2, "0")}/2027`} b={n2(Math.round((t.total - 12000) * 1.12 / 6 * 100) / 100)} /></div>)}
+            <div style={{ marginTop: 4, fontSize: ".92em" }}>Garante: Pedro Martínez · 001-0000000-9</div>
+          </>
+        )}
+        <div className="vt-linea" />
+        {fiscal}
+        {pie}
+      </>
+    );
+  } else if (doc === "recibo") {
+    cuerpo = (
+      <>
+        <div className="vt-centro"><b>RECIBO DE PAGO</b><div>No. REC-S01-000123</div></div>
+        <Fila a="Fecha" b="11/12/2026 10:42" />
+        <Fila a="Cliente" b="Juan Pérez Santos" />
+        <Fila a="Documento" b="001-0000000-1" />
+        <Fila a="Contrato" b="CON-0012" />
+        <Fila a="Incluye mora" b={n2(405)} />
+        <div className="vt-linea" />
+        <div className="vt-centro"><b>FACTURAS AFECTADAS</b></div>
+        <Fila a="E320000000980 (queda 16,200.00)" b={n2(8505)} />
+        <div className="vt-linea" />
+        <Fila a="Saldo anterior" b={n2(38855)} />
+        <Fila a="ABONO" b={n2(8505)} fuerte />
+        <Fila a="Saldo pendiente" b={n2(30350)} />
+        <div className="vt-linea" />
+        <Fila a="Tarjeta 482913" b={n2(5000)} />
+        <Fila a="Efectivo" b={n2(3505)} />
+        {f.mostrarCajero && <Fila a="Cajero" b="María" />}
+        <div className="vt-centro" style={{ marginTop: 6 }}>Documento no fiscal · Gracias por su pago</div>
+      </>
+    );
+  } else {
+    const items: [string, number, number][] = [["Juego de comedor Roma (mesa + 6 sillas)", 1, 44995], ["Colchón ortopédico queen", 1, 21995], ["Flete a domicilio", 1, 1500]];
+    const t = venta(items, 0);
+    cuerpo = (
+      <>
+        <div className="vt-centro"><b>COTIZACIÓN</b><div>Documento no fiscal · no válido como factura</div></div>
+        <Fila a="Fecha" b="11/12/2026" />
+        <Fila a="Válida hasta" b="18/12/2026" />
+        {cliente}
+        <div className="vt-linea" />
+        {lineas(items)}
+        <div className="vt-linea" />
+        <Fila a="ITBIS incluido" b={n2(t.itbis)} />
+        <Fila a="TOTAL" b={n2(t.total)} fuerte />
+        <Fila a="A plazos: 6 cuotas de" b={n2(Math.round(t.total * 0.8 * 1.12 / 6 * 100) / 100)} />
+        <div className="vt-centro" style={{ marginTop: 6 }}>Precios sujetos a existencia y a cambio después de la fecha de validez.</div>
+      </>
+    );
+  }
+
+  return (
+    <div className="panel vp-panel" style={{ position: "sticky", top: 76 }}>
+      <style>{`@media print {
+        @page { size: ${pag.size}; margin: ${pag.margen}; }
+        body * { visibility: hidden !important; }
+        .vp-hoja, .vp-hoja * { visibility: visible !important; }
+        .vp-escala { zoom: 1 !important; }
+        .vp-hoja { position: fixed !important; left: 0; top: 0; padding: 0 !important; box-shadow: none !important; background: #fff !important; min-height: 0 !important; width: auto !important; }
+      }`}</style>
+      <div className="fila-acciones" style={{ justifyContent: "space-between", alignItems: "baseline", marginTop: 0 }}>
+        <h3 style={{ margin: 0 }}>Vista previa</h3>
+        <button className="boton chico" onClick={imprimir} title="Imprime esta muestra con la impresora que elija">Imprimir prueba</button>
+      </div>
+      <p className="suave pequeno" style={{ margin: "4px 0 8px" }}>{papel} · {tamano}{hoja ? `, márgenes de ${mv} mm` : ""} · así sale en la impresora, con datos de muestra.</p>
+      <div className="vp-docs">
+        {DOCS.map(([id, t]) => <button key={id} className={"chip" + (doc === id ? " activo" : "")} onClick={() => setDoc(id)}>{t}</button>)}
+      </div>
+      <div ref={caja} className="vp-mesa">
+        <div className="vp-escala" style={{ zoom: escala }}>
+          <div className={"vp-hoja" + (hoja ? " es-hoja" : " es-rollo")}
+            style={{ width: `${anchoMm}mm`, minHeight: altoMm ? `${altoMm}mm` : undefined, padding: hoja ? `${mv}mm ${mh}mm` : "3mm 0",
+              ...(altoMm ? { backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent calc(${altoMm}mm - 1px), #e53935 calc(${altoMm}mm - 1px), #e53935 ${altoMm}mm)` } : {}) }}>
+            <div className={"vista-ticket" + (esMatricial(f) ? " vt-matricial" : "")} style={{ width: med.ancho, fontSize: med.letra, margin: hoja ? 0 : "0 auto", padding: 0, boxShadow: "none" }}>
+              {encabezado}
+              <div className="vt-linea" />
+              {cuerpo}
+            </div>
+          </div>
+        </div>
+      </div>
+      {hoja && <p className="suave pequeno" style={{ marginBottom: 0 }}>La raya roja marca dónde termina la hoja: lo que pase de ahí sale en la siguiente.</p>}
+      {!hoja && <p className="suave pequeno" style={{ marginBottom: 0 }}>En rollo, el papel se corta justo debajo del último renglón.</p>}
+    </div>
   );
 }
