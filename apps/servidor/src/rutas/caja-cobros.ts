@@ -208,14 +208,23 @@ export async function rutasCajaCobros(app: FastifyInstance) {
   app.post("/cajas/:cajaId/apartados/:id/abonos", async (req, rep) => {
     const { cajaId, id } = z.object({ cajaId: uuid, id: uuid }).parse(req.params);
     const b = z.object({
-      usuarioId: uuid, monto: z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido"), formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA"]),
+      usuarioId: uuid, monto: z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido"), formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA", "MIXTO"]),
       referencia: z.string().trim().max(40).optional(), recibido: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+      pagos: z.array(z.object({ formaPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA"]), monto: z.string().regex(/^\d+(\.\d{1,2})?$/, "Monto inválido"),
+        referencia: z.string().trim().max(40).optional() })).min(2).max(3).optional(),
     }).parse(req.body);
     const s = sesionCaja(req);
     if (!tienePermiso(s.p, "cxc.abono")) throw new ErrorNegocio("Su usuario no puede cobrar abonos", 403);
-    if (b.formaPago === "TARJETA" && !/^[A-Za-z0-9-]{4,}$/.test(b.referencia ?? "")) throw new ErrorNegocio("Escriba el número de aprobación de la tarjeta");
     const valor = new Decimal(b.monto);
-    if (b.formaPago === "EFECTIVO" && b.recibido && new Decimal(b.recibido).lt(valor)) throw new ErrorNegocio("Lo recibido es menos que el abono");
+    const formas = b.formaPago === "MIXTO" ? (b.pagos ?? []) : [{ formaPago: b.formaPago, monto: b.monto, referencia: b.referencia }];
+    if (b.formaPago === "MIXTO") {
+      if (formas.length < 2) throw new ErrorNegocio("En un pago mixto indique lo que se paga con cada forma");
+      if (new Set(formas.map((f) => f.formaPago)).size !== formas.length) throw new ErrorNegocio("No repita la misma forma de pago");
+      if (!formas.reduce((a, f) => a.plus(f.monto), new Decimal(0)).eq(valor) || formas.some((f) => new Decimal(f.monto).lte(0))) throw new ErrorNegocio("Las partes del pago mixto no suman el monto");
+    }
+    if (formas.some((f) => f.formaPago === "TARJETA" && !/^[A-Za-z0-9-]{4,}$/.test(f.referencia ?? ""))) throw new ErrorNegocio("Escriba el número de aprobación de la tarjeta");
+    const efectivo = formas.find((f) => f.formaPago === "EFECTIVO");
+    if (efectivo && b.recibido && new Decimal(b.recibido).lt(efectivo.monto)) throw new ErrorNegocio("Lo recibido es menos que lo que se paga en efectivo");
     const ctx = await contextoCaja(cajaId);
     const res = await enTransaccion(async (c) => {
       const t = await c.query<{ id: string }>("SELECT id FROM turnos WHERE caja_id = $1 AND estado = 'ABIERTO'", [cajaId]);
@@ -230,23 +239,33 @@ export async function rutasCajaCobros(app: FastifyInstance) {
       const saldo = new Decimal(saldoApartado(a.total, a.pagado));
       if (valor.lte(0) || valor.gt(saldo)) throw new ErrorNegocio(`El abono debe ser mayor que cero y no pasar de lo que falta (RD$ ${saldo.toFixed(2)})`);
       const concepto = `Abono al apartado ${codigoApartado(a.numero)}`;
+      const nombreForma: Record<string, string> = { EFECTIVO: "Efectivo", TARJETA: "Tarjeta", TRANSFERENCIA: "Transferencia" };
+      const referencia = formas.length > 1
+        ? formas.filter((f) => f.referencia).map((f) => `${nombreForma[f.formaPago]} ${f.referencia}`).join(" · ").slice(0, 60) || null
+        : (b.referencia ?? null);
       const rec = await emitirRecibo(c, {
-        sucursalId: ctx.sucursalId, tipo: "APARTADO", clienteId: a.cliente_id, monto: valor, formaPago: b.formaPago, referencia: b.referencia ?? null,
+        sucursalId: ctx.sucursalId, tipo: "APARTADO", clienteId: a.cliente_id, monto: valor, formaPago: b.formaPago, referencia,
         saldoAnterior: saldo, saldoNuevo: saldo.minus(valor), usuarioId: b.usuarioId, turnoId, aplicaciones: [{ concepto, aplicado: valor.toFixed(2) }],
       });
-      await c.query("INSERT INTO apartados_pagos (id, apartado_id, tipo, monto, forma_pago, referencia, recibo_id, usuario_id) VALUES ($1,$2,'ABONO',$3,$4,$5,$6,$7)",
-        [uuidv7(), id, valor.toFixed(2), b.formaPago, b.referencia ?? null, rec.id, b.usuarioId]);
+      const movIds: string[] = [];
+      for (const f of formas) {
+        const parte = new Decimal(f.monto).toFixed(2);
+        await c.query("INSERT INTO apartados_pagos (id, apartado_id, tipo, monto, forma_pago, referencia, recibo_id, usuario_id) VALUES ($1,$2,'ABONO',$3,$4,$5,$6,$7)",
+          [uuidv7(), id, parte, f.formaPago, f.referencia ?? null, rec.id, b.usuarioId]);
+        const movId = uuidv7();
+        await c.query(
+          `INSERT INTO movimientos_caja (id, sucursal_id, turno_id, tipo, monto, concepto, usuario_id, forma_pago, referencia, cliente_id)
+           VALUES ($1,$2,$3,'ABONO_CLIENTE',$4,$5,$6,$7,$8,$9)`,
+          [movId, ctx.sucursalId, turnoId, parte, concepto, b.usuarioId, f.formaPago, f.referencia ?? null, a.cliente_id]);
+        movIds.push(movId);
+      }
       await c.query("UPDATE apartados SET pagado = pagado + $2 WHERE id = $1", [id, valor.toFixed(2)]);
-      const movId = uuidv7();
-      await c.query(
-        `INSERT INTO movimientos_caja (id, sucursal_id, turno_id, tipo, monto, concepto, usuario_id, forma_pago, referencia, cliente_id)
-         VALUES ($1,$2,$3,'ABONO_CLIENTE',$4,$5,$6,$7,$8,$9)`,
-        [movId, ctx.sucursalId, turnoId, valor.toFixed(2), concepto, b.usuarioId, b.formaPago, b.referencia ?? null, a.cliente_id]);
-      await encolarFilas(c, "movimientos_caja", [movId]);
+      await encolarFilas(c, "movimientos_caja", movIds);
       return {
         recibo: rec.codigo, reciboId: rec.id, concepto, cliente: { nombre: a.nombre, documento: a.documento },
-        saldoAnterior: saldo.toFixed(2), abono: valor.toFixed(2), saldoNuevo: saldo.minus(valor).toFixed(2), formaPago: b.formaPago, referencia: b.referencia ?? null,
-        cambio: b.formaPago === "EFECTIVO" && b.recibido ? new Decimal(b.recibido).minus(valor).toFixed(2) : "0.00", cajero: s.n, fecha: new Date().toISOString(),
+        saldoAnterior: saldo.toFixed(2), abono: valor.toFixed(2), saldoNuevo: saldo.minus(valor).toFixed(2), formaPago: b.formaPago, referencia,
+        pagos: formas.length > 1 ? formas.map((f) => ({ formaPago: f.formaPago, monto: new Decimal(f.monto).toFixed(2), referencia: f.referencia ?? null })) : undefined,
+        cambio: efectivo && b.recibido ? new Decimal(b.recibido).minus(efectivo.monto).toFixed(2) : "0.00", cajero: s.n, fecha: new Date().toISOString(),
         aplicaciones: [], completo: saldo.minus(valor).lte(0),
       };
     });

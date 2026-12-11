@@ -1064,4 +1064,22 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     expect(v.statusCode, v.body).toBeLessThan(300);
     expect((await q<{ estado: string }>("SELECT estado FROM apartados WHERE id = $1", [ap.id]))[0]!.estado).toBe("COMPLETADO");
   });
+
+  it("caja de cobros: abono mixto (tarjeta y efectivo) con un solo recibo y cada forma en el cuadre", async () => {
+    const { crearToken } = await import("./sesion.js");
+    const sesion = crearToken({ t: "caja", u: D.admin, e: D.empresa, c: D.caja1, n: "Administrador", p: ["*"] }, 1);
+    const abonar = (payload: object) => app.inject({ method: "POST", url: `/cajas/${D.caja1}/clientes/${cliente()}/abonos`, headers: { "x-sesion-caja": sesion },
+      payload: { usuarioId: D.admin, monto: "150.00", formaPago: "MIXTO", modo: "CUENTA", ...payload } });
+    expect((await abonar({ pagos: [{ formaPago: "TARJETA", monto: "100.00", referencia: "4321" }, { formaPago: "EFECTIVO", monto: "40.00" }] })).statusCode).toBe(400);
+    expect((await abonar({ pagos: [{ formaPago: "TARJETA", monto: "100.00" }, { formaPago: "EFECTIVO", monto: "50.00" }] })).statusCode).toBe(400);
+    const antes = ok(await pedir("GET", `/cajas/${D.caja1}/turno/resumen`));
+    const r = await abonar({ pagos: [{ formaPago: "TARJETA", monto: "100.00", referencia: "4321" }, { formaPago: "EFECTIVO", monto: "50.00" }], recibido: "100.00" });
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toMatchObject({ formaPago: "MIXTO", abono: "150.00", cambio: "50.00", referencia: "Tarjeta 4321" });
+    expect(r.json().pagos).toHaveLength(2);
+    const despues = ok(await pedir("GET", `/cajas/${D.caja1}/turno/resumen`));
+    expect(Number(despues.porForma.TARJETA) - Number(antes.porForma.TARJETA)).toBe(100);
+    expect(Number(despues.porForma.EFECTIVO) - Number(antes.porForma.EFECTIVO)).toBe(50);
+    expect(despues.abonos).toBe(antes.abonos + 2);
+  });
 });
