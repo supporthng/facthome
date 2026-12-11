@@ -104,6 +104,7 @@ export const PERMISOS: { id: string; grupo: "Caja" | "Administración"; nombre: 
   { id: "admin.bancos", grupo: "Administración", nombre: "Bancos: cuentas, saldos, depósitos, retiros y transferencias; crear y reponer la caja chica" },
   { id: "admin.cajachica", grupo: "Administración", nombre: "Caja chica: anotar gastos, arqueo y anular gastos sin reponer" },
   { id: "admin.contabilidad", grupo: "Administración", nombre: "Contabilidad: catálogo de cuentas, asientos y estados financieros" },
+  { id: "admin.crm", grupo: "Administración", nombre: "Interesados (CRM): registrar, dar seguimiento y ver el embudo de ventas" },
   { id: "admin.nomina", grupo: "Administración", nombre: "Recursos humanos: empleados, salarios y nómina" },
   { id: "admin.cobros", grupo: "Administración", nombre: "Cobros y mora: ver las cuentas de los clientes, cobrar abonos y dar seguimiento (sin anular, ajustar, cambiar planes ni recuperar mercancía)" },
   { id: "admin.clientes", grupo: "Administración", nombre: "Clientes y su nivel de precio" },
@@ -144,6 +145,7 @@ export function permisoDeRuta(metodo: string, ruta: string): string | null {
   if (/^\/central\/estadisticas(\/|$)/.test(ruta)) return "admin.reportes"; // las estadísticas muestran ventas y márgenes de todo el negocio
   if (/^\/central\/apartados(\/|$)/.test(ruta)) return "admin.apartados"; // también leer: muestra lo abonado por cada cliente
   if (/^\/central\/bancos(\/|$)/.test(ruta)) return "admin.bancos"; // saldos y movimientos de las cuentas de la empresa (también leer)
+  if (/^\/central\/crm(\/|$)/.test(ruta)) return "admin.crm"; // interesados y su seguimiento (también leer)
   if (/^\/central\/nomina(\/|$)/.test(ruta)) return "admin.nomina"; // empleados y salarios (también leer)
   if (/^\/central\/dgii(\/|$)/.test(ruta)) return "admin.fiscal"; // formatos 606, 607 y 608 (también leer)
   if (/^\/central\/contabilidad(\/|$)/.test(ruta)) return "admin.contabilidad"; // catálogo, asientos y estados (también leer)
