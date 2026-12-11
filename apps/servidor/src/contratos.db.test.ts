@@ -790,4 +790,20 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     const cargo = (await q<{ id: string }>("SELECT id FROM cxc_movimientos WHERE venta_id = $1 AND tipo = 'CARGO'", [venta1]))[0];
     if (cargo) expect(await asientoDe("CXC", cargo.id)).toBeNull();
   });
+
+  it("estados financieros: la balanza cuadra, el balance cuadra con el resultado y el estado de resultados suma bien", async () => {
+    const bz = ok(await pedir("GET", "/central/contabilidad/balanza?desde=2026-01-01&hasta=2099-12-31"));
+    expect(bz.cuentas.length).toBeGreaterThan(0);
+    expect(bz.totales.debe).toBe(bz.totales.haber);
+    expect(bz.totales.saldoDeudor).toBe(bz.totales.saldoAcreedor);
+    const er = ok(await pedir("GET", "/central/contabilidad/resultados?desde=2026-01-01&hasta=2099-12-31"));
+    expect(centavos(er.utilidad)).toBe(centavos(er.ingresos) - centavos(er.costos) - centavos(er.gastos));
+    expect(centavos(er.ingresos)).toBeGreaterThan(0);
+    const bg = ok(await pedir("GET", "/central/contabilidad/balance?hasta=2099-12-31"));
+    expect(bg.cuadra).toBe(true);
+    expect(bg.activos).toBe(bg.pasivoYCapital);
+    // el grupo de activos es la suma de sus cuentas de detalle
+    const raiz = bg.cuentas.find((c: { nivel: number; tipo: string }) => c.nivel === 1 && c.tipo === "ACTIVO");
+    expect(raiz.saldo).toBe(bg.activos);
+  });
 });
