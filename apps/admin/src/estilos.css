@@ -2035,7 +2035,7 @@ section.pn-tarjeta { margin-bottom: 14px; }
 }
 
 /* Entrada: lo que hay adentro, en el espacio entre el símbolo y la tarjeta */
-.entrar-casa-info { position: absolute; left: clamp(360px, 36vw, 620px); top: 50%; transform: translateY(-50%); width: min(440px, calc(100vw - clamp(360px, 36vw, 620px) - 560px));
+.entrar-casa-info { position: absolute; left: clamp(360px, 36vw, 620px); top: 50%; transform: translateY(-50%); width: min(440px, max(340px, calc(100vw - clamp(360px, 36vw, 620px) - 560px)));
   color: #dbe5f1; z-index: 1; }
 .entrar-casa-info small { display: block; color: #e9a23b; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
 .entrar-casa-info h2 { margin: 0 0 12px; color: #f3f6fa; font-size: clamp(26px, 2.4vw, 36px); line-height: 1.15; letter-spacing: -.02em; font-weight: 800; }
@@ -2046,4 +2046,5 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .entrar-casa-info li b { display: block; color: #f3f6fa; font-size: 15px; margin-bottom: 2px; }
 .entrar-casa-info li span { color: #a9bbd1; font-size: 14px; line-height: 1.45; }
 .entrar-casa-punto { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: #e9a23b; box-shadow: 0 0 0 4px color-mix(in srgb, #e9a23b 22%, transparent); }
-@media (max-width: 1180px) { .entrar-casa-info { display: none; } }
+/* Solo cuando cabe con holgura (unos 340 px entre el símbolo y la tarjeta); si no, la entrada queda como antes, sin apretar el texto */
+@media (max-width: 1440px) { .entrar-casa-info { display: none; } }

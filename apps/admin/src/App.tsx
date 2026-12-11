@@ -767,7 +767,7 @@ function Entrar({ error, onListo }: { error: string; onListo: (s: Sesion) => voi
             ["Ventas y crédito", "Contado, contratos de financiamiento y evaluación del cliente."],
             ["Cobranza", "Rutas, app del cobrador, mora y a quién cobrar primero."],
             ["Inventario y compras", "Existencias por sucursal, proveedores y cuentas por pagar."],
-            ["Contabilidad y nómina", "Asientos solos, estados financieros, 606, 607, 608 y nómina."],
+            ["Contabilidad y nómina", "Asientos automáticos, estados financieros, 606, 607, 608 y nómina."],
           ]).map(([t, d]) => (
             <li key={t}><span className="entrar-casa-punto" aria-hidden="true" /><div><b>{t}</b><span>{d}</span></div></li>
           ))}
