@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { EDICIONES, nombreEdicion } from "@facthome/compartido";
+import { EDICIONES, nombreEdicion, MODULOS_EXTRA, PLAN_BASICO, INCLUYE_BASICO } from "@facthome/compartido";
 import { api } from "../api";
 import { Aviso, Encabezado, Kpi, useDatos } from "../ui";
 
@@ -513,6 +513,11 @@ function Planes({ planes, recargar }: { planes: Plan[]; recargar: () => void }) 
           a un cliente se le puede poner un precio especial desde su ficha.
         </span>
         <span className="flex" />
+        {!planes.some((p) => p.modulos?.includes(PLAN_BASICO)) && (
+          <button className="boton" title="Una sucursal, dos cajas y lo esencial de la mueblería; solo falta ponerle el precio"
+            onClick={() => setEdit({ ...planVacio, nombre: "Mueblería Básico", codigo: "muebleria-basico", sucursalesIncluidas: 1, cajasPorSucursal: 2, modulos: [PLAN_BASICO], funciones: [...INCLUYE_BASICO],
+              descripcion: "Lo esencial de la mueblería: venta a plazos, cobro de cuotas en caja, inventario, entregas y lo fiscal", orden: planes.length + 1 })}>Preparar plan Básico de mueblería</button>
+        )}
         <button className="boton primario" onClick={() => setEdit({ ...planVacio, orden: planes.length + 1 })}>Nuevo plan</button>
       </div>
       {edit && (
@@ -527,6 +532,19 @@ function Planes({ planes, recargar }: { planes: Plan[]; recargar: () => void }) 
               <select value={edit.periodo} onChange={(e) => setEdit({ ...edit, periodo: e.target.value as "MENSUAL" | "ANUAL" })}><option value="ANUAL">Por año</option><option value="MENSUAL">Por mes</option></select></label>
             <label className="campo"><span>Sucursales incluidas por defecto</span><input type="number" min={1} value={edit.sucursalesIncluidas} onChange={(e) => setEdit({ ...edit, sucursalesIncluidas: Math.max(1, Number(e.target.value) || 1) })} /></label>
             <label className="campo"><span>Cajas de venta por sucursal</span><input type="number" min={1} value={edit.cajasPorSucursal ?? ""} placeholder="Sin límite" onChange={(e) => setEdit({ ...edit, cajasPorSucursal: Number(e.target.value) > 0 ? Math.floor(Number(e.target.value)) : null })} /></label>
+          </div>
+          <div className="campo"><span>Qué trae el sistema con este plan</span>
+            <label className="regla"><input type="radio" checked={!(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [] })} /> <b>Completo</b> · todas las pantallas</label>
+            <label className="regla"><input type="radio" checked={(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [PLAN_BASICO] })} /> <b>Básico</b> · lo esencial de la mueblería, más los módulos que marque:</label>
+            {(edit.modulos ?? []).includes(PLAN_BASICO) && (
+              <div style={{ paddingLeft: 24 }}>
+                {MODULOS_EXTRA.map((m) => {
+                  const on = (edit.modulos ?? []).includes(m.id);
+                  return <label key={m.id} className="regla"><input type="checkbox" checked={on} onChange={(e) => setEdit({ ...edit, modulos: e.target.checked ? [...(edit.modulos ?? []), m.id] : (edit.modulos ?? []).filter((x) => x !== m.id) })} /> {m.nombre} <span className="suave pequeno">· {m.descripcion}</span></label>;
+                })}
+                <small className="suave">Lo que no se marque no sale en el menú del cliente ni se puede usar. Los clientes con este plan lo reciben al renovar la licencia.</small>
+              </div>
+            )}
           </div>
           <label className="campo"><span>Descripción (la ve usted al elegir el plan)</span><input value={edit.descripcion ?? ""} onChange={(e) => setEdit({ ...edit, descripcion: e.target.value })} /></label>
           <label className="campo"><span>Comprobantes al mes (según el plan de facturación electrónica con MSeller)</span>

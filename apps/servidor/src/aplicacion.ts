@@ -20,7 +20,8 @@ import { rutasLectorFacturas } from "./lector/central.js";
 import { rutasComprasBorradores } from "./rutas/central-compras-borradores.js";
 import { rutasRespaldos, rutasRestaurarRespaldo } from "./respaldo/respaldo.js";
 import { rutasInicio } from "./rutas/inicio.js";
-import { rutasLicenciaCentral, rutasLicenciaSucursal } from "./licencia/cliente.js";
+import { rutasLicenciaCentral, rutasLicenciaSucursal, estadoLicencia } from "./licencia/cliente.js";
+import { moduloQueFalta } from "@facthome/compartido";
 import { rutasAltaLocal } from "./sync/alta.js";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
@@ -222,6 +223,9 @@ export async function crearApp() {
       if (p && !tienePermiso(s.p, p)) {
         return rep.code(403).send({ error: "Su usuario no tiene permiso para esta acción" });
       }
+      // Plan básico: lo de un módulo que la licencia no trae no se puede usar (ver compartido/planes.ts)
+      const falta = moduloQueFalta(ruta, (await estadoLicencia().catch(() => null))?.datos?.modulos);
+      if (falta) return rep.code(403).send({ error: `Su plan Básico no incluye «${falta.nombre}». Pídalo a su proveedor de FactHome.`, modulo: falta.id });
       // La empresa y el usuario salen de la sesión, nunca de lo que mande el navegador
       req.headers["x-empresa-id"] = s.e;
       req.headers["x-usuario-id"] = s.u;

@@ -415,6 +415,8 @@ export async function rutasLicenciaSucursal(app: FastifyInstance) {
   app.get("/licencia/estado", async () => publico(await estadoLicencia()));
   if (!syncActiva()) return; // tienda sola: usa la página completa (rutasLicenciaCentral)
   // Administración local: la licencia se ve, pero se activa y renueva en la nube
+  // Liviana, para el menú: qué módulos trae la licencia (plan básico)
+  app.get("/central/licencia/modulos", async () => ({ modulos: (await estadoLicencia().catch(() => null))?.datos?.modulos ?? [] }));
   app.get("/central/licencia", async () => {
     const f = await filaLicencia();
     const e = await estadoLicencia();
@@ -442,6 +444,8 @@ async function codigoConexion(slug: string): Promise<string | null> {
 
 /** Nube del cliente: página Administración › Licencia. */
 export async function rutasLicenciaCentral(app: FastifyInstance) {
+  // Liviana, para el menú: qué módulos trae la licencia (plan básico)
+  app.get("/central/licencia/modulos", async () => ({ modulos: (await estadoLicencia().catch(() => null))?.datos?.modulos ?? [] }));
   app.get("/central/licencia", async () => {
     const f = await filaLicencia();
     // Si toca, se renueva en segundo plano (no hace esperar a la pantalla)
