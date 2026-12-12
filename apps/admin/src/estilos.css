@@ -1751,7 +1751,7 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .nv-caja { grid-column: span 2; }
 .nv-dato { min-height: 38px; display: flex; align-items: center; padding: 0 10px; border-radius: 8px; background: var(--fondo); font-weight: 600; }
 .nv-seg { display: flex; border: 1px solid var(--borde-fuerte); border-radius: 8px; overflow: hidden; background: var(--panel); }
-.nv-seg button { flex: 1; min-height: 38px; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--suave); cursor: pointer; padding: 0 10px; }
+.nv-seg button { flex: 1 1 auto; white-space: nowrap; min-height: 38px; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--suave); cursor: pointer; padding: 0 10px; }
 .nv-seg button.on { background: var(--texto); color: var(--panel); }
 .nv-nota { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: var(--fondo); }
 .nv-nota.alerta { background: var(--alerta-suave); color: var(--texto); border: 1px solid color-mix(in srgb, var(--alerta) 35%, transparent); }
@@ -2078,3 +2078,7 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .nv-recuperar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .nv-atajos { margin: 6px 0 0; }
 .nv-atajos kbd { font-size: 11px; }
+
+/* Venta: «Contado · Crédito · Financiamiento» ocupa dos columnas para que se lea completo */
+.nv-cabecera .nv-condicion { grid-column: span 2; }
+@media (max-width: 520px) { .nv-seg button { font-size: 13px; padding: 0 6px; } }
