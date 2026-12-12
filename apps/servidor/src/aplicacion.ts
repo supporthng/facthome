@@ -223,9 +223,9 @@ export async function crearApp() {
       if (p && !tienePermiso(s.p, p)) {
         return rep.code(403).send({ error: "Su usuario no tiene permiso para esta acción" });
       }
-      // Plan básico: lo de un módulo que la licencia no trae no se puede usar (ver compartido/planes.ts)
+      // Plan básico: lo que viene en el plan siguiente no se puede usar (ver compartido/planes.ts)
       const falta = moduloQueFalta(ruta, (await estadoLicencia().catch(() => null))?.datos?.modulos);
-      if (falta) return rep.code(403).send({ error: `Su plan Básico no incluye «${falta.nombre}». Pídalo a su proveedor de FactHome.`, modulo: falta.id });
+      if (falta) return rep.code(403).send({ error: `«${falta.nombre}» no viene en el plan Básico: está en el plan siguiente. Pídalo a su proveedor de FactHome.`, modulo: falta.id });
       // La empresa y el usuario salen de la sesión, nunca de lo que mande el navegador
       req.headers["x-empresa-id"] = s.e;
       req.headers["x-usuario-id"] = s.u;

@@ -1,14 +1,15 @@
 /**
- * Plan básico y módulos que se venden aparte.
+ * Plan básico y lo que trae el plan siguiente.
  *
- * FactHome completo trae todo. El plan BÁSICO es para la mueblería pequeña (una sucursal): vender al contado, a
- * crédito y con financiamiento (contrato, inicial y cuotas), cobrar cuotas en la caja, inventario y compras, entregas,
- * lo fiscal (e-CF, NCF, 606/607/608) y los reportes. Lo demás son MÓDULOS que se agregan uno por uno.
+ * El plan BÁSICO es para la mueblería pequeña (una sucursal): vender al contado, a crédito y con financiamiento
+ * (contrato, inicial y cuotas), cobrar cuotas en la caja, inventario y compras, entregas, lo fiscal (e-CF, NCF,
+ * 606/607/608) y los reportes. Lo demás (agrupado aquí por áreas) viene en el plan siguiente, que trae todo:
+ * no se vende por separado.
  *
  * La licencia lo dice en su lista de módulos:
- *   - sin "BASICO" (las licencias de siempre, lista vacía) → sistema completo, no se esconde nada;
- *   - con "BASICO" → solo lo básico, más los módulos extra que también estén en la lista (p. ej. ["BASICO", "CRM"]).
- * En el plan básico, la administración esconde las pantallas de los módulos que no tiene y el servidor rechaza sus rutas.
+ *   - sin "BASICO" (el plan siguiente y las licencias de siempre, lista vacía) → sistema completo, no se esconde nada;
+ *   - con "BASICO" → solo lo básico.
+ * En el plan básico, la administración esconde las pantallas de esas áreas y el servidor rechaza sus rutas.
  */
 export const PLAN_BASICO = "BASICO";
 
@@ -115,6 +116,6 @@ export const moduloQueFalta = (ruta: string, modulos: readonly string[] | null |
   return m && !modulos!.includes(m.id) ? m : null;
 };
 
-/** Módulos extra que la licencia NO trae (para ofrecerlos en la pantalla de Licencia) */
+/** Áreas que la licencia NO trae y vienen en el plan siguiente (para la pantalla de Licencia) */
 export const modulosNoIncluidos = (modulos: readonly string[] | null | undefined): ModuloExtra[] =>
   esPlanBasico(modulos) ? MODULOS_EXTRA.filter((m) => !modulos!.includes(m.id)) : [];

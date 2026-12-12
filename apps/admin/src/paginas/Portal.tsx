@@ -534,16 +534,10 @@ function Planes({ planes, recargar }: { planes: Plan[]; recargar: () => void }) 
             <label className="campo"><span>Cajas de venta por sucursal</span><input type="number" min={1} value={edit.cajasPorSucursal ?? ""} placeholder="Sin límite" onChange={(e) => setEdit({ ...edit, cajasPorSucursal: Number(e.target.value) > 0 ? Math.floor(Number(e.target.value)) : null })} /></label>
           </div>
           <div className="campo"><span>Qué trae el sistema con este plan</span>
-            <label className="regla"><input type="radio" checked={!(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [] })} /> <b>Completo</b> · todas las pantallas</label>
-            <label className="regla"><input type="radio" checked={(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [PLAN_BASICO] })} /> <b>Básico</b> · lo esencial de la mueblería, más los módulos que marque:</label>
+            <label className="regla"><input type="radio" checked={!(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [] })} /> <b>Completo</b> · todas las pantallas (el plan siguiente)</label>
+            <label className="regla"><input type="radio" checked={(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [PLAN_BASICO] })} /> <b>Básico</b> · lo esencial de la mueblería</label>
             {(edit.modulos ?? []).includes(PLAN_BASICO) && (
-              <div style={{ paddingLeft: 24 }}>
-                {MODULOS_EXTRA.map((m) => {
-                  const on = (edit.modulos ?? []).includes(m.id);
-                  return <label key={m.id} className="regla"><input type="checkbox" checked={on} onChange={(e) => setEdit({ ...edit, modulos: e.target.checked ? [...(edit.modulos ?? []), m.id] : (edit.modulos ?? []).filter((x) => x !== m.id) })} /> {m.nombre} <span className="suave pequeno">· {m.descripcion}</span></label>;
-                })}
-                <small className="suave">Lo que no se marque no sale en el menú del cliente ni se puede usar. Los clientes con este plan lo reciben al renovar la licencia.</small>
-              </div>
+              <small className="suave" style={{ paddingLeft: 24 }}>No trae (viene en el plan siguiente): {MODULOS_EXTRA.map((m) => m.nombre).join(", ")}. Los clientes con este plan lo reciben al renovar la licencia.</small>
             )}
           </div>
           <label className="campo"><span>Descripción (la ve usted al elegir el plan)</span><input value={edit.descripcion ?? ""} onChange={(e) => setEdit({ ...edit, descripcion: e.target.value })} /></label>

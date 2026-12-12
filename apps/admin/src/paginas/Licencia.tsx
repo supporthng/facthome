@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { numeroLicencia, esPlanBasico, moduloExtra, modulosNoIncluidos } from "@facthome/compartido";
+import { numeroLicencia, esPlanBasico, modulosNoIncluidos } from "@facthome/compartido";
 import { api, puede } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
 import { useFuncionSeguridad } from "../seguridad";
@@ -67,14 +67,14 @@ export function Licencia() {
             <li><span className="suave">Sucursales activas</span><b>{d.sucursalesEnUso} de {d.sucursales ?? 2}</b></li>
             <li><span className="suave">Actualizaciones</span><b>{d.activada ? "Incluidas" : d.politica?.pruebaActualiza ? "Disponibles durante la prueba" : "Al activar la licencia"}</b></li>
             {esPlanBasico(d.modulos)
-              ? <li><span className="suave">Plan</span><b>Básico{d.modulos.filter((m) => moduloExtra(m)).length ? ` + ${d.modulos.map((m) => moduloExtra(m)?.nombre).filter(Boolean).join(", ")}` : ""}</b></li>
+              ? <li><span className="suave">Plan</span><b>Básico</b></li>
               : d.modulos.length > 0 && <li><span className="suave">Módulos</span><b>{d.modulos.join(", ")}</b></li>}
           </ul>
           {modulosNoIncluidos(d.modulos).length > 0 && (
             <details className="lic-modulos">
-              <summary>Módulos que puede agregar a su plan ({modulosNoIncluidos(d.modulos).length})</summary>
+              <summary>Lo que trae el plan siguiente</summary>
               <ul>{modulosNoIncluidos(d.modulos).map((m) => <li key={m.id}><b>{m.nombre}</b> · <span className="suave">{m.descripcion}</span></li>)}</ul>
-              <p className="suave pequeno" style={{ margin: 0 }}>Pídalos a su proveedor: aparecen en el menú en cuanto se agregan a la licencia.</p>
+              <p className="suave pequeno" style={{ margin: 0 }}>Para pasar al plan siguiente, hable con su proveedor: todo aparece en el menú en cuanto se cambia la licencia.</p>
             </details>
           )}
           {d.sucursales != null && d.sucursalesEnUso >= d.sucursales && (
