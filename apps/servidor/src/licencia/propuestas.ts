@@ -42,7 +42,7 @@ ${[...p.viñetas, "Manejar su negocio desde donde esté: revise su inventario y 
 📊 Presentación con planes y precios:
 {presentacion}
 
-🌐 Conozca nuestros demás productos (FumiPOS y Prezcio):
+🌐 Conozca nuestros demás productos (FactPOS, FactServi y Prezcio):
 ${WEB}
 
 Puede probarlo *gratis por 15 días*. ¿Le gustaría que coordinemos una demostración esta semana?
