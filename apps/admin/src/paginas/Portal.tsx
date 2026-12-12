@@ -514,9 +514,9 @@ function Planes({ planes, recargar }: { planes: Plan[]; recargar: () => void }) 
         </span>
         <span className="flex" />
         {!planes.some((p) => p.modulos?.includes(PLAN_BASICO)) && (
-          <button className="boton" title="Una sucursal, dos cajas y lo esencial de la mueblería; solo falta ponerle el precio"
+          <button className="boton" title="Solo la tienda principal, dos cajas y lo esencial de la mueblería; solo falta ponerle el precio"
             onClick={() => setEdit({ ...planVacio, nombre: "Mueblería Básico", codigo: "muebleria-basico", sucursalesIncluidas: 1, cajasPorSucursal: 2, modulos: [PLAN_BASICO], funciones: [...INCLUYE_BASICO],
-              descripcion: "Lo esencial de la mueblería: venta a plazos, cobro de cuotas en caja, inventario, entregas y lo fiscal", orden: planes.length + 1 })}>Preparar plan Básico de mueblería</button>
+              descripcion: "Solo la tienda principal, con lo esencial de la mueblería: venta a plazos, cobro de cuotas en caja, inventario, entregas y lo fiscal", orden: planes.length + 1 })}>Preparar plan Básico de mueblería</button>
         )}
         <button className="boton primario" onClick={() => setEdit({ ...planVacio, orden: planes.length + 1 })}>Nuevo plan</button>
       </div>
@@ -535,7 +535,7 @@ function Planes({ planes, recargar }: { planes: Plan[]; recargar: () => void }) 
           </div>
           <div className="campo"><span>Qué trae el sistema con este plan</span>
             <label className="regla"><input type="radio" checked={!(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [] })} /> <b>Completo</b> · todas las pantallas (el plan siguiente)</label>
-            <label className="regla"><input type="radio" checked={(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [PLAN_BASICO] })} /> <b>Básico</b> · lo esencial de la mueblería</label>
+            <label className="regla"><input type="radio" checked={(edit.modulos ?? []).includes(PLAN_BASICO)} onChange={() => setEdit({ ...edit, modulos: [PLAN_BASICO] })} /> <b>Básico</b> · solo la tienda principal y lo esencial de la mueblería</label>
             {(edit.modulos ?? []).includes(PLAN_BASICO) && (
               <small className="suave" style={{ paddingLeft: 24 }}>No trae (viene en el plan siguiente): {MODULOS_EXTRA.map((m) => m.nombre).join(", ")}. Los clientes con este plan lo reciben al renovar la licencia.</small>
             )}

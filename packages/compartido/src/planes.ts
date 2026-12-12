@@ -1,7 +1,7 @@
 /**
  * Plan básico y lo que trae el plan siguiente.
  *
- * El plan BÁSICO es para la mueblería pequeña (una sucursal): vender al contado, a crédito y con financiamiento
+ * El plan BÁSICO es para la mueblería pequeña: solo la tienda principal, sin sucursales (sucursal es cuando hay más de una tienda): vender al contado, a crédito y con financiamiento
  * (contrato, inicial y cuotas), cobrar cuotas en la caja, inventario y compras, entregas, lo fiscal (e-CF, NCF,
  * 606/607/608) y los reportes. Lo demás (agrupado aquí por áreas) viene en el plan siguiente, que trae todo:
  * no se vende por separado.
@@ -25,6 +25,12 @@ export interface ModuloExtra {
 }
 
 export const MODULOS_EXTRA: readonly ModuloExtra[] = [
+  {
+    id: "SUCURSALES", nombre: "Sucursales",
+    descripcion: "Más tiendas además de la principal, con traspasos de mercancía entre ellas",
+    secciones: [],
+    rutas: [],
+  },
   {
     id: "COBRANZA", nombre: "Cobranza en ruta",
     descripcion: "Centro de cobranzas, rutas de cobro y la aplicación del cobrador en la calle",
@@ -83,6 +89,7 @@ export const MODULOS_EXTRA: readonly ModuloExtra[] = [
 
 /** Lo que trae el plan básico, para el portal y la página de planes */
 export const INCLUYE_BASICO: readonly string[] = [
+  "Solo la tienda principal (las sucursales vienen en el plan siguiente)",
   "Venta al contado, a crédito y con financiamiento (contrato, inicial y cuotas)",
   "Planes de financiamiento, tabla de amortización, mora y estado de cuenta",
   "Caja de cobros: cuotas, abonos, apartados y pago mixto",
