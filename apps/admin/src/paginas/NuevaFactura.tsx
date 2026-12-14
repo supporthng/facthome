@@ -123,6 +123,9 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
   const [cobrando, setCobrando] = useState(false);
   const [abriendoTurno, setAbriendoTurno] = useState(false);
   const [inicial, setInicial] = useState("");
+  // La inicial se escribe en monto o en % de lo que se financia (en % el monto se recalcula si cambia la venta)
+  const [inicialEnPct, setInicialEnPct] = useState(false);
+  const [inicialPct, setInicialPct] = useState("");
   const [cliente, setCliente] = useState<ClienteB | null>(duplicarDe?.cliente ?? null);
   const [busca, setBusca] = useState("");
   const [encontrados, setEncontrados] = useState<ClienteB[]>([]);
@@ -321,12 +324,27 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
   }, [aPlazos, planVenta, cliente?.id, cot?.total, inicial, gNombre, gDoc, sinFinanciar.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const planSel = planesVenta.datos?.find((p) => p.id === planVenta);
   const inicialMinima = planSel && cot ? minimaDe(planSel, baseFin) : 0;
+  useEffect(() => {
+    if (!inicialEnPct) return;
+    const m = Math.round(baseFin * n(inicialPct)) / 100;
+    setInicial(inicialPct.trim() === "" ? "" : m.toFixed(2));
+  }, [inicialEnPct, inicialPct, baseFin]);
+  // Al elegir el plan, la inicial empieza en la mínima del plan (en el modo en que se esté escribiendo)
+  const ponerMinima = (p: { inicialMinPct: string; inicialTipo?: "PCT" | "FIJA"; inicialMinMonto?: string }) => {
+    if (inicialEnPct && p.inicialTipo !== "FIJA") setInicialPct(n(p.inicialMinPct) ? n(p.inicialMinPct).toString() : "");
+    else { setInicialEnPct(false); setInicial((minimaDe(p, baseFin) || "").toString()); }
+  };
+  const cambiarModoInicial = (pct: boolean) => {
+    if (pct === inicialEnPct) return;
+    if (pct) setInicialPct(baseFin > 0 && n(inicial) > 0 ? (Math.round((n(inicial) / baseFin) * 10000) / 100).toString() : "");
+    setInicialEnPct(pct);
+  };
   // Con un solo plan en el catálogo no hay nada que elegir: se deja puesto, con la inicial mínima, para vender en menos pasos
   useEffect(() => {
     const unico = planesVenta.datos?.length === 1 ? planesVenta.datos[0] : null;
     if (!aPlazos || !unico || planVenta) return;
     setPlanVenta(unico.id);
-    if (cot && !n(inicial)) setInicial((minimaDe(unico, baseFin) || "").toString());
+    if (cot && !n(inicial)) ponerMinima(unico);
   }, [aPlazos, planesVenta.datos, planVenta, cot?.total]); // eslint-disable-line react-hooks/exhaustive-deps
   // «Enviar a caja»: alguna caja de la sucursal tiene su turno abierto (cualquiera la cobra)
   const puedeEnviar = !!cajaSel && !!cajas.datos?.some((c) => c.sucursalId === cajaSel.sucursalId && c.tipo !== "FACTURACION");
@@ -437,7 +455,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
       void borrarBorrador();
       olvidarRecuperable(soloEnviar);
       setEnviada(`Venta #${r.numero} enviada a caja${cajaSel ? ` (${cajaSel.sucursal})` : ""}: la ven todas las cajas en «Por cobrar» y queda en la que la cobre${aPlazos ? `, que cobrará ${contado > 0 ? `${rd(pagaHoy)} (contado + inicial)` : `la inicial de ${rd(pagaHoy)}`}` : ""}.${entrega ? ` Al cobrarla, la entrega a domicilio queda programada para el ${fechaCorta(entrega.fecha)}.` : ""}`);
-      setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
+      setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setInicialPct(""); setGNombre(""); setGDoc(""); setGTel(""); setMotivoCredito(""); setPrev(null);
       setLineas([]); setCliente(null); setEntrega(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
       ventaId.current = crypto.randomUUID();
     } catch (e) {
@@ -552,7 +570,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
                 <>
                   {!cliente && <p className="suave pequeno">Elija primero el cliente: el crédito se registra a su nombre.</p>}
                   <label className="campo"><span>Plan</span>
-                    <select value={planVenta} onChange={(e) => { setPlanVenta(e.target.value); const p = planesVenta.datos?.find((x) => x.id === e.target.value); if (p && cot && !n(inicial)) setInicial((minimaDe(p, baseFin) || "").toString()); }}>
+                    <select value={planVenta} onChange={(e) => { setPlanVenta(e.target.value); const p = planesVenta.datos?.find((x) => x.id === e.target.value); if (p && cot && !n(inicial)) ponerMinima(p); }}>
                       <option value="">Elija el plan…</option>
                       {(planesVenta.datos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                     </select></label>
@@ -568,8 +586,19 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
                       {parcial && <span className="suave pequeno">Se financia {rd(baseFin)}; lo demás ({rd(contado)}) se paga hoy de contado junto con la inicial.</span>}
                     </div>
                   )}
-                  <label className="campo"><span>Inicial (RD$){planSel && inicialMinima > 0 ? ` · mínimo ${planSel.inicialTipo === "FIJA" ? "" : `${n(planSel.inicialMinPct)} % = `}${rd(inicialMinima)}` : ""}</span>
-                    <input className="numero" inputMode="decimal" value={inicial} onChange={(e) => setInicial(limpiar(e.target.value))} /></label>
+                  <div className="campo"><span>Inicial{planSel && inicialMinima > 0 ? ` · el plan pide ${planSel.inicialTipo === "FIJA" ? "" : `${n(planSel.inicialMinPct)} % = `}${rd(inicialMinima)}` : ""}</span>
+                    <div className="nv-inicial">
+                      <div className="nv-seg" role="group" aria-label="Inicial en monto o en porcentaje">
+                        <button type="button" className={!inicialEnPct ? "on" : ""} onClick={() => cambiarModoInicial(false)}>RD$</button>
+                        <button type="button" className={inicialEnPct ? "on" : ""} onClick={() => cambiarModoInicial(true)}>%</button>
+                      </div>
+                      {inicialEnPct
+                        ? <input className="numero" inputMode="decimal" value={inicialPct} placeholder="10" aria-label="Inicial en %" onChange={(e) => setInicialPct(limpiar(e.target.value))} />
+                        : <input className="numero" inputMode="decimal" value={inicial} aria-label="Inicial en RD$" onChange={(e) => setInicial(limpiar(e.target.value))} />}
+                      <span className="suave pequeno">{inicialEnPct ? `= ${rd(n(inicial))}` : baseFin > 0 && n(inicial) > 0 ? `= ${(Math.round((n(inicial) / baseFin) * 1000) / 10).toLocaleString("es-DO")} %` : ""}</span>
+                    </div>
+                    {planSel && n(inicial) > 0 && n(inicial) < inicialMinima && <small className="texto-aviso">Menor que la del plan: la venta necesita la aprobación de un supervisor.</small>}
+                  </div>
                   <h4 style={{ margin: "8px 0 2px" }}>Garante</h4>
                   <label className="campo"><span>Nombre</span><input value={gNombre} maxLength={120} onChange={(e) => setGNombre(e.target.value)} /></label>
                   <label className="campo"><span>Cédula del garante</span><input value={gDoc} inputMode="numeric" maxLength={13} placeholder="000-0000000-0" onChange={(e) => setGDoc(e.target.value)} /></label>
@@ -633,7 +662,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
     olvidarRecuperable(soloEnviar);
     if (!soloEnviar) { onCerrar(); return; }
     setLineas([]); setCliente(null); setEntrega(null); setNotas(""); setMotivo(""); setMotivoPrecio(""); setDescGen(""); setCot(null);
-    setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setPrev(null);
+    setAPlazos(false); setCondicion("CONTADO"); setPlanVenta(""); setInicial(""); setInicialPct(""); setPrev(null);
   };
   const hayPlanes = (planesVenta.datos?.length ?? 0) > 0;
   const docCliente = cliente ? `${cliente.tipoDocumento === "RNC" ? "RNC" : "Cédula"} ${cliente.documento ?? "—"}` : "";

@@ -1239,4 +1239,18 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     ok(await pedir("POST", `/central/cxc/registros/${c.id}/quitar`, { motivo: "Número equivocado" }));
     expect((await pedir("POST", `/central/cxc/registros/${c.id}/quitar`, { motivo: "Otra vez" })).estado).toBe(404);
   });
+
+  it("la inicial se ajusta en la venta: menor que la del plan es una excepción del supervisor, no un rechazo", async () => {
+    const items = [{ presentacionId: sofa, cantidad: "1" }];
+    const cot = ok(await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, clienteId: cliente(), items }));
+    const diez = (Math.round(Number(cot.total) * 10) / 100).toFixed(2); // 10 % de inicial en el plan de 6 meses, que pide 20 %
+    const ev = ok(await pedir("POST", "/central/por-cobrar/plazos/previsualizar", { clienteId: cliente(), total: cot.total,
+      financiamiento: { planId: plan6, inicial: diez, garante: { nombre: "Pedro Garante", documento: "00100000009" } } }));
+    expect(ev.inicialFinanciado).toBe(diez);
+    expect(ev.excepciones.some((x: string) => /^Inicial menor que la del plan «6 meses» \(20 % = RD\$ [\d.]+\)$/.test(x))).toBe(true);
+    expect(ev.puedeAprobar).toBe(true);
+    // sin inicial sigue sin poderse
+    expect((await pedir("POST", "/central/por-cobrar/plazos/previsualizar", { clienteId: cliente(), total: cot.total,
+      financiamiento: { planId: plan6, inicial: "0", garante: { nombre: "Pedro Garante", documento: "00100000009" } } })).estado).toBe(400);
+  });
 });
