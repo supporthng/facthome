@@ -52,7 +52,8 @@ export interface EvaluacionCredito {
   excepciones: string[];
 }
 
-/** Valida el plan y los requisitos del crédito. Los errores de plan (monto, inicial) son definitivos; los del cliente son «excepciones». */
+/** Valida el plan y los requisitos del crédito. Los errores de plan (monto mínimo, inicial en cero o que cubre todo) son
+ *  definitivos; una inicial menor que la del plan y lo del cliente son «excepciones» que aprueba un supervisor. */
 /** Lo que se financia de la venta: todo, o solo las líneas elegidas (lo demás va de contado) */
 export function partirFinanciado(total: Decimal.Value, lineas: LineaVenta[] | undefined, elegidas: number[] | undefined) {
   if (!elegidas?.length) return { base: new Decimal(total), contado: new Decimal(0), productos: null as ProductoFinanciado[] | null };
@@ -81,9 +82,10 @@ export async function evaluarFinanciamiento(c: Db, p: { empresaId: string; clien
   if (inicial.gte(base)) throw new ErrorNegocio("La inicial debe ser menor que lo que se financia: no queda nada en cuotas");
   // Inicial mínima del plan: un % de lo que se financia, o un monto fijo
   const minimaInicial = plan.inicial_tipo === "FIJA" ? new Decimal(plan.inicial_min_monto) : base.mul(plan.inicial_min_pct).div(100).toDecimalPlaces(2, Decimal.ROUND_UP);
-  if (inicial.lt(minimaInicial)) throw new ErrorNegocio(plan.inicial_tipo === "FIJA"
-    ? `El plan «${plan.nombre}» pide una inicial de al menos RD$ ${minimaInicial.toFixed(2)}`
-    : `El plan «${plan.nombre}» pide una inicial de al menos ${plan.inicial_min_pct} % (RD$ ${minimaInicial.toFixed(2)})`);
+  // La inicial se ajusta en cada venta: si queda por debajo de la del plan, es una excepción que aprueba un supervisor
+  const inicialBaja = inicial.lt(minimaInicial)
+    ? `Inicial menor que la del plan «${plan.nombre}» (${plan.inicial_tipo === "FIJA" ? "" : `${new Decimal(plan.inicial_min_pct).toString()} % = `}RD$ ${minimaInicial.toFixed(2)})`
+    : null;
   const financiado = base.minus(inicial);
   if (financiado.lt(plan.monto_minimo)) throw new ErrorNegocio(`El plan «${plan.nombre}» financia desde RD$ ${new Decimal(plan.monto_minimo).toFixed(2)}`);
 
@@ -94,7 +96,7 @@ export async function evaluarFinanciamiento(c: Db, p: { empresaId: string; clien
        FROM clientes c WHERE c.id = $1 AND c.empresa_id = $2`, [p.clienteId, p.empresaId])).rows[0];
   if (!cl) throw new ErrorNegocio("Cliente no encontrado", 404);
 
-  const excepciones: string[] = [];
+  const excepciones: string[] = inicialBaja ? [inicialBaja] : [];
   if (!(cl.tipo_documento === "CEDULA" && cl.documento && cedulaValida(cl.documento))) excepciones.push("Falta la cédula del cliente (o no es válida)");
   const g = p.f.garante;
   if (!g || g.nombre.length < 3) excepciones.push("Falta el nombre del garante");

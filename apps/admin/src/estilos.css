@@ -2079,6 +2079,12 @@ section.pn-tarjeta { margin-bottom: 14px; }
 .nv-atajos { margin: 6px 0 0; }
 .nv-atajos kbd { font-size: 11px; }
 
+/* Venta: inicial en monto o en % */
+.nv-inicial { display: flex; align-items: center; gap: 8px; }
+.nv-inicial .nv-seg { flex: 0 0 auto; }
+.nv-inicial .nv-seg button { min-width: 44px; }
+.nv-inicial input { flex: 1; min-width: 0; }
+
 /* Venta: «Contado · Crédito · Financiamiento» ocupa dos columnas para que se lea completo */
 .nv-cabecera .nv-condicion { grid-column: span 2; }
 @media (max-width: 520px) { .nv-seg button { font-size: 13px; padding: 0 6px; } }
