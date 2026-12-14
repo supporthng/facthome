@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { numeroLicencia } from "@facthome/compartido";
+import { numeroLicencia, esPlanBasico, modulosNoIncluidos } from "@facthome/compartido";
 import { api, puede } from "../api";
 import { Aviso, Encabezado, useDatos } from "../ui";
 import { useFuncionSeguridad } from "../seguridad";
@@ -64,11 +64,22 @@ export function Licencia() {
           <Vigencia d={d} />
           <ul className="lic-lista">
             <li><span className="suave">{d.vence ? "Vence" : "La prueba termina"}</span><b>{d.vence ? fecha(d.vence) : `en ${Math.max(d.dias, 0)} día(s)`}</b></li>
-            <li><span className="suave">Sucursales activas</span><b>{d.sucursalesEnUso} de {d.sucursales ?? 2}</b></li>
+            {esPlanBasico(d.modulos) && (d.sucursales ?? 1) <= 1
+              ? <li><span className="suave">Tiendas</span><b>Solo la principal</b></li>
+              : <li><span className="suave">Tiendas activas</span><b>{d.sucursalesEnUso} de {d.sucursales ?? 2} (la principal y {Math.max((d.sucursales ?? 2) - 1, 0)} sucursal{(d.sucursales ?? 2) - 1 === 1 ? "" : "es"})</b></li>}
             <li><span className="suave">Actualizaciones</span><b>{d.activada ? "Incluidas" : d.politica?.pruebaActualiza ? "Disponibles durante la prueba" : "Al activar la licencia"}</b></li>
-            {d.modulos.length > 0 && <li><span className="suave">Módulos</span><b>{d.modulos.join(", ")}</b></li>}
+            {esPlanBasico(d.modulos)
+              ? <li><span className="suave">Plan</span><b>Básico</b></li>
+              : d.modulos.length > 0 && <li><span className="suave">Módulos</span><b>{d.modulos.join(", ")}</b></li>}
           </ul>
-          {d.sucursales != null && d.sucursalesEnUso >= d.sucursales && (
+          {modulosNoIncluidos(d.modulos).length > 0 && (
+            <details className="lic-modulos">
+              <summary>Lo que trae el plan siguiente</summary>
+              <ul>{modulosNoIncluidos(d.modulos).map((m) => <li key={m.id}><b>{m.nombre}</b> · <span className="suave">{m.descripcion}</span></li>)}</ul>
+              <p className="suave pequeno" style={{ margin: 0 }}>Para pasar al plan siguiente, hable con su proveedor: todo aparece en el menú en cuanto se cambia la licencia.</p>
+            </details>
+          )}
+          {d.sucursales != null && d.sucursalesEnUso >= d.sucursales && !(esPlanBasico(d.modulos) && d.sucursales <= 1) && (
             <p className="texto-aviso pequeno" style={{ margin: 0 }}>Usa todas sus sucursales: para abrir otra tienda, amplíe la licencia con su proveedor.</p>
           )}
         </div>
