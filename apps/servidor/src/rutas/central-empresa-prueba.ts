@@ -3,12 +3,14 @@ import { pool, enTransaccion, ErrorNegocio } from "../db.js";
 import { config } from "../config.js";
 import { DEMO, cargarDemostracion } from "../semilla.js";
 import { cargarHistoriaPrueba } from "./datos-prueba.js";
+import { borrarEmpresaCompleta } from "../borrar-empresa.js";
 
 /**
  * Empresa de prueba: «Mueblería Demo», con sus sucursales, cajas, usuarios, productos, clientes, planes de financiamiento,
  * facturación electrónica simulada y una historia de tienda que ya trabaja: contratos al día y atrasados, cobrador, ventas por
  * cobrar, apartados e interesados (datos inventados). Al volver a encenderla, la historia se agrega si le faltaba. Es una empresa aparte de la real: sus ventas y movimientos no se mezclan.
- * Se entra con su propio usuario (admin / admin1234) y, en la caja, con los PIN de prueba. Se puede apagar y volver a encender.
+ * Se entra con su propio usuario (admin / admin1234) y, en la caja, con los PIN de prueba. Se puede apagar y volver a encender,
+ * o borrar del todo cuando ya no hace falta (para empezar solo con los datos reales); se puede volver a crear.
  * Crearla o apagarla pide el permiso de administrador completo («*», el que corresponde por defecto a lo que no tiene permiso propio).
  */
 export async function rutasCentralEmpresaPrueba(app: FastifyInstance) {
@@ -37,5 +39,13 @@ export async function rutasCentralEmpresaPrueba(app: FastifyInstance) {
     const r = await pool.query("UPDATE empresas SET activo = false WHERE id = $1 AND activo", [DEMO.empresa]);
     if (!r.rowCount) throw new ErrorNegocio("La empresa de prueba no está encendida", 404);
     return { ok: true };
+  });
+
+  /** Borrar la empresa de prueba con todos sus datos (ventas, contratos, clientes, productos, usuarios…). La real no se toca. */
+  app.post("/central/empresa-prueba/borrar", async (req) => {
+    if (req.headers["x-empresa-id"] === DEMO.empresa) throw new ErrorNegocio("Para borrar la empresa de prueba, entre con su empresa real.");
+    if (!(await estado())) throw new ErrorNegocio("No hay empresa de prueba que borrar", 404);
+    const r = await enTransaccion((c) => borrarEmpresaCompleta(c, DEMO.empresa));
+    return { ok: true, ...r };
   });
 }

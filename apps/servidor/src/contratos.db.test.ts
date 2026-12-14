@@ -1239,4 +1239,34 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     ok(await pedir("POST", `/central/cxc/registros/${c.id}/quitar`, { motivo: "Número equivocado" }));
     expect((await pedir("POST", `/central/cxc/registros/${c.id}/quitar`, { motivo: "Otra vez" })).estado).toBe(404);
   });
+
+  // Va al final: borra la empresa de prueba completa (con todo lo que las pruebas de arriba le hicieron) y la vuelve a crear
+  it("borrar la empresa de prueba: se va todo lo suyo, lo de otras empresas no se toca y se puede volver a crear", async () => {
+    expect((await pedir("POST", "/central/empresa-prueba/borrar", {})).estado).toBe(400); // desde la misma empresa de prueba, no
+    const tablas = (await q<{ t: string }>(`SELECT c.oid::regclass::text AS t FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'empresa_id' AND NOT a.attisdropped
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition`)).map((r) => r.t);
+    const contar = async (cond: string) => {
+      const r: Record<string, number> = {};
+      for (const t of tablas) r[t] = (await q<{ n: number }>(`SELECT COUNT(*)::int AS n FROM ${t} WHERE ${cond}`, [D.empresa]))[0]!.n;
+      return r;
+    };
+    const otrasAntes = await contar("empresa_id IS DISTINCT FROM $1");
+    const ventaDemo = "SELECT v.id FROM ventas v JOIN sucursales s ON s.id = v.sucursal_id WHERE s.empresa_id = $1 LIMIT 1";
+    expect(await q(ventaDemo, [D.empresa])).toHaveLength(1);
+    // fuera del borrado de la empresa de prueba, las ventas siguen siendo inmutables
+    await expect(q(`DELETE FROM ventas WHERE id = (${ventaDemo})`, [D.empresa])).rejects.toThrow(/inmutable/);
+    const { enTransaccion } = await import("./db.js");
+    const { borrarEmpresaCompleta } = await import("./borrar-empresa.js");
+    const r = await enTransaccion((c) => borrarEmpresaCompleta(c, D.empresa));
+    expect(r.filas).toBeGreaterThan(100);
+    expect(Object.values(await contar("empresa_id = $1")).every((n) => n === 0)).toBe(true);
+    expect(await contar("empresa_id IS DISTINCT FROM $1")).toEqual(otrasAntes);
+    expect((await q("SELECT 1 FROM empresas WHERE id = $1", [D.empresa]))).toHaveLength(0);
+    expect((await q("SELECT 1 FROM sucursales WHERE id = $1", [D.sucursal]))).toHaveLength(0);
+    expect(await q(ventaDemo, [D.empresa])).toHaveLength(0);
+    const { cargarDemostracion } = await import("./semilla.js");
+    expect(await enTransaccion((c) => cargarDemostracion(c))).toBeTruthy();
+    expect((await q("SELECT 1 FROM empresas WHERE id = $1", [D.empresa]))).toHaveLength(1);
+  });
 });
