@@ -29,30 +29,38 @@ export async function borrarEmpresaCompleta(c: PoolClient, empresaId: string): P
       JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'empresa_id' AND NOT a.attisdropped
      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition`)).rows.map((r) => r.t);
 
-  // 1. Semillas (tableoid: en una tabla particionada, la fila es de su partición)
-  await c.query("INSERT INTO _borrar SELECT tableoid, ctid FROM empresas WHERE id = $1", [empresaId]);
-  for (const t of conEmpresa) {
-    await c.query(`INSERT INTO _borrar SELECT tableoid, ctid FROM ${t} WHERE empresa_id = $1 ON CONFLICT DO NOTHING`, [empresaId]);
-  }
-  // 2. Cierre: lo que apunta a algo marcado también se va
-  for (let vuelta = 0; ; vuelta++) {
-    if (vuelta > 50) throw new ErrorNegocio("No se pudo calcular lo que hay que borrar de la empresa");
-    let nuevas = 0;
-    for (const f of fks) {
-      const on = f.ch.map((col, i) => `h.${id(col)} = p.${id(f.cp[i])}`).join(" AND ");
-      const r = await c.query(`
-        INSERT INTO _borrar SELECT h.tableoid, h.ctid FROM ${f.hijo} h JOIN ${f.padre} p ON ${on}
-          JOIN _borrar b ON b.tabla = p.tableoid AND b.fila = p.ctid
-        ON CONFLICT DO NOTHING`);
-      nuevas += r.rowCount ?? 0;
+  // 1 y 2. Marcar lo que es de la empresa (se repite si un borrado cambió filas: un disparador que actualiza otra tabla
+  // mueve la fila y su marca deja de servir)
+  const marcar = async () => {
+    await c.query("TRUNCATE _borrar");
+    // 1. Semillas (tableoid: en una tabla particionada, la fila es de su partición)
+    await c.query("INSERT INTO _borrar SELECT tableoid, ctid FROM empresas WHERE id = $1", [empresaId]);
+    for (const t of conEmpresa) {
+      await c.query(`INSERT INTO _borrar SELECT tableoid, ctid FROM ${t} WHERE empresa_id = $1 ON CONFLICT DO NOTHING`, [empresaId]);
     }
-    if (!nuevas) break;
-  }
+    // 2. Cierre: lo que apunta a algo marcado también se va
+    for (let vuelta = 0; ; vuelta++) {
+      if (vuelta > 50) throw new ErrorNegocio("No se pudo calcular lo que hay que borrar de la empresa");
+      let nuevas = 0;
+      for (const f of fks) {
+        const on = f.ch.map((col, i) => `h.${id(col)} = p.${id(f.cp[i])}`).join(" AND ");
+        const r = await c.query(`
+          INSERT INTO _borrar SELECT h.tableoid, h.ctid FROM ${f.hijo} h JOIN ${f.padre} p ON ${on}
+            JOIN _borrar b ON b.tabla = p.tableoid AND b.fila = p.ctid
+          ON CONFLICT DO NOTHING`);
+        nuevas += r.rowCount ?? 0;
+      }
+      if (!nuevas) break;
+    }
+  };
+  await marcar();
 
   // 3. Borrar tabla por tabla; la que todavía tiene filas que le apuntan espera a la siguiente vuelta
-  const pendientes = new Set((await c.query<{ t: string }>("SELECT DISTINCT tabla::regclass::text AS t FROM _borrar")).rows.map((r) => r.t));
+  const marcadas = async () => new Set((await c.query<{ t: string }>("SELECT DISTINCT tabla::regclass::text AS t FROM _borrar")).rows.map((r) => r.t));
+  let pendientes = await marcadas();
   const tablas = pendientes.size;
   let filas = 0;
+  let remarcar = 0;
   while (pendientes.size) {
     let avance = false;
     // Primero las tablas a las que ya no les apunta ninguna otra pendiente (hijos antes que padres)
@@ -70,7 +78,12 @@ export async function borrarEmpresaCompleta(c: PoolClient, empresaId: string): P
         if ((e as { code?: string }).code !== "23503") throw e; // solo se espera por llaves foráneas
       }
     }
-    if (!avance) throw new ErrorNegocio(`No se pudo borrar la empresa: quedan datos enlazados en ${[...pendientes].join(", ")}`);
+    if (!avance) {
+      // Trabado: algún borrado actualizó filas (disparadores). Se vuelve a marcar lo que queda de la empresa y se sigue.
+      if (++remarcar > 5) throw new ErrorNegocio(`No se pudo borrar la empresa: quedan datos enlazados en ${[...pendientes].join(", ")}`);
+      await marcar();
+      pendientes = await marcadas();
+    }
   }
   return { filas, tablas };
 }
