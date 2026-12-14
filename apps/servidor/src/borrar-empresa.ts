@@ -61,6 +61,7 @@ export async function borrarEmpresaCompleta(c: PoolClient, empresaId: string): P
   const tablas = pendientes.size;
   let filas = 0;
   let remarcar = 0;
+  const trabas = new Map<string, string>();
   while (pendientes.size) {
     let avance = false;
     // Primero las tablas a las que ya no les apunta ninguna otra pendiente (hijos antes que padres)
@@ -76,11 +77,13 @@ export async function borrarEmpresaCompleta(c: PoolClient, empresaId: string): P
       } catch (e) {
         await c.query("ROLLBACK TO SAVEPOINT borrar_tabla");
         if ((e as { code?: string }).code !== "23503") throw e; // solo se espera por llaves foráneas
+        const x = e as { constraint?: string; detail?: string };
+        trabas.set(t, `${x.constraint ?? "?"}: ${x.detail ?? ""}`);
       }
     }
     if (!avance) {
       // Trabado: algún borrado actualizó filas (disparadores). Se vuelve a marcar lo que queda de la empresa y se sigue.
-      if (++remarcar > 5) throw new ErrorNegocio(`No se pudo borrar la empresa: quedan datos enlazados en ${[...pendientes].join(", ")}`);
+      if (++remarcar > 5) throw new ErrorNegocio(`No se pudo borrar la empresa: quedan datos enlazados en ${[...pendientes].map((t) => `${t} (${trabas.get(t) ?? "?"})`).join("; ")}`);
       await marcar();
       pendientes = await marcadas();
     }
