@@ -1252,6 +1252,7 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
     // sin inicial sigue sin poderse
     expect((await pedir("POST", "/central/por-cobrar/plazos/previsualizar", { clienteId: cliente(), total: cot.total,
       financiamiento: { planId: plan6, inicial: "0", garante: { nombre: "Pedro Garante", documento: "00100000009" } } })).estado).toBe(400);
+  });
 
   // Va al final: borra la empresa de prueba completa (con todo lo que las pruebas de arriba le hicieron) y la vuelve a crear
   it("borrar la empresa de prueba: se va todo lo suyo, lo de otras empresas no se toca y se puede volver a crear", async () => {
