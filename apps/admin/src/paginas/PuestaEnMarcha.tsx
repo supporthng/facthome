@@ -93,6 +93,14 @@ function EmpresaPrueba() {
         <button className="boton primario" disabled={ocupado} onClick={() => hacer("/central/empresa-prueba", d.existe ? "Empresa de prueba encendida." : "Empresa de prueba creada.")}>
           {ocupado ? "Preparando…" : d.existe ? "Volver a encender la empresa de prueba" : "Crear la empresa de prueba"}</button>
       )}
+      {d.existe && (
+        <div className="fila-acciones" style={{ marginTop: 12, borderTop: "1px solid #dde5ef", paddingTop: 12 }}>
+          <span className="suave pequeno" style={{ flex: 1 }}>¿Ya terminó de practicar? Borre la empresa de prueba con todos sus datos inventados y trabaje solo con la suya.
+            Sus ventas, clientes, inventario y comprobantes reales no se tocan. Si la necesita otra vez, se puede volver a crear.</span>
+          <button className="boton peligro" disabled={ocupado} onClick={() => confirm("¿Borrar la empresa de prueba «Mueblería Demo» con todos sus datos (ventas, contratos, clientes, productos y usuarios de prueba)?\n\nSu empresa real no se toca. Esto no se puede deshacer.")
+            && hacer("/central/empresa-prueba/borrar", "Empresa de prueba borrada. Ya puede trabajar solo con sus datos reales.")}>{ocupado ? "Borrando…" : "Borrar la empresa de prueba"}</button>
+        </div>
+      )}
     </section>
   );
 }

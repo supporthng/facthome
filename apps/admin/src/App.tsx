@@ -1,7 +1,7 @@
 const Seguridad = lazy(() => import("./paginas/Seguridad").then((m) => ({ default: m.Seguridad })));
 const AccesoRemoto = lazy(() => import("./paginas/AccesoRemoto").then((m) => ({ default: m.AccesoRemoto })));
 import { AvisoAcceso } from "./AvisoAcceso";
-import { seccionDisponible } from "@facthome/compartido";
+import { seccionDisponible, seccionLicenciada } from "@facthome/compartido";
 import { fijarTituloDeTipo } from "./titulo";
 import { AvisoActualizacion } from "./AvisoActualizacion";
 import { SolicitarDispositivo } from "./SolicitarDispositivo";
@@ -394,6 +394,9 @@ function AppInterna() {
     return () => window.removeEventListener("facthome:catalogo", recargarCatalogo);
   }, [sesion]);
   useEffect(() => { if (sesion) api<{ tipoNegocio: string }>("/central/empresa/tipo-negocio").then((r) => { setTipoNegocio(r.tipoNegocio); fijarTituloDeTipo(r.tipoNegocio); }).catch(() => {}); }, [sesion]);
+  // Plan básico: los módulos que la licencia no trae no salen en el menú (sin respuesta, no se esconde nada)
+  const [modulosLicencia, setModulosLicencia] = useState<string[] | null>(null);
+  useEffect(() => { if (sesion && !enPortal) api<{ modulos?: string[] }>("/central/licencia/modulos").then((r) => setModulosLicencia(r.modulos ?? [])).catch(() => {}); }, [sesion]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (location.hash.slice(1).split("?")[0] !== seccion) location.hash = seccion; window.scrollTo(0, 0); document.querySelector(".contenido")?.scrollTo(0, 0); }, [seccion]);
   // Enlaces internos (#seccion) desde cualquier pantalla, y atrás/adelante del navegador
   useEffect(() => {
@@ -428,7 +431,7 @@ function AppInterna() {
     );
   }
 
-  const visibles = ((enPortal ? SECCIONES_PORTAL : SECCIONES) as readonly Item[]).filter((s) => s.p.some(puede) && seccionDisponible(s.id, tipoNegocio) && (enPortal || !vm.movil || vm.admin || vm.secciones.has(s.id)));
+  const visibles = ((enPortal ? SECCIONES_PORTAL : SECCIONES) as readonly Item[]).filter((s) => s.p.some(puede) && seccionDisponible(s.id, tipoNegocio) && (enPortal || seccionLicenciada(s.id, modulosLicencia)) && (enPortal || !vm.movil || vm.admin || vm.secciones.has(s.id)));
   const grupos = [...new Set(visibles.map((s) => s.grupo))].sort((a, b) => ORDEN_AREAS.indexOf(a) - ORDEN_AREAS.indexOf(b));
   const enGrupo = (g: string) => visibles.filter((s) => s.grupo === g);
   // Buscador del inicio: sin acentos ni mayúsculas, por nombre de la opción, su módulo o su descripción

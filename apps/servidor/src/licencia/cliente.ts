@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { uuidv7, edicionPorId } from "@facthome/compartido";
+import { uuidv7, edicionPorId, esPlanBasico } from "@facthome/compartido";
 import { pool, ErrorNegocio } from "../db.js";
 import { config } from "../config.js";
 import { evaluarLicencia, fijarLlavePublica, type ResultadoLicencia } from "./nucleo.js";
@@ -75,7 +75,9 @@ export async function verificarCupoSucursal(c: { query: typeof pool.query }, emp
     "SELECT COUNT(*)::int AS n FROM sucursales WHERE empresa_id = $1 AND activo AND tipo = 'TIENDA' AND ($2::uuid IS NULL OR id <> $2)",
     [empresaId, excluir ?? null])).rows[0].n;
   if (n >= maximo) {
-    throw new ErrorNegocio(r.datos
+    throw new ErrorNegocio(r.datos && esPlanBasico(r.datos.modulos) && maximo <= 1
+      ? "El plan Básico es solo para la tienda principal. Las sucursales vienen en el plan siguiente: pídalo a su proveedor de FactHome."
+      : r.datos
       ? `Su licencia permite ${maximo} sucursal(es) activas y ya tiene ${n}. Para agregar otra, amplíe su licencia con su proveedor de FactHome.`
       : `La versión de prueba permite ${maximo} sucursales. Active su licencia en Administración › Licencia.`, 402);
   }
@@ -415,6 +417,8 @@ export async function rutasLicenciaSucursal(app: FastifyInstance) {
   app.get("/licencia/estado", async () => publico(await estadoLicencia()));
   if (!syncActiva()) return; // tienda sola: usa la página completa (rutasLicenciaCentral)
   // Administración local: la licencia se ve, pero se activa y renueva en la nube
+  // Liviana, para el menú: qué módulos trae la licencia (plan básico)
+  app.get("/central/licencia/modulos", async () => ({ modulos: (await estadoLicencia().catch(() => null))?.datos?.modulos ?? [] }));
   app.get("/central/licencia", async () => {
     const f = await filaLicencia();
     const e = await estadoLicencia();
@@ -442,6 +446,8 @@ async function codigoConexion(slug: string): Promise<string | null> {
 
 /** Nube del cliente: página Administración › Licencia. */
 export async function rutasLicenciaCentral(app: FastifyInstance) {
+  // Liviana, para el menú: qué módulos trae la licencia (plan básico)
+  app.get("/central/licencia/modulos", async () => ({ modulos: (await estadoLicencia().catch(() => null))?.datos?.modulos ?? [] }));
   app.get("/central/licencia", async () => {
     const f = await filaLicencia();
     // Si toca, se renueva en segundo plano (no hace esperar a la pantalla)
