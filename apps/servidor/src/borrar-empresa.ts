@@ -18,8 +18,9 @@ export async function borrarEmpresaCompleta(c: PoolClient, empresaId: string): P
   await c.query("CREATE TEMP TABLE _borrar (tabla oid NOT NULL, fila tid NOT NULL, PRIMARY KEY (tabla, fila)) ON COMMIT DROP");
 
   // Llaves foráneas del esquema (las de cada partición vienen de la del padre: se toma solo la del padre)
-  const fks = (await c.query<{ hijo: string; padre: string; ch: string[]; cp: string[] }>(`
+  const fks = (await c.query<{ hijo: string; padre: string; ch: string[]; cp: string[]; nulable: boolean }>(`
     SELECT con.conrelid::regclass::text AS hijo, con.confrelid::regclass::text AS padre,
+           NOT EXISTS (SELECT 1 FROM unnest(con.conkey) k(n) JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.n WHERE a.attnotnull) AS nulable,
            array(SELECT a.attname::text FROM unnest(con.conkey) WITH ORDINALITY k(n, o) JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.n ORDER BY k.o) AS ch,
            array(SELECT a.attname::text FROM unnest(con.confkey) WITH ORDINALITY k(n, o) JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.n ORDER BY k.o) AS cp
       FROM pg_constraint con JOIN pg_namespace ns ON ns.oid = con.connamespace
@@ -84,6 +85,16 @@ export async function borrarEmpresaCompleta(c: PoolClient, empresaId: string): P
     if (!avance) {
       // Trabado: algún borrado actualizó filas (disparadores). Se vuelve a marcar lo que queda de la empresa y se sigue.
       if (++remarcar > 5) throw new ErrorNegocio(`No se pudo borrar la empresa: quedan datos enlazados en ${[...pendientes].map((t) => `${t} (${trabas.get(t) ?? "?"})`).join("; ")}`);
+      // Ciclos (la empresa apunta a su producto «flete» y el producto a la empresa): se sueltan las llaves opcionales
+      // entre filas que se van a borrar de todos modos
+      for (const f of fks.filter((x) => x.nulable && pendientes.has(x.hijo) && pendientes.has(x.padre))) {
+        await c.query("SAVEPOINT soltar");
+        try {
+          await c.query(`UPDATE ${f.hijo} SET ${f.ch.map((col) => `${id(col)} = NULL`).join(", ")}
+            WHERE ctid IN (SELECT fila FROM _borrar WHERE tabla = '${f.hijo.replace(/'/g, "''")}'::regclass) AND ${f.ch.map((col) => `${id(col)} IS NOT NULL`).join(" AND ")}`);
+          await c.query("RELEASE SAVEPOINT soltar");
+        } catch { await c.query("ROLLBACK TO SAVEPOINT soltar"); } // tabla inmutable o con regla propia: se deja
+      }
       await marcar();
       pendientes = await marcadas();
     }
