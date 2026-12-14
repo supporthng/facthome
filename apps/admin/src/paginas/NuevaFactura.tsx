@@ -659,7 +659,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
         <div className="nv-cliente">{bloqueCliente}{modalCliente}</div>
         <div className="campo"><span>Cédula / RNC</span><div className="nv-dato">{docCliente || "—"}</div></div>
         <div className="campo"><span>Teléfono</span><div className="nv-dato">{cliente?.telefono || "—"}</div></div>
-        <div className="campo"><span>Condición de la venta</span>
+        <div className="campo nv-condicion"><span>Condición de la venta</span>
           <div className="nv-seg" role="group" aria-label="Condición de la venta">
             <button className={condicion === "CONTADO" ? "on" : ""} onClick={() => elegirCondicion("CONTADO")}>Contado</button>
             <button className={condicion === "CREDITO" ? "on" : ""} onClick={() => elegirCondicion("CREDITO")}>Crédito</button>
