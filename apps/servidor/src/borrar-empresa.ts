@@ -57,8 +57,8 @@ export async function borrarEmpresaCompleta(c: PoolClient, empresaId: string): P
   await marcar();
 
   // 3. Borrar tabla por tabla; la que todavía tiene filas que le apuntan espera a la siguiente vuelta
-  const marcadas = async () => new Set((await c.query<{ t: string }>("SELECT DISTINCT tabla::regclass::text AS t FROM _borrar")).rows.map((r) => r.t));
-  let pendientes = await marcadas();
+  const marcadas = async (): Promise<Set<string>> => new Set<string>((await c.query<{ t: string }>("SELECT DISTINCT tabla::regclass::text AS t FROM _borrar")).rows.map((r) => r.t));
+  let pendientes: Set<string> = await marcadas();
   const tablas = pendientes.size;
   let filas = 0;
   let remarcar = 0;
