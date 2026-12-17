@@ -1254,6 +1254,16 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
       financiamiento: { planId: plan6, inicial: "0", garante: { nombre: "Pedro Garante", documento: "00100000009" } } })).estado).toBe(400);
   });
 
+  it("Inicio de FactHome Lite: ventas y cobros de hoy, cartera y avisos", async () => {
+    const r = ok(await pedir("GET", "/central/lite/inicio"));
+    expect(r.hoy).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Number(r.ventas.total)).toBeGreaterThan(0); // las pruebas de arriba vendieron hoy
+    expect(r.ventas.financiadas).toBeGreaterThan(0);
+    expect(r.cartera.contratos).toBeGreaterThan(0);
+    expect(Number(r.cartera.atrasado)).toBeGreaterThanOrEqual(0);
+    expect(Array.isArray(r.atrasados) && Array.isArray(r.entregasManana) && Array.isArray(r.bajoMinimo)).toBe(true);
+  });
+
   // Va al final: borra la empresa de prueba completa (con todo lo que las pruebas de arriba le hicieron) y la vuelve a crear
   it("borrar la empresa de prueba: se va todo lo suyo, lo de otras empresas no se toca y se puede volver a crear", async () => {
     expect((await pedir("POST", "/central/empresa-prueba/borrar", {})).estado).toBe(400); // desde la misma empresa de prueba, no
