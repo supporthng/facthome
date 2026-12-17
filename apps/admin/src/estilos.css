@@ -2088,3 +2088,67 @@ section.pn-tarjeta { margin-bottom: 14px; }
 /* Venta: «Contado · Crédito · Financiamiento» ocupa dos columnas para que se lea completo */
 .nv-cabecera .nv-condicion { grid-column: span 2; }
 @media (max-width: 520px) { .nv-seg button { font-size: 13px; padding: 0 6px; } }
+
+/* ===================== FactHome Lite (plan Básico) ===================== */
+.lite { display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: 100vh; background: #F3F6FA; color: #0F2744; }
+.lite-menu { background: #0F2744; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.lite-marca { text-align: center; margin: 2px 0 10px; color: #fff; display: flex; flex-direction: column; align-items: center; }
+.lite-marca b { font-size: 16px; } .lite-marca b span { color: #E9A23B; }
+.lite-marca small { font-size: 10.5px; letter-spacing: 2px; color: #E9A23B; font-weight: 700; }
+.lite-marca img { max-width: 70px; max-height: 44px; object-fit: contain; }
+.lite-menu nav { display: flex; flex-direction: column; gap: 2px; }
+.lite-menu nav button { background: none; border: none; color: #c9d6e6; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 2px; border-radius: 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.lite-menu nav button:hover { background: #1a3557; color: #fff; }
+.lite-menu nav button.on { background: #1559B5; color: #fff; }
+.lite-cuerpo { min-width: 0; display: flex; flex-direction: column; }
+.lite-barra { display: flex; align-items: center; gap: 12px; padding: 10px 22px; }
+.lite-hamburguesa { display: none; background: none; border: none; color: #0F2744; }
+.lite-empresa { flex: 1; }
+.lite-usuario { position: relative; }
+.lite-avatar { display: flex; align-items: center; gap: 8px; background: none; border: none; color: #0F2744; font-weight: 600; cursor: pointer; }
+.lite-avatar span { width: 30px; height: 30px; border-radius: 50%; background: #e3ecf8; color: #1559B5; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.lite-usuario .menu-usuario-lista { right: 0; }
+.lite-contenido { padding: 4px 22px 28px; min-width: 0; }
+.lite-titulo { font-size: 24px; margin: 0 0 14px; }
+.lite-fecha { margin: 0; text-transform: capitalize; }
+.lite-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.lite-cifra { background: #fff; border: 1px solid #dde5ef; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.lite-cifra span { font-size: 13px; color: #5b6b7e; font-weight: 600; }
+.lite-cifra b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.lite-cifra b.azul { color: #1559B5; } .lite-cifra b.miel { color: #b7791f; }
+.lite-cifra small { color: #5b6b7e; }
+.lite-accesos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.lite-accesos button { background: #fff; border: 1px solid #dde5ef; border-top: 4px solid var(--c); border-radius: 14px; padding: 14px 16px; text-align: left; display: flex; flex-direction: column; gap: 2px; cursor: pointer; color: #0F2744; }
+.lite-accesos button:hover { border-color: var(--c); }
+.lite-acceso-icono { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff); margin-bottom: 8px; }
+.lite-accesos small { color: #5b6b7e; }
+.lite-paneles { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+.lite-panel { background: #fff; border: 1px solid #dde5ef; border-radius: 14px; padding: 14px 16px; }
+.lite-panel h2 { font-size: 16px; margin: 0 0 8px; }
+.lite-avisos { list-style: none; margin: 0; padding: 0; }
+.lite-avisos li { border-bottom: 1px solid #e6ecf3; }
+.lite-avisos li:last-child { border-bottom: none; }
+.lite-avisos button { width: 100%; background: none; border: none; display: flex; align-items: center; gap: 8px; padding: 10px 0; text-align: left; color: #0F2744; cursor: pointer; }
+.lite-punto { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.lite-aviso-texto { flex: 1; font-weight: 600; }
+.lite-avisos small { color: #5b6b7e; text-align: right; }
+.lite-plan { line-height: 1.8; margin: 0 0 8px; }
+.lite-mas { margin-bottom: 16px; }
+.lite-mas h2 { font-size: 14px; color: #5b6b7e; margin: 0 0 8px; }
+.lite-mas-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.lite-mas-lista button { background: #fff; border: 1px solid #dde5ef; border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; text-align: left; color: #0F2744; font-weight: 600; cursor: pointer; }
+.lite-mas-lista button:hover { border-color: #1559B5; }
+.lite-fondo { display: none; }
+@media (max-width: 900px) {
+  .lite-cifras { grid-template-columns: 1fr; }
+  .lite-accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lite-paneles { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .lite { grid-template-columns: 1fr; }
+  .lite-menu { position: fixed; z-index: 40; left: 0; top: 0; width: 96px; transform: translateX(-100%); transition: transform .2s; }
+  .lite-abierto .lite-menu { transform: none; }
+  .lite-abierto .lite-fondo { display: block; position: fixed; inset: 0; background: rgba(15, 39, 68, .35); z-index: 30; }
+  .lite-hamburguesa { display: block; }
+  .lite-barra, .lite-contenido { padding-left: 14px; padding-right: 14px; }
+}
