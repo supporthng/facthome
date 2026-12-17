@@ -3,6 +3,7 @@ const AccesoRemoto = lazy(() => import("./paginas/AccesoRemoto").then((m) => ({ 
 import { AvisoAcceso } from "./AvisoAcceso";
 import { seccionDisponible, seccionLicenciada, esPlanBasico } from "@facthome/compartido";
 import { LayoutLite, InicioLite, MasLite, ID_MAS } from "./Lite";
+import { fijarModoLite } from "./modoLite";
 import { fijarTituloDeTipo } from "./titulo";
 import { AvisoActualizacion } from "./AvisoActualizacion";
 import { SolicitarDispositivo } from "./SolicitarDispositivo";
@@ -462,7 +463,8 @@ function AppInterna() {
   const areaAbierta = (g: string) => (areasAbiertas[g] ?? g === grupoActual);
   const alternarArea = (g: string) => setAreasAbiertas((a) => ({ ...a, [g]: !areaAbierta(g) }));
 
-  // Plan Básico: FactHome Lite (menú corto e Inicio de la mueblería); las pantallas son las mismas
+  // Plan Básico: FactHome Lite (menú corto e Inicio de la mueblería); las pantallas son las mismas, en su forma corta
+  fijarModoLite(!enPortal && esPlanBasico(modulosLicencia));
   if (!enPortal && esPlanBasico(modulosLicencia)) {
     const vender = visibles.find((v) => v.id === "vender");
     const Inicio = puede("admin.reportes") ? null : vender?.C;

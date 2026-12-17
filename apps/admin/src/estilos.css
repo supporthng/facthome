@@ -2152,3 +2152,8 @@ section.pn-tarjeta { margin-bottom: 14px; }
   .lite-hamburguesa { display: block; }
   .lite-barra, .lite-contenido { padding-left: 14px; padding-right: 14px; }
 }
+
+/* FactHome Lite: la venta sin pestañas (plan, inicial, garante y entrega a la vista) */
+.nv-lite { display: flex; flex-direction: column; gap: 14px; }
+.nv-lite-mas summary { cursor: pointer; font-weight: 600; color: #5b6b7e; }
+.nv-lite-mas[open] summary { margin-bottom: 8px; }
