@@ -24,6 +24,9 @@ interface Detalle {
   fiscal: { encf: string; codigoSeguridad: string | null; fechaFirma?: string | null; urlQr?: string | null; venceSecuencia?: string | null } | null;
   lineas: { descripcion: string; cantidad: string; precio: string; total: string }[] | null;
   pagos: { formaPago: string; monto: string }[] | null;
+  /** Venta a plazos: el contrato que nació de esta factura */
+  plazos?: { contrato: number; plan: string; cuotas: number; frecuencia: string; financiado: string; interes: string; interesPct: string; totalAPagar: string;
+    moraPct: string; diasGracia: number; cuota: string | null; ultimaCuota: string | null; primera: string | null; ultima: string | null } | null;
 }
 
 const NOMBRE: Record<string, string> = {
@@ -33,6 +36,31 @@ const NOMBRE: Record<string, string> = {
 const prefijo = (t: string) => (t.startsWith("E") ? "E" : t.startsWith("B") ? "B" : "FI-");
 const fecha = (v: string) => new Date(v).toLocaleString("es-DO", { dateStyle: "short", timeStyle: "short" });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+
+const FRECUENCIA: Record<string, string> = { SEMANAL: "semanales", QUINCENAL: "quincenales", MENSUAL: "mensuales" };
+const dia = (f: string | null) => (f ? new Date(`${f}T12:00:00`).toLocaleDateString("es-DO", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
+/** Venta a plazos: lo que el cliente pagó hoy, lo financiado y sus cuotas, para que lo vea en su factura */
+function recuadroPlazos(d: Detalle) {
+  const p = d.plazos;
+  if (!p) return null;
+  const hoy = (d.pagos ?? []).filter((x) => x.formaPago !== "CREDITO").reduce((a, x) => a + Number(x.monto), 0);
+  const pct = Number(d.total) > 0 ? Math.round((hoy / Number(d.total)) * 1000) / 10 : 0;
+  const igual = !p.ultimaCuota || p.ultimaCuota === p.cuota;
+  return {
+    titulo: `Financiamiento · contrato CON-${String(p.contrato).padStart(4, "0")}`,
+    filas: [
+      [`Inicial pagada hoy${pct ? ` (${pct.toLocaleString("es-DO")} %)` : ""}`, rd(hoy)],
+      ["Saldo financiado", rd(p.financiado)],
+      ...(Number(p.interes) > 0 ? [[`Interés del plan (${Number(p.interesPct).toLocaleString("es-DO")} %)`, rd(p.interes)] as [string, string]] : []),
+    ] as [string, string][],
+    destacado: [`${p.cuotas} cuotas ${FRECUENCIA[p.frecuencia] ?? ""} de`, rd(p.cuota ?? 0)] as [string, string],
+    nota: [
+      p.primera ? `Primera: ${dia(p.primera)} · última: ${dia(p.ultima)}${igual ? "" : ` (de ${rd(p.ultimaCuota!)})`}.` : "",
+      Number(p.moraPct) > 0 ? `Mora ${Number(p.moraPct).toLocaleString("es-DO")} %${p.diasGracia ? ` después de ${p.diasGracia} días de gracia` : ""}.` : "",
+      "La tabla de cuotas va en el contrato.",
+    ].filter(Boolean).join(" "),
+  };
+}
 
 /** Factura en CARTA (8½ × 11): encabezado de la empresa, cliente, detalle, totales y, en e-CF, el QR y datos de la firma. */
 function htmlCartaFactura(d: Detalle) {
@@ -47,6 +75,7 @@ function htmlCartaFactura(d: Detalle) {
     total: ["Total", rd(d.total)],
     notas: d.notas,
     pie: [(d.pagos ?? []).length ? `Forma de pago: ${(d.pagos ?? []).map((p) => `${p.formaPago} ${rd(p.monto)}`).join(" · ")}` : "", d.fiscal ? "" : "Documento sin comprobante fiscal."],
+    recuadro: recuadroPlazos(d),
     conPolitica: !["E34", "ANU"].includes(d.tipoDocumento),
     fiscal: d.fiscal ? { encf: d.fiscal.encf, codigoSeguridad: d.fiscal.codigoSeguridad, fechaFirma: d.fiscal.fechaFirma, venceSecuencia: d.fiscal.venceSecuencia, urlQr: d.fiscal.urlQr } : null,
     anulada: d.anulada,

@@ -99,6 +99,15 @@ export async function rutasCentralFacturas(app: FastifyInstance) {
                   COALESCE((SELECT SUM(ni.cantidad) FROM venta_items ni JOIN ventas n ON n.id = ni.venta_id WHERE n.venta_origen_id = v.id AND n.parcial AND ni.linea = i.linea), 0)) ORDER BY i.linea)
                  FROM venta_items i WHERE i.venta_id = v.id) AS "lineasDevolucion",
               (SELECT COUNT(*)::int FROM ventas n WHERE n.venta_origen_id = v.id AND n.parcial) AS "devolucionesParciales",
+              -- Venta a plazos: el contrato que nació de esta factura (para imprimirlo en la factura)
+              (SELECT jsonb_build_object('contrato', p.numero, 'plan', p.nombre, 'cuotas', p.cuotas, 'frecuencia', p.frecuencia,
+                      'financiado', p.capital::text, 'interes', p.interes::text, 'interesPct', p.interes_pct::text, 'totalAPagar', p.total::text,
+                      'moraPct', p.mora_pct::text, 'diasGracia', p.dias_gracia,
+                      'cuota', (SELECT q.monto::text FROM cxc_cuotas q WHERE q.plan_id = p.id ORDER BY q.numero LIMIT 1),
+                      'ultimaCuota', (SELECT q.monto::text FROM cxc_cuotas q WHERE q.plan_id = p.id ORDER BY q.numero DESC LIMIT 1),
+                      'primera', (SELECT to_char(MIN(q.vence), 'YYYY-MM-DD') FROM cxc_cuotas q WHERE q.plan_id = p.id),
+                      'ultima', (SELECT to_char(MAX(q.vence), 'YYYY-MM-DD') FROM cxc_cuotas q WHERE q.plan_id = p.id))
+                 FROM cxc_planes p WHERE p.venta_id = v.id ORDER BY p.creado_en LIMIT 1) AS plazos,
               (SELECT jsonb_build_object('numero', n.numero_interno, 'fecha', n.creado_en, 'motivo', n.motivo, 'por', ua.nombre)
                  FROM ventas n LEFT JOIN usuarios ua ON ua.id = n.usuario_id
                 WHERE n.venta_origen_id = v.id AND NOT n.parcial AND n.tipo_documento IN ('E34','ANU') LIMIT 1) AS anulacion

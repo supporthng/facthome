@@ -1254,6 +1254,21 @@ describe.skipIf(!conBase)("contratos de financiamiento (con base de datos)", () 
       financiamiento: { planId: plan6, inicial: "0", garante: { nombre: "Pedro Garante", documento: "00100000009" } } })).estado).toBe(400);
   });
 
+  it("la factura de una venta a plazos trae su contrato para imprimirlo (inicial, cuotas y fechas)", async () => {
+    const v = await venderAPlazos(plan6, "10000.00");
+    const f = ok(await pedir("GET", `/central/facturas/${v.ventaId}`));
+    expect(f.plazos).toMatchObject({ cuotas: 6, frecuencia: "MENSUAL" });
+    expect(f.plazos.contrato).toBeGreaterThan(0);
+    expect(Number(f.plazos.financiado)).toBeCloseTo(Number(v.total) - 10000, 2);
+    expect(Number(f.plazos.cuota)).toBeGreaterThan(0);
+    expect(f.plazos.primera < f.plazos.ultima).toBe(true);
+    // una factura de contado no trae contrato
+    const items = [{ presentacionId: sofa, cantidad: "1" }];
+    const cot = ok(await pedir("POST", "/central/facturas/cotizar", { cajaId: D.caja1, items }));
+    const contado = ok(await pedir("POST", "/central/facturas", { cajaId: D.caja1, tipoDocumento: "E32", items, pagos: [{ formaPago: "EFECTIVO", monto: cot.total }] }));
+    expect((ok(await pedir("GET", `/central/facturas/${contado.id}`))).plazos).toBeNull();
+  });
+
   // Va al final: borra la empresa de prueba completa (con todo lo que las pruebas de arriba le hicieron) y la vuelve a crear
   it("borrar la empresa de prueba: se va todo lo suyo, lo de otras empresas no se toca y se puede volver a crear", async () => {
     expect((await pedir("POST", "/central/empresa-prueba/borrar", {})).estado).toBe(400); // desde la misma empresa de prueba, no

@@ -24,6 +24,8 @@ export interface DocumentoCarta {
   notas?: string | null;
   /** Párrafos al pie (condiciones, forma de pago) */
   pie?: string[];
+  /** Recuadro junto a los totales (p. ej. el financiamiento de una venta a plazos) */
+  recuadro?: { titulo: string; filas: [string, string][]; destacado?: [string, string]; nota?: string } | null;
   /** Factura: agrega la política de cambios y devoluciones del formato de impresión (si está encendida) */
   conPolitica?: boolean;
   /** Representación impresa de un e-CF */
@@ -100,7 +102,11 @@ th { background: #eef1f4; font-size: 10.5px; text-transform: uppercase; letter-s
 td { padding: 6px 8px; border-bottom: 1px solid #e5e9ed; vertical-align: top; }
 tr { page-break-inside: avoid; }
 .d { text-align: right; white-space: nowrap; }
-.tot { display: flex; justify-content: flex-end; margin-top: 12px; page-break-inside: avoid; }
+.tot { display: flex; justify-content: flex-end; align-items: flex-start; gap: 18px; margin-top: 12px; page-break-inside: avoid; }
+.recuadro { flex: 1; max-width: 330px; margin-right: auto; border: 1px solid #cfd6dd; border-radius: 6px; padding: 8px 12px; background: #f6f8fa; }
+.recuadro b.t { display: block; margin-bottom: 3px; } .recuadro .f { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
+.recuadro .f.g { border-top: 1px solid #cfd6dd; margin-top: 3px; padding-top: 4px; font-weight: 700; font-size: 13px; }
+.recuadro small { display: block; color: #555; margin-top: 4px; font-size: 10.5px; }
 .tot table { width: 280px; } .tot td { border: 0; padding: 3px 8px; }
 .tot .g td { border-top: 2px solid ${esc(color)}; font-size: 15px; font-weight: 700; padding-top: 7px; }
 .notas { margin-top: 14px; page-break-inside: avoid; } .notas b { display: block; }
@@ -128,7 +134,7 @@ ${doc.cliente ? `<div class="cli"><div class="e">${esc(doc.etiquetaCliente ?? "C
 <table><thead><tr><th style="width:34px">#</th><th>Descripción</th><th class="d">Cant.</th><th class="d">Precio</th>${doc.lineas.some((l) => l.descuento) ? `<th class="d">Desc.</th>` : ""}<th class="d">Total</th></tr></thead><tbody>
 ${doc.lineas.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.descripcion)}</td><td class="d">${esc(l.cantidad)}</td><td class="d">${esc(l.precio)}</td>${doc.lineas.some((x) => x.descuento) ? `<td class="d">${esc(l.descuento ?? "")}</td>` : ""}<td class="d">${esc(l.total)}</td></tr>`).join("")}
 </tbody></table>
-<div class="tot"><table>${doc.totales.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="d">${esc(v)}</td></tr>`).join("")}<tr class="g"><td>${esc(doc.total[0])}</td><td class="d">${esc(doc.total[1])}</td></tr></table></div>
+<div class="tot">${doc.recuadro ? `<div class="recuadro"><b class="t">${esc(doc.recuadro.titulo)}</b>${doc.recuadro.filas.map(([k, v]) => `<div class="f"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}${doc.recuadro.destacado ? `<div class="f g"><span>${esc(doc.recuadro.destacado[0])}</span><span>${esc(doc.recuadro.destacado[1])}</span></div>` : ""}${doc.recuadro.nota ? `<small>${esc(doc.recuadro.nota)}</small>` : ""}</div>` : ""}<table>${doc.totales.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="d">${esc(v)}</td></tr>`).join("")}<tr class="g"><td>${esc(doc.total[0])}</td><td class="d">${esc(doc.total[1])}</td></tr></table></div>
 ${doc.notas ? `<div class="notas"><b>Notas</b>${multilinea(doc.notas)}</div>` : ""}
 ${(doc.pie ?? []).filter(Boolean).map((p) => `<div class="pie">${esc(p)}</div>`).join("")}
 ${f ? `<div class="fiscal">${qr ? `<img src="${qr}" alt="QR">` : ""}<div><b>e-NCF: ${esc(f.encf)}</b><br>
