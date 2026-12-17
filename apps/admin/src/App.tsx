@@ -1,7 +1,9 @@
 const Seguridad = lazy(() => import("./paginas/Seguridad").then((m) => ({ default: m.Seguridad })));
 const AccesoRemoto = lazy(() => import("./paginas/AccesoRemoto").then((m) => ({ default: m.AccesoRemoto })));
 import { AvisoAcceso } from "./AvisoAcceso";
-import { seccionDisponible, seccionLicenciada } from "@facthome/compartido";
+import { seccionDisponible, seccionLicenciada, esPlanBasico } from "@facthome/compartido";
+import { LayoutLite, InicioLite, MasLite, ID_MAS } from "./Lite";
+import { fijarModoLite } from "./modoLite";
 import { fijarTituloDeTipo } from "./titulo";
 import { AvisoActualizacion } from "./AvisoActualizacion";
 import { SolicitarDispositivo } from "./SolicitarDispositivo";
@@ -460,6 +462,29 @@ function AppInterna() {
   /** Acordeón del menú: el área de la pantalla abierta siempre se ve desplegada; las demás, según las abra el usuario. */
   const areaAbierta = (g: string) => (areasAbiertas[g] ?? g === grupoActual);
   const alternarArea = (g: string) => setAreasAbiertas((a) => ({ ...a, [g]: !areaAbierta(g) }));
+
+  // Plan Básico: FactHome Lite (menú corto e Inicio de la mueblería); las pantallas son las mismas, en su forma corta
+  fijarModoLite(!enPortal && esPlanBasico(modulosLicencia));
+  if (!enPortal && esPlanBasico(modulosLicencia)) {
+    const vender = visibles.find((v) => v.id === "vender");
+    const Inicio = puede("admin.reportes") ? null : vender?.C;
+    return (
+      <CatalogoCtx.Provider value={catalogo}>
+        <LayoutLite seccion={actual ? actual.id : seccion === ID_MAS ? ID_MAS : "inicio"} irA={setSeccion} visibles={visibles} nombre={sesion.nombre} empresa={sesion.empresa}
+          logo={logo} onSalir={salir} onClave={() => setCambiarClave(true)}>
+          {actualId !== "licencia" && <AvisoLicencia irA={() => setSeccion("licencia")} />}
+          <AvisoActualizacion oculto={actualId === "actualizaciones"} />
+          <Suspense fallback={<p className="suave" style={{ padding: 24 }}>Cargando…</p>}>
+            {actual ? <Actual />
+              : seccion === ID_MAS ? <MasLite visibles={visibles} irA={setSeccion} />
+              : Inicio ? <Inicio />
+              : <InicioLite nombre={sesion.nombre} irA={setSeccion} puedeVer={(id) => visibles.some((v) => v.id === id)} />}
+          </Suspense>
+        </LayoutLite>
+        {(cambiarClave || debeCambiar) && <CambiarClave obligatorio={debeCambiar} onCerrar={() => { setCambiarClave(false); setDebeCambiar(false); }} />}
+      </CatalogoCtx.Provider>
+    );
+  }
 
   return (
     <CatalogoCtx.Provider value={catalogo}>

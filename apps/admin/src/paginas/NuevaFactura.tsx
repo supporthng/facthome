@@ -1,4 +1,5 @@
 import { useFuncionSeguridad } from "../seguridad";
+import { esModoLite } from "../modoLite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, puede, rd, sesionActual } from "../api";
 import { Aviso, Encabezado, useCatalogo, useDatos } from "../ui";
@@ -133,6 +134,16 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
   const [dgii, setDgii] = useState<{ numero: string; nombre: string | null; cargado: boolean } | null>(null);
   const [nuevoCliente, setNuevoCliente] = useState<{ nombre: string; documento: string } | null>(null);
   const [tipo, setTipo] = useState(duplicarDe && TIPOS.some((x) => x.id === duplicarDe.tipo) ? duplicarDe.tipo : "E32");
+  // FactHome Lite: la venta en una sola pantalla y el comprobante sale solo según el cliente (con RNC, crédito fiscal)
+  const lite = esModoLite();
+  /** Dónde se completa algo: en la venta normal, la pestaña; en Lite todo está a la vista */
+  const donde = (pestana: string) => (lite ? "" : ` (pestaña ${pestana})`);
+  const rncCliente = !!cliente && (cliente.tipoDocumento === "RNC" || (cliente.documento ?? "").replace(/\D/g, "").length === 9);
+  useEffect(() => {
+    if (!lite) return;
+    const serieB = tipo.startsWith("B");
+    setTipo(serieB ? (rncCliente ? "B01" : "B02") : (rncCliente ? "E31" : "E32"));
+  }, [lite, rncCliente]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lineas, setLineas] = useState<LineaF[]>(() => (duplicarDe?.lineas ?? []).map((l) => ({ clave: crypto.randomUUID(), presentacionId: l.presentacionId, nombre: l.nombre, cantidad: String(Number(l.cantidad)), descuento: Number(l.descuento) > 0 ? String(Number(l.descuento)) : "", precio: l.precio ?? "", usaSeries: false, series: "", vendedorId: l.vendedorId ?? "", ...(l.cargo ? { cargo: l.cargo } : {}) })));
   const [cot, setCot] = useState<Cotizacion | null>(null);
   const [errCot, setErrCot] = useState("");
@@ -366,14 +377,14 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
     const sinSeries = validas.find((l) => l.usaSeries && seriesDe(l).length !== n(l.cantidad));
     if (sinSeries) return `${sinSeries.nombre}: escriba ${n(sinSeries.cantidad)} número(s) de serie (lleva ${seriesDe(sinSeries).length}).`;
     if (condicion === "CREDITO" && !cliente) return "La venta a crédito requiere un cliente.";
-    if (entrega && entrega.direccion.trim().length < 5) return "Escriba la dirección de entrega (pestaña Entrega).";
-    if (entrega && (!entrega.fecha || entrega.fecha < hoyLocal())) return "Elija la fecha de entrega: hoy o un día después (pestaña Entrega).";
+    if (entrega && entrega.direccion.trim().length < 5) return `Escriba la dirección de entrega${donde("Entrega")}.`;
+    if (entrega && (!entrega.fecha || entrega.fecha < hoyLocal())) return `Elija la fecha de entrega: hoy o un día después${donde("Entrega")}.`;
     if (enviando && t.pideCliente && !cliente?.documento) return "Ese comprobante requiere un cliente con RNC o cédula: elija el cliente o use factura de consumo.";
     if (aPlazos && planesVenta.datos && !planesVenta.datos.length) return "No hay planes de financiamiento: créelos en Área crediticia › Planes de financiamiento.";
     if ((enviando || plazosUnico) && aPlazos) {
       if (!cliente) return "La venta con financiamiento requiere un cliente.";
-      if (!planVenta) return "Elija el plan de financiamiento (pestaña Financiamiento).";
-      if (n(inicial) <= 0) return "Escriba la inicial que paga el cliente (pestaña Financiamiento).";
+      if (!planVenta) return `Elija el plan de financiamiento${donde("Financiamiento")}.`;
+      if (n(inicial) <= 0) return `Escriba la inicial que paga el cliente${donde("Financiamiento")}.`;
       if (errPrev) return errPrev;
       if (!prev) return "Calculando el plan…";
       if (prev.excepciones.length && !prev.puedeAprobar) return `Un supervisor debe decidir: ${prev.excepciones.join("; ")}.`;
@@ -688,15 +699,15 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
         <div className="nv-cliente">{bloqueCliente}{modalCliente}</div>
         <div className="campo"><span>Cédula / RNC</span><div className="nv-dato">{docCliente || "—"}</div></div>
         <div className="campo"><span>Teléfono</span><div className="nv-dato">{cliente?.telefono || "—"}</div></div>
-        <div className="campo nv-condicion"><span>Condición de la venta</span>
+        <div className="campo nv-condicion"><span>{lite ? "Cómo paga" : "Condición de la venta"}</span>
           <div className="nv-seg" role="group" aria-label="Condición de la venta">
             <button className={condicion === "CONTADO" ? "on" : ""} onClick={() => elegirCondicion("CONTADO")}>Contado</button>
             <button className={condicion === "CREDITO" ? "on" : ""} onClick={() => elegirCondicion("CREDITO")}>Crédito</button>
-            <button className={condicion === "FINANCIAMIENTO" ? "on" : ""} onClick={() => elegirCondicion("FINANCIAMIENTO")} title="Inicial y el resto en cuotas, con su plan">Financiamiento</button>
+            <button className={condicion === "FINANCIAMIENTO" ? "on" : ""} onClick={() => elegirCondicion("FINANCIAMIENTO")} title="Inicial y el resto en cuotas, con su plan">{lite ? "A plazos" : "Financiamiento"}</button>
           </div>
           {condicion === "CREDITO" && <span className="suave pequeno" style={{ fontWeight: "normal" }}>Sin inicial ni cuotas: el total queda en la cuenta del cliente. Para inicial y cuotas, elija «Financiamiento».</span>}
         </div>
-        {(vendedores.datos?.length ?? 0) > 0 && (
+        {!lite && (vendedores.datos?.length ?? 0) > 0 && (
           <label className="campo"><span>Vendedor</span>
             <select value={vendedor} onChange={(e) => cambiarVendedor(e.target.value)}>
               <option value="">Quien arma la factura</option>
@@ -705,10 +716,12 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
           </label>
         )}
         <div className="nv-caja">{bloqueCaja}</div>
-        <label className="campo"><span>Comprobante fiscal</span>
+        {lite
+          ? <div className="campo"><span>Comprobante</span><div className="nv-dato">{rncCliente ? "Crédito fiscal (el cliente tiene RNC)" : "Consumo"}</div></div>
+          : <label className="campo"><span>Comprobante fiscal</span>
           <select value={tipo} onChange={(e) => setTipo(e.target.value)} title="Lo escoge quien arma la venta; la caja solo cobra">
             {TIPOS.filter((x) => x.id !== "SIN" || sinComprobante).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-        </label>
+        </label>}
         {sinTurnoAqui ? (
           <div className="nv-nota alerta">
             <b>Para cobrar aquí, abra su turno de caja.</b> {puedeEnviar ? "También puede enviar la venta a caja." : ""}
@@ -833,6 +846,15 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
         {recuperada ? " · Venta recuperada: revise las series y el cobro antes de terminar." : ""}</p>
 
       <section className="nv-pie" aria-label="Descuentos, financiamiento, notas y totales">
+        {lite ? (
+          <div className="nv-pestanas nv-lite">
+            {aPlazos && (!hayPlanes
+              ? <p className="suave">{planesVenta.datos ? <>Todavía no hay planes de financiamiento. Créelos en <b>Mi negocio</b> (cuotas, frecuencia, interés e inicial mínima).</> : "Cargando los planes…"}</p>
+              : bloquePlazos)}
+            <BloqueEntrega e={entrega} cliente={cliente} onCambio={setEntrega} />
+            <details className="nv-lite-mas"><summary>Descuento y notas</summary>{bloqueDescuentos}{bloqueNotas}</details>
+          </div>
+        ) : (
         <div className="nv-pestanas">
           <div className="nv-tabs" role="tablist">
             <button role="tab" aria-selected={pestana === "descuentos"} className={pestana === "descuentos" ? "on" : ""} onClick={() => setPestana("descuentos")}>Descuentos</button>
@@ -855,6 +877,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
             {pestana === "notas" && bloqueNotas}
           </div>
         </div>
+        )}
         <div className="nv-totales">
           {/* El desglose se ve siempre (en cero mientras no haya productos): subtotal, descuentos e ITBIS */}
           {!cot && lineas.length > 0 && <div className="nv-fila suave"><span>Calculando…</span><span /></div>}
@@ -862,7 +885,7 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
           <div className="nv-fila"><span>Descuentos</span><span className={n(cot?.descuento ?? 0) > 0 ? "nv-desc" : ""}>{n(cot?.descuento ?? 0) > 0 ? `−${rd(cot!.descuento)}` : rd(0)}</span></div>
           <div className="nv-fila"><span>ITBIS</span><span>{rd(cot?.itbis ?? 0)}</span></div>
           <div className="nv-total"><span>Total</span><b>{rd(total)}</b></div>
-          {aPlazos && !prev && <div className="nv-financ">Financiamiento: elija el plan y la inicial en la pestaña Financiamiento para ver las cuotas.</div>}
+          {aPlazos && !prev && <div className="nv-financ">{lite ? "A plazos: elija el plan y la inicial para ver las cuotas." : "Financiamiento: elija el plan y la inicial en la pestaña Financiamiento para ver las cuotas."}</div>}
           {aPlazos && prev && <div className="nv-financ">Inicial <b>{rd(prev.inicial)}</b> · se financia {rd(prev.financiado)} en {prev.plan.cuotas} cuotas de <b>{rd(prev.cuotaMonto)}</b>.</div>}
           {condicion === "CREDITO" && <div className="nv-financ">A crédito: el total queda como cuenta por cobrar de {cliente?.nombre ?? "el cliente"}.</div>}
         </div>
@@ -875,9 +898,11 @@ function PantallaVenta({ onCerrar, onCreada, soloEnviar = false, duplicarDe, bor
               <div><p className="nv-antetitulo">{cajaCobro?.caja ?? "Caja"} · Facturar y cobrar</p><h2>{cliente?.nombre ?? "Venta de mostrador"}</h2></div>
               <button className="boton fantasma" aria-label="Cerrar" onClick={() => setCobrando(false)}>✕</button>
             </div>
-            <label className="campo"><span>Comprobante fiscal</span>
+            {lite
+              ? <p className="suave pequeno" style={{ margin: "0 0 8px" }}>Comprobante: <b>{TIPOS.find((x) => x.id === tipo)?.nombre ?? tipo}</b></p>
+              : <label className="campo"><span>Comprobante fiscal</span>
               <select value={tipo} onChange={(e) => setTipo(e.target.value)}>{TIPOS.filter((x) => x.id !== "SIN" || sinComprobante).map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-            </label>
+            </label>}
             <p className="suave pequeno" style={{ margin: "-4px 0 12px" }}>El e-NCF se toma al emitir la factura. Si cancela aquí, no se gasta ninguno.</p>
             <div className="nv-resumen">
               <div><span>Total de la factura</span><b>{rd(total)}</b></div>
